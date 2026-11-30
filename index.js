@@ -195,6 +195,7 @@ let autoTranslateLock = false;
 let chatTranslateBusy = false;
 let chatTranslateCancelRequested = false;
 let translationStabilizationGeneration = 0;
+let pdDisplayMutationDepth = 0;
 const bilingualRevealState = new Map();
 const autoTranslatedMessageKeys = new Set();
 // Browser storage is intentionally unused. Message translation caches stay on each chat message.
@@ -868,7 +869,7 @@ function pdCollectKnownTranslationTexts(msg) {
       for (const record of Object.values(variant?.canonicals || {})) { add(record?.plainKorean); add(record?.fallbackKorean); }
     }
   };
-  add(msg?.extra?.display_text);
+  if (pdDisplayStampMatches(msg?.extra) || (msg?.mes === msg?.extra?.display_text && pdOwnsDisplay(msg?.extra))) add(msg?.extra?.display_text);
   addStore(msg?.extra?.phraseDesk);
   return out;
 }
@@ -884,7 +885,7 @@ function pdStoredOriginalForCurrentSwipe(msg) {
   if (slot.hasId && !slot.exists) return '';
   const root = msg.extra?.phraseDesk;
   const active = root?.variants?.[root?.activeKey];
-  const candidates = [active?.original, root?.original, msg.extra?.original_mes, msg.extra?.phraseDeskOriginal];
+  const candidates = [active?.original, root?.original, msg.extra?.phraseDeskOriginal, root ? msg.extra?.original_mes : ''];
   for (const variant of Object.values(root?.variants || {})) candidates.push(variant?.original);
   for (const value of candidates) {
     const text = messageSourceText(value || '', null);
@@ -4696,6 +4697,8 @@ function synchronizeStoredCanonicalViews(preferredKey = translationCacheKey(sett
     if (!root || typeof root !== 'object') continue;
     msg.extra = msg.extra || {};
     const oldDisplay = String(msg.extra.display_text || '');
+    if (oldDisplay && !pdOwnsDisplay(msg.extra)) continue;
+    if (oldDisplay && !msg.extra.phraseDeskDisplayHash) msg.extra.phraseDeskDisplayHash = pdDisplayStamp(oldDisplay);
     const source = pdBestOriginalSource(msg, true);
     const key = hash(source || '');
     const state = root?.variants?.[key] || null;
@@ -4710,14 +4713,14 @@ function synchronizeStoredCanonicalViews(preferredKey = translationCacheKey(sett
     const nextDisplay = display ? displayTranslationText(display, displayMode) : '';
     if (oldDisplay && msg.mes === oldDisplay && source) msg.mes = source;
     if (nextDisplay) {
-      if (oldDisplay !== nextDisplay) { msg.extra.display_text = nextDisplay; changed = true; }
+      if (oldDisplay !== nextDisplay) { pdSetDisplay(msg.extra, nextDisplay); changed = true; }
       root.original = state.original;
       root.originalHash = state.originalHash;
       root.translations = Object.assign({}, state.translations || {});
       root.activeMode = displayMode;
       root.showing = true;
     } else {
-      if (Object.hasOwn(msg.extra, 'display_text')) { delete msg.extra.display_text; changed = true; }
+      if (pdClearDisplay(msg.extra)) changed = true;
       root.showing = false;
       root.activeMode = preferredKey;
     }
@@ -4757,9 +4760,8 @@ function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource =
   const staleDisplay = String(msg?.extra?.display_text || '');
 
   if (!exact.state || !exact.state.showing) {
-    if (staleDisplay && pdIsKnownTranslationText(msg, staleDisplay)) {
-      delete msg.extra.display_text;
-      if (textEl?.length) textEl.html(renderMessageHtml(source, payload));
+    if (staleDisplay && pdClearDisplay(msg.extra)) {
+      if (textEl?.length) textEl.html(renderMessageHtml(msg.extra.display_text || source, payload));
       persistChatCache('swipe-stale-display-clear');
     }
     if (mes) $(mes).find('.pd-message-translate-btn').removeClass('translated busy');
@@ -4771,8 +4773,9 @@ function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource =
   const picked = pickCachedMessageTranslation(exact.state, mode);
   exact.state.activeMode = preferredKey;
   if (!picked.text) {
-    if (staleDisplay && pdIsKnownTranslationText(msg, staleDisplay)) delete msg.extra.display_text;
-    if (textEl?.length) textEl.html(renderMessageHtml(source, payload));
+    if (staleDisplay && !pdOwnsDisplay(msg.extra)) return false;
+    if (staleDisplay) pdClearDisplay(msg.extra);
+    if (textEl?.length) textEl.html(renderMessageHtml(msg.extra.display_text || source, payload));
     if (mes) $(mes).find('.pd-message-translate-btn').removeClass('translated busy');
     exact.root.showing = false;
     exact.root.activeMode = preferredKey;
@@ -4786,7 +4789,8 @@ function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource =
   exact.root.translations = Object.assign({}, exact.state.translations || {});
   exact.root.activeMode = picked.key || mode;
   exact.root.showing = true;
-  msg.extra.display_text = display;
+  if (staleDisplay && !pdOwnsDisplay(msg.extra)) return false;
+  pdSetDisplay(msg.extra, display);
   if (textEl?.length) {
     textEl.html(renderMessageHtml(display, payload));
     scheduleBilingualDomDecoration(payload, picked.key || mode);
@@ -4808,7 +4812,7 @@ function reapplyVisiblePhraseDeskTranslations(syncCanonicalMode = false) {
       // unnecessary full-chat formatting, this leaves other extensions' render output intact.
       // A stale/hidden Phrase Desk state still has a root and continues through the original
       // branch below so display_text can be cleared safely.
-      if (!data?.root) return;
+      if (!data?.root || (payload.msg?.extra?.display_text && !pdOwnsDisplay(payload.msg.extra))) return;
       const canonicalText = syncCanonicalMode && data?.state?.showing
         ? materializeCanonicalView(data.state, preferredKey)
         : '';
@@ -6222,7 +6226,7 @@ function messagePayloadFromTarget(target) {
     for (let i = chat.length - 1; i >= 0; i--) {
       const msg = chat[i];
       if (!msg || msg.is_system) continue;
-      const raw = messageSourceText(msg?.extra?.original_mes || msg?.extra?.phraseDeskOriginal || msg?.mes || '', null);
+      const raw = messageSourceText(pdBestOriginalSource(msg, true) || msg?.mes || '', null);
       const hay = norm(raw || '');
       if (!hay) continue;
       const compactHay = hay.replace(/\s+/g, '');
@@ -6397,6 +6401,7 @@ function pdButtonHasSavedTranslation(msg) {
   const display = msg?.extra?.display_text;
   const store = msg?.extra?.phraseDesk;
   if (typeof display !== 'string' || !display.trim() || !store || typeof store !== 'object') return false;
+  if (msg.extra.phraseDeskDisplayHash && !pdDisplayStampMatches(msg.extra)) return false;
   const key = String(store.activeKey || '');
   const state = key ? store.variants?.[key] : null;
   if (state) {
@@ -6665,12 +6670,12 @@ function applyMessageDisplayText(payload, value = '') {
   const original = ensureOriginalBackup(payload, data?.state, data?.state?.original || msg.extra.original_mes || msg.mes || '');
   const displayValue = String(value || '');
   if (sameDisplayedText(displayValue, original) || !displayValue.trim()) {
-    delete msg.extra.display_text;
+    pdClearDisplay(msg.extra);
   } else {
-    msg.extra.display_text = displayValue;
+    pdSetDisplay(msg.extra, displayValue);
   }
-  if (msg.extra.display_text && msg.mes === msg.extra.display_text && msg.extra.original_mes) {
-    msg.mes = msg.extra.original_mes;
+  if (pdDisplayStampMatches(msg.extra) && msg.mes === msg.extra.display_text && msg.extra.phraseDeskOriginal) {
+    msg.mes = msg.extra.phraseDeskOriginal;
   }
   persistChatCache();
 
@@ -6682,7 +6687,9 @@ function applyMessageDisplayText(payload, value = '') {
   else if (typeof window?.updateMessageBlock === 'function') { updater = window.updateMessageBlock; owner = window; }
   if (typeof updater === 'function') {
     try {
-      updater.call(owner, idx, msg);
+      pdDisplayMutationDepth++;
+      try { updater.call(owner, idx, msg); }
+      finally { pdDisplayMutationDepth--; }
       const work = pdCaptureMessageWork(payload);
       const el = work && pdMessageWorkCurrent(work) ? pdMountedMessageForWork(work) : null;
       if (el && !el.querySelector('.mesAvatarWrapper .pd-message-translate-btn')) queueMessageButtonHydration(el);
@@ -6738,7 +6745,7 @@ function setMessageText(payload, value, kind = settings.chatMode || 'full') {
     scheduleBilingualDomDecoration(payload, kind);
     return;
   }
-  payload?.textEl?.html(renderMessageHtml(cleanValue, payload));
+  payload?.textEl?.html(renderMessageHtml(payload?.msg?.extra?.display_text || cleanValue, payload));
   scheduleBilingualDomDecoration(payload, kind);
 }
 
@@ -6780,9 +6787,9 @@ function applyCommittedTranslationToMessage(msg, cloned, original = '') {
   const preservedOriginal = active?.original || cloned.original || original || msg.extra.original_mes || msg.mes || '';
   if (preservedOriginal && (!msg.extra.original_mes || pdIsKnownTranslationText(msg, msg.extra.original_mes))) msg.extra.original_mes = String(preservedOriginal);
   if (preservedOriginal && (!msg.extra.phraseDeskOriginal || pdIsKnownTranslationText(msg, msg.extra.phraseDeskOriginal))) msg.extra.phraseDeskOriginal = String(preservedOriginal);
-  if (picked) msg.extra.display_text = String(displayTranslationText(picked, active?.activeMode || settings.chatMode || 'full'));
-  else if (active && !active.showing) delete msg.extra.display_text;
-  if (msg.extra.display_text && msg.mes === msg.extra.display_text && msg.extra.original_mes) msg.mes = msg.extra.original_mes;
+  if (picked) pdSetDisplay(msg.extra, displayTranslationText(picked, active?.activeMode || settings.chatMode || 'full'));
+  else if (active && !active.showing) pdClearDisplay(msg.extra);
+  if (pdDisplayStampMatches(msg.extra) && msg.mes === msg.extra.display_text && msg.extra.phraseDeskOriginal) msg.mes = msg.extra.phraseDeskOriginal;
 }
 function scheduleCommittedTranslationStabilization(payload, store, expectedOriginal = '') {
   const idx = messageIndexForPayload(payload);
@@ -6936,7 +6943,6 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       btn.addClass('translated').removeClass('busy');
     } else {
       setMessageText(payload, original, 'none');
-      if (payload?.msg?.extra) delete payload.msg.extra.display_text;
       state.showing = false;
       state.updatedAt = Date.now();
       state.revision = (state.revision || 0) + 1;
@@ -7877,19 +7883,62 @@ function addNote(n) {
   settings.notebook.unshift(note); saveLearningData(); updateSavedCount(); return note;
 }
 function updateSavedCount(){ $('#phrase-desk-settings .pd-settings-foot span').html(pdUi`<b>${settings.notebook.length}</b>개 표현 저장됨`); }
+// Shared ST display field: stamp only our own value, and restore a displaced foreign display.
+function pdDisplayStamp(value) { const text = String(value ?? ''); return hash(text) + ':' + text.length; }
+function pdDisplayStampMatches(extra) {
+  return !!extra?.phraseDeskDisplayHash && typeof extra.display_text === 'string' &&
+    extra.phraseDeskDisplayHash === pdDisplayStamp(extra.display_text);
+}
+function pdOwnsDisplay(extra) {
+  if (typeof extra?.display_text !== 'string' || !extra.display_text) return false;
+  if (extra.phraseDeskDisplayHash) return pdDisplayStampMatches(extra);
+  const root = extra.phraseDesk;
+  if (!root) return false;
+  const state = root.variants?.[root.activeKey] || root;
+  if (Object.values(state.translations || {}).some(value => value === extra.display_text)) return true;
+  try {
+    const key = state.activeMode || root.activeMode;
+    if (!key || !(state.canonical || state.canonicals)) return false;
+    const picked = pickCachedMessageTranslation(state, key);
+    return !!picked.text && displayTranslationText(picked.text, picked.key || key) === extra.display_text;
+  } catch { return false; }
+}
+function pdSetDisplay(extra, value) {
+  const text = String(value ?? '');
+  if (!text) return pdClearDisplay(extra);
+  if (typeof extra.display_text === 'string' && extra.display_text && !pdOwnsDisplay(extra)) {
+    extra.phraseDeskPreviousDisplayText = extra.display_text;
+  }
+  extra.display_text = text;
+  extra.phraseDeskDisplayHash = pdDisplayStamp(text);
+}
+function pdClearDisplay(extra) {
+  if (!extra) return false;
+  const owned = pdOwnsDisplay(extra);
+  if (owned) {
+    if (typeof extra.phraseDeskPreviousDisplayText === 'string' && extra.phraseDeskPreviousDisplayText) extra.display_text = extra.phraseDeskPreviousDisplayText;
+    else delete extra.display_text;
+  }
+  delete extra.phraseDeskDisplayHash;
+  delete extra.phraseDeskPreviousDisplayText;
+  return owned;
+}
+function pdClearOriginalBackup(extra) {
+  if (extra?.phraseDeskOriginal && extra.original_mes === extra.phraseDeskOriginal) delete extra.original_mes;
+  delete extra.phraseDeskOriginal;
+}
 function clearPhraseDeskCacheFromExtra(extra) {
   if (!extra || typeof extra !== 'object') return 0;
   const hadPhraseDeskData = !!(
     extra.phraseDesk || extra.phraseDeskOriginal ||
-    extra.phraseDeskSwipeTranslations || extra.phraseDeskSwipeId !== undefined
+    extra.phraseDeskSwipeTranslations || extra.phraseDeskSwipeId !== undefined || extra.phraseDeskDisplayHash
   );
   if (!hadPhraseDeskData) return 0;
+  pdClearDisplay(extra);
+  pdClearOriginalBackup(extra);
   delete extra.phraseDesk;
-  delete extra.phraseDeskOriginal;
   delete extra.phraseDeskSwipeTranslations;
   delete extra.phraseDeskSwipeId;
-  delete extra.display_text;
-  delete extra.original_mes;
   return 1;
 }
 function clearPhraseDeskCacheFromMessage(msg) {
@@ -7912,7 +7961,7 @@ async function clearCurrentChatTranslationCache(){
   $('.mes').each(function(){
     const payload = messagePayloadFromTarget(this);
     const stored = payload?.msg?.extra?.phraseDesk;
-    if (stored?.original && stored.showing && payload?.textEl?.length) {
+    if (stored?.original && stored.showing && pdOwnsDisplay(payload.msg.extra) && payload?.textEl?.length) {
       try { setMessageText(payload, stored.original, 'none'); } catch {}
       $(this).find('.pdb-message-translate-btn,.pd-message-translate-btn').removeClass('translated busy');
     }
@@ -9470,8 +9519,11 @@ async function pdRunAutoTranslationJob(job) {
     if (messageBusy || chatTranslateBusy) { defer = true; return; }
     const { payload, source } = stable;
     if (messageSourceText(pdCurrentRawMessageSource(job.msg), null) !== source || !shouldAutoTranslateRole(messageRole(payload))) return;
-    if (job.firstMessage && pdButtonHasSavedTranslation(payload.msg) &&
-        phraseDeskCacheMatchesSource(payload.msg.extra, source, hash)) return;
+    if (payload.msg.extra?.phraseDesk && phraseDeskCacheMatchesSource(payload.msg.extra, source, hash)) {
+      const cachedState = variantForPayload(payload, false)?.state;
+      if (cachedState && pickCachedMessageTranslation(cachedState, translationCacheKey(settings.chatMode || 'full')).text) return;
+      if (job.firstMessage && pdButtonHasSavedTranslation(payload.msg)) return;
+    }
     key = messageStableKey(payload);
     if (autoTranslatedMessageKeys.has(key)) { key = ''; return; }
     autoTranslatedMessageKeys.add(key);
@@ -9497,7 +9549,7 @@ async function pdRunAutoTranslationJob(job) {
   }
 }
 function maybeAutoTranslateRenderedMessage(roleHint, args = [], target = null) {
-  if ((settings.autoMode || 'off') === 'off') return;
+  if (pdDisplayMutationDepth || (settings.autoMode || 'off') === 'off') return;
   const role = roleHint === 'user' ? 'user' : roleHint === 'char' ? 'char' : '';
   if (role && !shouldAutoTranslateRole(role)) return;
   let picked = target?.msg ? target : phraseDeskEventMessageTarget(args);
@@ -9547,12 +9599,14 @@ function clearPhraseDeskTranslationAfterMessageUpdate(payload, args = []) {
   if (swipeSlot.hasId && !swipeSlot.hasSource) return false;
   if (!msg?.extra) return false;
   const hadPhraseDeskTranslation = !!(
-    msg.extra.phraseDesk || msg.extra.original_mes || msg.extra.phraseDeskOriginal ||
+    msg.extra.phraseDesk || msg.extra.phraseDeskOriginal || msg.extra.phraseDeskDisplayHash ||
     msg.extra.phraseDeskSwipeTranslations || msg.extra.phraseDeskSwipeId !== undefined
   );
   if (!hadPhraseDeskTranslation) return false;
   const canonicalSource = canonicalMessageSourceAfterUpdate(msg);
   if (phraseDeskCacheMatchesSource(msg.extra, canonicalSource, hash)) return false;
+  pdClearDisplay(msg.extra);
+  const previousOriginal = msg.extra.phraseDeskOriginal;
   const root = msg.extra.phraseDesk;
   if (root?.variants && typeof root.variants === 'object') {
     const previousKey = String(root.activeKey || '');
@@ -9569,14 +9623,10 @@ function clearPhraseDeskTranslationAfterMessageUpdate(payload, args = []) {
       msg.extra.phraseDesk = root;
     } else delete msg.extra.phraseDesk;
   } else delete msg.extra.phraseDesk;
-  delete msg.extra.display_text;
   if (canonicalSource) {
-    msg.extra.original_mes = canonicalSource;
+    if (!msg.extra.original_mes || (previousOriginal && msg.extra.original_mes === previousOriginal)) msg.extra.original_mes = canonicalSource;
     msg.extra.phraseDeskOriginal = canonicalSource;
-  } else {
-    delete msg.extra.original_mes;
-    delete msg.extra.phraseDeskOriginal;
-  }
+  } else pdClearOriginalBackup(msg.extra);
   delete msg.extra.phraseDeskSwipeTranslations;
   delete msg.extra.phraseDeskSwipeId;
   if (payload?.mes) $(payload.mes).find('.pd-message-translate-btn').removeClass('translated busy');
@@ -9695,7 +9745,7 @@ function fillOpenEditFieldWithOriginal(field, target, work = null) {
   const extra = work.msg.extra;
   // Ordinary ST editing already opens msg.mes. Do not create Phrase Desk
   // backup fields or dispatch artificial input events for untouched messages.
-  if (!extra?.phraseDesk && !extra?.original_mes && !extra?.phraseDeskOriginal) { field.__pdOriginalEditFilled = true; return true; }
+  if (!extra?.phraseDesk && !extra?.phraseDeskOriginal) { field.__pdOriginalEditFilled = true; return true; }
   // A delayed fallback must never replace text already entered by the user.
   // ST 1.18 fills the field from msg.mes before focus. The only other safe
   // initial value is a known Phrase Desk translation (legacy edit renderers).
@@ -9732,7 +9782,7 @@ function restoreOriginalBeforeEdit(target) {
   const work = pdCaptureMessageWork(pdButtonPayloadForMountedMessage(mes));
   if (!work) return;
   const extra = work.msg.extra;
-  if (!extra?.phraseDesk && !extra?.original_mes && !extra?.phraseDeskOriginal) return;
+  if (!extra?.phraseDesk && !extra?.phraseDeskOriginal) return;
   const session = { work, mes, timers:[] };
   pdOriginalEditRestore = session;
   const run = () => {
