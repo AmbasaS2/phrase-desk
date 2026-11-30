@@ -13,7 +13,7 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 ## 📥 Installation and First Steps
 
-**Current version: 1.6.17.**
+**Current version: 1.6.18.**
 
 1. In SillyTavern, open **Extensions → Install extension** (the option may be under extension management).
 2. Paste `https://github.com/AmbasaS2/phrase-desk`, install, and reload the page.
@@ -64,7 +64,7 @@ Set the translation method and related options under **Extensions → Phrase Des
 | Setting | Description |
 |---|---|
 | **Translation Engine** | Choose `Connection Profile` or `Quick Google Translation`. |
-| **Connection Profile** | Select the profile used for Connection Profile translation. This control is disabled when Quick Google Translation is selected. |
+| **Connection Profile** | Select the profile used for Connection Profile translation. The list refreshes on settings/selector access without reloading the page. A missing saved profile is retained until you choose another. This control is disabled when Quick Google Translation is selected. |
 
 - Use **Connection Profile** when preserving character voice, proper nouns, roleplay context, and formatting is important.
 - Use **Quick Google Translation** when you only need a fast reading of the text. It does not use a Connection Profile or model API, but it requires an internet connection and does not apply translation prompts.
