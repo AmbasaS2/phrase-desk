@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.16";
+const PD_VERSION = "1.6.17";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -8258,7 +8258,7 @@ function openEditNoteModal(id) {
 function openNotebook() {
   if (!ensureLearningWritable()) return;
   $('.pd-popover').remove();
-  const html=pdUi`<div class="pd-popover" role="dialog"><div class="pd-head"><div class="pd-titlebox"><div class="pd-title-line"><b>Phrase Desk</b><button id="pd-study-calendar" class="pd-title-calendar" title="학습 달력" aria-label="학습 달력">📅</button></div><span>Collect, review, remember.</span></div><div class="pd-head-actions"><button id="pd-gear" title="설정">⚙</button><button data-close-pop title="닫기">×</button></div></div><div class="pd-body"><aside class="pd-filterbar"><button data-filter="all" class="on" title="전체">All</button><button data-filter="new" title="새 표현">○</button><button data-filter="learning" title="외우는 중">◐</button><button data-filter="hard" title="어려움">◆</button><button data-filter="known" title="외움">●</button><button data-filter="starred" title="즐겨찾기">★</button></aside><main><div class="pd-actions"><button id="pd-add-direct">어휘 직접 추가</button><button id="pd-ai-fill">AI 어휘 교정</button><button id="pd-repeat-find">반복 표현 찾기</button><button id="pd-quiz">쪽지 시험</button><button id="pd-writing-practice">AI 답변 연습</button><button id="pd-quiz-history">이전 학습지</button></div><div class="pd-notebook-search"><input id="pd-search" placeholder="표현·뜻·태그 검색"><select id="pd-note-language-filter" aria-label="노트 언어 필터"><option value="all">모든 언어</option>${Array.from(new Set(settings.notebook.map(n => noteLanguages(n).language))).map(code => `<option value="${esc(code)}">${esc(code.startsWith('custom:') ? code.slice(7) : languageName(code, getUiLocale()))}</option>`).join('')}</select></div><div id="pd-list"></div></main></div></div>`;
+  const html=pdUi`<div class="pd-popover" role="dialog"><div class="pd-head"><div class="pd-titlebox"><div class="pd-title-line"><b>Phrase Desk</b><button id="pd-study-calendar" class="pd-title-calendar" title="학습 달력" aria-label="학습 달력">📅</button></div><span>Collect, review, remember.</span></div><div class="pd-head-actions"><button id="pd-gear" title="설정">⚙</button><button data-close-pop title="닫기">×</button></div></div><div class="pd-body"><aside class="pd-filterbar"><button data-filter="all" class="on" title="전체">All</button><button data-filter="new" title="새 표현">○</button><button data-filter="learning" title="외우는 중">◐</button><button data-filter="hard" title="어려움">◆</button><button data-filter="known" title="외움">●</button><button data-filter="starred" title="즐겨찾기">★</button></aside><main><div class="pd-actions"><button id="pd-add-direct">어휘 직접 추가</button><button id="pd-ai-fill">AI 어휘 교정</button><button id="pd-repeat-find">반복 표현 찾기</button><button id="pd-quiz">쪽지 시험</button><button id="pd-writing-practice">AI 답변 연습</button><button id="pd-quiz-history">이전 학습지</button></div><div class="pd-notebook-search"><input id="pd-search" placeholder="표현·뜻·태그 검색"><select id="pd-note-language-filter" aria-label="노트 언어 필터"><option value="all">모든 언어</option></select></div><div id="pd-list"></div></main></div></div>`;
   $('body').append(html);
   bindPhraseDeskViewportPlacement();
   placePhraseDeskPopover();
@@ -8320,8 +8320,37 @@ async function copyText(text='') {
 function renderNotebook(){
   if (!$('.pd-popover').length) return;
   document.documentElement.style.setProperty('--pd-user-font-size', `${settings.fontSize}px`);
-  const q=($('#pd-search').val()||'').toLowerCase(); const f=$('.pd-body aside button.on').data('filter')||'all';
-  const list=settings.notebook.filter(n=>{const hay=`${n.text} ${n.meaning} ${n.memo} ${(n.tags||[]).join(' ')} ${n.source} ${(n.sources||[]).join(' ')}`.toLowerCase(); return ($('#pd-note-language-filter').val() === 'all' || !$('#pd-note-language-filter').val() || noteLanguages(n).language === $('#pd-note-language-filter').val()) && (!q||hay.includes(q)) && (f==='all'||(f==='starred'?n.favorite:n.status===f));});
+  const query = ($('#pd-search').val() || '').toLowerCase();
+  const status = $('.pd-body aside button.on').data('filter') || 'all';
+  const languageFilter = document.getElementById('pd-note-language-filter');
+  const selectedLanguage = languageFilter?.value || 'all';
+  const languages = new Set();
+  const matches = [];
+  const languageMatches = [];
+  for (const note of settings.notebook) {
+    const { language } = noteLanguages(note);
+    languages.add(language);
+    if (status !== 'all' && (status === 'starred' ? !note.favorite : note.status !== status)) continue;
+    if (query) {
+      const searchText = `${note.text} ${note.meaning} ${note.memo} ${(note.tags || []).join(' ')} ${note.source} ${(note.sources || []).join(' ')}`.toLowerCase();
+      if (!searchText.includes(query)) continue;
+    }
+    matches.push(note);
+    if (language === selectedLanguage) languageMatches.push(note);
+  }
+  const keepSelection = languages.has(selectedLanguage);
+  if (languageFilter) {
+    const existing = Array.from(languageFilter.options).slice(1);
+    if (existing.length !== languages.size || existing.some(option => !languages.has(option.value))) {
+      const locale = getUiLocale();
+      const options = Array.from(languages, code => new Option(
+        code.startsWith('custom:') ? code.slice(7) : languageName(code, locale), code,
+      ));
+      languageFilter.replaceChildren(languageFilter.options[0], ...options);
+      languageFilter.value = keepSelection ? selectedLanguage : 'all';
+    }
+  }
+  const list = keepSelection ? languageMatches : matches;
   $('#pd-list').html(list.length?list.map(card).join(''):pdT('<div class="pd-empty">아직 저장된 표현이 없습니다.</div>'));
   $('.pd-del').on('click',function(){ if(!confirm(pdT('이 표현을 삭제할까요?'))) return; const id=$(this).closest('.pd-note').data('id'); settings.notebook=settings.notebook.filter(n=>n.id!==id); saveLearningData(); renderNotebook(); updateSavedCount(); toast(pdT('삭제했습니다.'),'success'); });
   $('.pd-edit').on('click',function(){ const id=$(this).closest('.pd-note').data('id'); openEditNoteModal(id); });
