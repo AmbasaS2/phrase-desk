@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.17 — 2026-12-01 · Keep notebook language choices current
+
+- Update the open notebook's language choices when notes are added, edited, deleted, or imported. Keep the current filter while its language still has notes.
+- Rollback baseline `c8c68c5ccbd5ca598c7ab8abec5ab9f9d30d23b9` (1.6.16).
+
 ## 1.6.16 — 2026-11-30 · Check the source before offering study expressions
 
 - Require an occurrence in the recent character messages before showing a candidate in Find Repeated Expressions. A one-time match still qualifies as Study Worthy. The model can describe grammar and variable slots in the explanation fields.
