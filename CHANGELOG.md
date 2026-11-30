@@ -1,5 +1,12 @@
 # Phrase Desk changelog
 
+## 1.6.14 — 2026-11-30 · Async work and data safety
+
+- Protect composer translation and correction from stale drafts/chat changes, retain the empty-composer original recovery behavior, and prevent duplicate correction sends. Stop stale batch jobs and resume deferred automatic translations from existing completion paths without adding observers or polling.
+- Scope blur reveal state to chat, message, swipe and expression; distinguish Phrase Desk-owned display fields from other extensions; parse chat HTML in inert templates. Release reset locks on success and failure; ignore closed/stale AI study dialogs and adjust open dialogs on viewport changes only.
+- Serialize same-origin learning writes where Web Locks is available, recheck the revision before upload, and keep a bounded per-browser recovery snapshot. Cross-device compare-and-swap is unavailable in the native ST file API; simultaneous writes can still race, but snapshots are independently recoverable.
+- Rollback baseline: `3e42d44026a5a0daa0f3671e5acc77b0dc1e7ccc` (1.6.13); no required learning-data migration.
+
 ## 1.6.13 — 2026-11-30 · Interface localization fixes
 
 - Restore the current settings template's missing locale key in all five catalogs while preserving the current two prompt-editor controls and all setting IDs. Add missing expression-menu, storage, partial-translation and study-level UI strings; localize the no-character label and slash-command help metadata. Keep slash-command return contracts, prompts, saved expressions, translations and learning data unchanged.

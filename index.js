@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.13";
+const PD_VERSION = "1.6.14";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -198,7 +198,7 @@ let translationStabilizationGeneration = 0;
 let pdDisplayMutationDepth = 0;
 const bilingualRevealState = new Map();
 const autoTranslatedMessageKeys = new Set();
-// Browser storage is intentionally unused. Message translation caches stay on each chat message.
+// Learning content and translation caches stay on the server; only a recovery-file identifier may be browser-local.
 
 function promptStatusElement(kind = 'global') {
   return document.querySelector(kind === 'global' ? '#pd-global-prompt-status'
@@ -6667,7 +6667,7 @@ function applyMessageDisplayText(payload, value = '') {
   if (!msg || !Number.isFinite(idx) || idx < 0) return false;
   msg.extra = msg.extra || {};
   const data = variantForPayload(payload, false);
-  const original = ensureOriginalBackup(payload, data?.state, data?.state?.original || msg.extra.original_mes || msg.mes || '');
+  const original = ensureOriginalBackup(payload, data?.state, data?.state?.original || pdBestOriginalSource(msg, true) || msg.mes || '');
   const displayValue = String(value || '');
   if (sameDisplayedText(displayValue, original) || !displayValue.trim()) {
     pdClearDisplay(msg.extra);
@@ -6784,7 +6784,7 @@ function applyCommittedTranslationToMessage(msg, cloned, original = '') {
   msg.extra.phraseDesk = clonePhraseStore(cloned);
   const active = cloned.variants?.[cloned.activeKey] || null;
   const picked = active?.showing ? pickCachedMessageTranslation(active, active.activeMode || translationCacheKey(settings.chatMode || 'full')).text : '';
-  const preservedOriginal = active?.original || cloned.original || original || msg.extra.original_mes || msg.mes || '';
+  const preservedOriginal = active?.original || cloned.original || original || msg.extra.phraseDeskOriginal || msg.mes || '';
   if (preservedOriginal && (!msg.extra.original_mes || pdIsKnownTranslationText(msg, msg.extra.original_mes))) msg.extra.original_mes = String(preservedOriginal);
   if (preservedOriginal && (!msg.extra.phraseDeskOriginal || pdIsKnownTranslationText(msg, msg.extra.phraseDeskOriginal))) msg.extra.phraseDeskOriginal = String(preservedOriginal);
   if (picked) pdSetDisplay(msg.extra, displayTranslationText(picked, active?.activeMode || settings.chatMode || 'full'));

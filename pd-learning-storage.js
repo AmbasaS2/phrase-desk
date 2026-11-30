@@ -10,6 +10,20 @@ export const PD_LEARNING_FORMAT = 'phrase-desk-learning-v1';
 export const PD_LEARNING_STORAGE_FORMAT = 'server-files-v1';
 export const PD_LEARNING_FILE_PATH = '/user/files/phrase-desk-learning-v1.json';
 const PD_LEGACY_BACKUP_FORMAT = 'phrase-desk-learning-legacy-backup-v1';
+const RECOVERY_ID_KEY = 'phrase-desk-learning-recovery-id';
+// Only a random recovery-file identifier is local. All learning content stays on ST.
+function browserRecoveryId() {
+  try {
+    const local = globalThis.localStorage;
+    if (!local) return '';
+    let id = local.getItem(RECOVERY_ID_KEY);
+    if (!/^[A-Za-z0-9_-]{12,80}$/.test(id || '')) {
+      id = globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+      local.setItem(RECOVERY_ID_KEY, id);
+    }
+    return id;
+  } catch { return ''; }
+}
 
 function plainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -67,7 +81,10 @@ export function createPhraseDeskLearningStore({
   encode = defaultEncode,
   now = () => Date.now(),
   random = () => Math.random(),
+  recoveryId = null,
+  locks = globalThis.navigator?.locks,
 } = {}) {
+  let actualRecoveryId = recoveryId;
   const requestJson = async (url, body) => {
     const response = await request(url, {
       method:'POST', headers:headers(), body:JSON.stringify(body), cache:'no-store',
@@ -89,12 +106,14 @@ export function createPhraseDeskLearningStore({
     catch { throw new Error('Phrase Desk learning file contains invalid JSON'); }
   };
 
-  const writeVerified = async (path, value) => {
+  const writeVerified = async (path, value, beforeUpload = null) => {
     const filename = path.split('/').at(-1);
-    if (!/^phrase-desk-(?:learning-v1|learning-legacy-[A-Za-z0-9_-]+)\.json$/.test(filename)) {
+    if (!/^phrase-desk-(?:learning-v1|learning-legacy-[A-Za-z0-9_-]+|learning-recovery-[A-Za-z0-9_-]{12,80})\.json$/.test(filename)) {
       throw new Error('Phrase Desk learning file path rejected');
     }
-    const result = await requestJson('/api/files/upload', { name:filename, data:await encode(value) });
+    const encoded = await encode(value);
+    if (beforeUpload) await beforeUpload();
+    const result = await requestJson('/api/files/upload', { name:filename, data:encoded });
     if (result?.path !== path) throw new Error('Phrase Desk learning data was saved to the wrong path');
     const reloaded = await readRaw(path);
     if (!sameJson(reloaded, value)) {
@@ -111,17 +130,27 @@ export function createPhraseDeskLearningStore({
       if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
         throw new Error('Invalid Phrase Desk revision');
       }
-      const current = validateFile(await readRaw(PD_LEARNING_FILE_PATH));
-      if ((current?.revision || 0) !== expectedRevision) {
-        throw new Error('The wordbook was changed on another device; newer data was not overwritten');
-      }
-      const payload = {
-        format:PD_LEARNING_FORMAT,
-        revision:expectedRevision+1,
-        data:validateData(data),
+      const assertRevision = async () => {
+        const current = validateFile(await readRaw(PD_LEARNING_FILE_PATH));
+        if ((current?.revision || 0) !== expectedRevision) {
+          throw new Error('The wordbook was changed on another device; newer data was not overwritten');
+        }
       };
-      await writeVerified(PD_LEARNING_FILE_PATH, payload);
-      return payload;
+      const commit = async () => {
+        await assertRevision();
+        const payload = { format:PD_LEARNING_FORMAT, revision:expectedRevision+1, data:validateData(data) };
+        // ST's file API is atomic per file but has no compare-and-swap across devices.
+        // Keep one independently recoverable JSON export per browser, not per edit.
+        if (actualRecoveryId === null) actualRecoveryId = browserRecoveryId();
+        if (/^[A-Za-z0-9_-]{12,80}$/.test(actualRecoveryId || '')) {
+          await writeVerified('/user/files/phrase-desk-learning-recovery-'+actualRecoveryId+'.json', payload.data);
+        }
+        await writeVerified(PD_LEARNING_FILE_PATH, payload, assertRevision);
+        return payload;
+      };
+      return typeof locks?.request === 'function'
+        ? locks.request('phrase-desk-learning-v1-write', commit)
+        : commit();
     },
     async backupLegacy(data) {
       const suffix = String(now())+'-'+Math.floor(random()*0xFFFFFFFF).toString(36);

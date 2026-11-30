@@ -13,7 +13,7 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 ## 📥 Installation and First Steps
 
-**Current version: 1.6.13.**
+**Current version: 1.6.14.**
 
 1. In SillyTavern, open **Extensions → Install extension** (the option may be under extension management).
 2. Paste `https://github.com/AmbasaS2/phrase-desk`, install, and reload the page.
@@ -24,6 +24,9 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 **Optional study:** Select an original expression → Aa → save it → Phrase Notebook → quiz or AI answer practice. Set advanced prompts and automatic translation only if you want them.
 
+
+
+**Concurrent learning saves:** SillyTavern's file API does not support conditional revision writes across devices. Phrase Desk serializes writes across same-origin browser tabs where Web Locks is available, rechecks the revision immediately before upload, and keeps one importable `phrase-desk-learning-recovery-<browser-id>.json` snapshot per browser profile in the server's user files (only a random identifier is stored locally). Avoid simultaneous editing on different devices; the recovery file can be imported if a save was overwritten. If browser storage is unavailable, the recovery file is not created. Translation caches and notes remain on the server.
 
 ## 🧭 From Translation to Practice
 
