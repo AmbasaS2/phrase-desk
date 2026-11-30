@@ -27,7 +27,7 @@ const sandbox = {
   },
 };
 vm.createContext(sandbox);
-vm.runInContext(`${helperSource}\nglobalThis.collectionApi = { repeatDifficultyProfile, repeatDifficultyPrompt, repeatDifficultyHelpHtml, repeatCandidateKey, repeatCandidateTokenCount, uniqueValidRepeatCandidates, repeatOccurrenceCount };`, sandbox);
+vm.runInContext(`${helperSource}\nglobalThis.collectionApi = { repeatDifficultyProfile, repeatDifficultyPrompt, repeatDifficultyHelpHtml, repeatCandidateKey, repeatCandidateTokenCount, uniqueValidRepeatCandidates, repeatOccurrenceCount, groundedRepeatCandidates };`, sandbox);
 
 const {
   repeatDifficultyProfile,
@@ -37,6 +37,7 @@ const {
   repeatCandidateTokenCount,
   uniqueValidRepeatCandidates,
   repeatOccurrenceCount,
+  groundedRepeatCandidates,
 } = sandbox.collectionApi;
 
 const expected = {
@@ -88,6 +89,11 @@ const messages = [
 assert.equal(repeatOccurrenceCount('right now', messages), 2);
 assert.equal(repeatOccurrenceCount('look after', messages), 1);
 assert.equal(repeatOccurrenceCount('', messages), 0);
+assert.deepEqual(Array.from(groundedRepeatCandidates([
+  {text:'right now'}, {text:'look after'}, {text:'right now'}, {text:'ride crystal ponies', context:messages[0].text},
+], messages), item => [item.text,item._occurrenceCount,item._repeatBasis]), [
+  ['right now',2,'repeated'], ['look after',1,'study_worthy'],
+]);
 
 assert.ok(source.includes('수집할 표현 수준'));
 assert.ok(!source.includes('반복 표현 난이도'));

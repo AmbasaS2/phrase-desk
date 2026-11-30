@@ -13,7 +13,7 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 ## 📥 Installation and First Steps
 
-**Current version: 1.6.15.**
+**Current version: 1.6.16.**
 
 1. In SillyTavern, open **Extensions → Install extension** (the option may be under extension management).
 2. Paste `https://github.com/AmbasaS2/phrase-desk`, install, and reload the page.
@@ -586,7 +586,7 @@ Phrase Desk를 열고 오른쪽 위의 `⚙`을 누릅니다.
 
 현재 채팅의 **최근 캐릭터 메시지 10개**에서 반복된 표현과 그 밖의 학습할 만한 표현을 찾습니다.
 
-드래그한 문장을 분석하는 기능은 아닙니다. 최대 10개의 후보가 표시되면 필요한 표현만 선택해 표현 노트에 저장합니다. 서로 다른 메시지에서 같은 표현이 2회 이상 확인되면 횟수와 함께 **반복**으로 표시하고, 한 번만 나왔지만 선택한 학습 수준에 맞는 표현은 **학습 추천**으로 표시합니다. 수집할 수준은 Phrase Desk 설정에서 조절합니다.
+드래그한 문장을 분석하는 기능은 아닙니다. 최근 메시지에서 실제로 확인한 후보 중 필요한 표현만 선택해 표현 노트에 저장합니다. 최대 10개가 표시됩니다. 서로 다른 메시지에서 같은 표현이 2회 이상 확인되면 횟수와 함께 **반복**으로 표시하고, 한 번만 나왔지만 선택한 학습 수준에 맞는 표현은 **학습 추천**으로 표시합니다. 수집할 수준은 Phrase Desk 설정에서 조절합니다.
 
 ## 📝 학습지 모드
 
