@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.18 — 2026-12-01 · Refresh connection profile choices on access
+
+- Read the current SillyTavern profile list when opening the settings or accessing the selector. Update only its options when necessary; no observer, polling, settings write or chat re-render is triggered by refresh.
+- Preserve a missing saved profile ID instead of silently clearing it.
+- Rollback baseline: `41499b3fe4cb3481f66eae8e9045265ee6306e08` (1.6.17).
+
 ## 1.6.17 — 2026-12-01 · Keep notebook language choices current
 
 - Update the open notebook's language choices when notes are added, edited, deleted, or imported. Keep the current filter while its language still has notes.

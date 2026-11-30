@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.17";
+const PD_VERSION = "1.6.18";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -1310,7 +1310,27 @@ async function copyDebugText() {
   } catch {}
   toast(pdT('자동 복사가 막혔습니다. 로그 창의 내용을 선택해서 복사해주세요.'), 'warn');
 }
-function profiles() { return ctx?.extensionSettings?.connectionManager?.profiles || []; }
+function profiles() {
+  const list = liveContext()?.extensionSettings?.connectionManager?.profiles;
+  return Array.isArray(list) ? list : [];
+}
+function refreshProfileOptions() {
+  const select = document.getElementById('pd-profile');
+  if (!select) return;
+  const selected = String(settings.profile || '');
+  const rows = [['', pdT('연결 프로필 선택')]];
+  for (const profile of profiles()) {
+    if (!profile?.id) continue;
+    rows.push([String(profile.id), String(profile.name || profile.id)]);
+  }
+  if (selected && !rows.some(([id]) => id === selected)) {
+    rows.push([selected, pdT('저장된 연결 프로필을 찾을 수 없습니다') + ': ' + selected]);
+  }
+  const unchanged = select.options.length === rows.length
+    && rows.every(([id, name], index) => select.options[index].value === id && select.options[index].text === name);
+  if (!unchanged) select.replaceChildren(...rows.map(([id, name]) => new Option(name, id)));
+  if (select.value !== selected) select.value = selected;
+}
 function requireProfile() {
   if (!settings.profile) { toast(pdT('연결 프로필을 먼저 선택해주세요.'), 'warn'); return false; }
   if (!ctx?.ConnectionManagerRequestService?.sendRequest) { toast(pdT('Connection Manager를 찾지 못했습니다.'), 'error'); return false; }
@@ -5657,7 +5677,7 @@ function setupSettingsPanel() {
     if (!existingSettings.find('#pd-global-prompt').length || !existingSettings.find('#pd-input-global-prompt').length || !existingSettings.find('#pd-clear-chat-cache').length || !existingSettings.find('#pd-bilingual-notes').length || !existingSettings.find('#pd-translation-engine').length || !existingSettings.find('#pd-chat-max-tokens').length || !existingSettings.find('#pd-study-language').length) existingSettings.remove();
     else return;
   }
-  const opts = [pdT('<option value="">연결 프로필 선택</option>')].concat(profiles().map(p=>`<option value="${esc(p.id)}">${esc(p.name || p.id)}</option>`)).join('');
+  const opts = pdT('<option value="">연결 프로필 선택</option>');
   const char = currentChar(pdT('현재 캐릭터'));
   const html = pdUi`
   <div id="phrase-desk-settings" class="inline-drawer pd-settings-root">
@@ -5700,7 +5720,10 @@ function setupSettingsPanel() {
   $('<div>',{ class:'pd-prompt-actions pd-char-prompt-actions' })
     .append($('<span>',{ id:'pd-char-prompt-status', class:'pd-prompt-save-status', role:'status', 'aria-live':'polite', text:initialStatus }).attr('data-state','saved'))
     .insertAfter('#pd-char-prompt');
-  $('#pd-profile').val(settings.profile);
+  refreshProfileOptions();
+  // Read only on local UI access; touch/mouse and keyboard focus need no observer.
+  $('#phrase-desk-settings > .inline-drawer-header').on('click', refreshProfileOptions);
+  $('#pd-profile').on('pointerdown focus', refreshProfileOptions);
   $('#pd-chat-mode').val(settings.chatMode || 'full');
   $('#pd-auto-mode').val(settings.autoMode || 'off');
   $('#pd-bilingual-style').val(settings.bilingualStyle || 'side_sentence');
@@ -5731,7 +5754,7 @@ function setupSettingsPanel() {
       toast(pdT('진행 중인 번역이나 학습을 마친 뒤 언어를 변경해주세요.'), 'warn');
       return;
     }
-    settings.profile=$('#pd-profile').val(); settings.chatMode=$('#pd-chat-mode').val(); settings.autoMode=$('#pd-auto-mode').val(); settings.bilingualStyle=$('#pd-bilingual-style').val() || 'side_sentence'; settings.translationEngine=$('#pd-translation-engine').val() || 'profile'; saveSettings(); updateBilingualStyleControl(); updateTranslationEngineControl(); const displayModeChanged = event?.currentTarget?.id === 'pd-chat-mode' || event?.currentTarget?.id === 'pd-bilingual-style'; if (displayModeChanged) reapplyVisiblePhraseDeskTranslations(true); });
+    if (id === 'pd-profile') settings.profile=$('#pd-profile').val(); settings.chatMode=$('#pd-chat-mode').val(); settings.autoMode=$('#pd-auto-mode').val(); settings.bilingualStyle=$('#pd-bilingual-style').val() || 'side_sentence'; settings.translationEngine=$('#pd-translation-engine').val() || 'profile'; saveSettings(); updateBilingualStyleControl(); updateTranslationEngineControl(); const displayModeChanged = event?.currentTarget?.id === 'pd-chat-mode' || event?.currentTarget?.id === 'pd-bilingual-style'; if (displayModeChanged) reapplyVisiblePhraseDeskTranslations(true); });
   $('#pd-chat-max-tokens').on('change', function(){ if (messageBusy || chatTranslateBusy) { $(this).val(settings.chatMaxTokens); return; } settings.chatMaxTokens = normalizeChatMaxTokens(this.value); $(this).val(settings.chatMaxTokens); saveSettings(true); });
   $('#pd-bilingual-blur').on('change', function(){
     settings.bilingualBlur = !!this.checked;
