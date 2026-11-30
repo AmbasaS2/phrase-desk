@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.13 — 2026-11-30 · Interface localization fixes
+
+- Restore the current settings template's missing locale key in all five catalogs while preserving the current two prompt-editor controls and all setting IDs. Add missing expression-menu, storage, partial-translation and study-level UI strings; localize the no-character label and slash-command help metadata. Keep slash-command return contracts, prompts, saved expressions, translations and learning data unchanged.
+- Recognize underscore-separated locale aliases; unsupported UI languages still fall back to English. Add catalog and current settings-render regression coverage.
+- Rollback baseline: `91b1d6bb52ac13d9f6d9e16632bb2e4cf9f8ebfc` (1.6.12); no data migration required.
+
 ## 1.6.12 — 2026-11-27 · Polite Korean storage and reset notices
 
 - Reword three learning-storage and reset error notices in polite Korean; add matching entries for all five UI locales. Keep learning data, error handling, prompts, examples and existing translations unchanged.

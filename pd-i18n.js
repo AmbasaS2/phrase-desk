@@ -15,7 +15,7 @@ export function pdTranslationKey(source = '') {
 export function pdT(source = '') {
   const text = String(source ?? '');
   const key = pdTranslationKey(text);
-  if (/^ko(?:-|$)/i.test(locale)) return strings[key] ?? text;
+  if (/^ko(?:[-_]|$)/i.test(locale)) return strings[key] ?? text;
   return strings[key] ?? english[key] ?? text;
 }
 export function pdUi(parts, ...values) {
@@ -38,7 +38,7 @@ export async function initPdI18n(native = {}) {
       return {};
     }
   };
-  const base = locale.split('-')[0];
+  const base = locale.split(/[-_]/)[0];
   const selected = ['ko','ja','fr','es'].includes(base) ? base : 'en';
   english = await read('en');
   strings = selected === 'en' ? english : await read(selected);

@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.12";
+const PD_VERSION = "1.6.13";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -758,12 +758,12 @@ function messageStudySourceTextFromMsg(msg) {
 }
 
 function cleanName(n='') { n = norm(String(n || '').replace(/🌐/g, '')); return /sillytavern\s*system/i.test(n) ? '' : n; }
-function currentChar() {
+function currentChar(fallback = '현재 캐릭터') {
   const live = window.SillyTavern?.getContext?.() || ctx || {};
   const id = live.characterId ?? ctx?.characterId;
   const fromList = (id !== undefined && id !== null) ? (live.characters?.[id]?.name || live.characters?.[id]?.data?.name || ctx?.characters?.[id]?.name || ctx?.characters?.[id]?.data?.name) : '';
   const c = ctx?.character?.name || live.character?.name || fromList || live.name2 || ctx?.name2 || '';
-  return cleanName(c) || '현재 캐릭터';
+  return cleanName(c) || fallback;
 }
 function currentUser() {
   const c = ctx?.name1 || window.SillyTavern?.getContext?.()?.name1 || '';
@@ -1196,7 +1196,7 @@ function refreshCharacterPromptField(force = false) {
   if (!force && key === activeCharacterPromptKey) return;
   if (document.activeElement === field[0] && !force) return;
   activeCharacterPromptKey = key;
-  $('#pd-char-name').text(currentChar());
+  $('#pd-char-name').text(currentChar(pdT('현재 캐릭터')));
   field.val(currentPrompt());
   refreshPromptSaveStatuses();
 }
@@ -5636,7 +5636,7 @@ function setupSettingsPanel() {
     else return;
   }
   const opts = [pdT('<option value="">연결 프로필 선택</option>')].concat(profiles().map(p=>`<option value="${esc(p.id)}">${esc(p.name || p.id)}</option>`)).join('');
-  const char = currentChar();
+  const char = currentChar(pdT('현재 캐릭터'));
   const html = pdUi`
   <div id="phrase-desk-settings" class="inline-drawer pd-settings-root">
     <div class="inline-drawer-toggle inline-drawer-header">
@@ -7390,13 +7390,13 @@ function registerPhraseDeskSlashCommands() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
       name: 'pd-translate-last',
       callback: translateLastMessageFromSlash,
-      returns: 'Phrase Desk last message translation status',
+      returns: pdT('Phrase Desk last message translation status'),
       helpString: pdT('<div>마지막 메시지를 번역합니다. 현재 엔진·모드의 번역 캐시가 있으면 보존된 원문에서 새로 재번역합니다.</div>'),
     }));
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
       name: 'pd-translate-all',
       callback: translateRenderedChatFromSlash,
-      returns: 'Phrase Desk full chat translation status',
+      returns: pdT('Phrase Desk full chat translation status'),
       helpString: pdUi`
         <div>Phrase Desk: 현재 화면에 렌더된 채팅 메시지를 현재 채팅 번역 모드로 순서대로 번역합니다.</div>
         <div><strong>Examples:</strong></div>
