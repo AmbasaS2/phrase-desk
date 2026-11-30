@@ -185,6 +185,9 @@ let inputLongPressTimer = null;
 let inputLongPressFired = false;
 let inputCorrectionBusy = false;
 let inputCorrectionBypassUntil = 0;
+let inputCorrectionController = null;
+let inputCorrectionRunId = 0;
+let pdModalGeneration = 0;
 const aiTasks = Object.create(null);
 let modalViewportCleanup = null;
 let activeExpandedPrompt = null;
@@ -466,13 +469,18 @@ async function saveSettingsStrictForImport() {
   characterPromptStoreMigrationPending = false;
 }
 function esc(v = '') { return String(v).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
-function plain(v = '') { const d = document.createElement('div'); d.innerHTML = String(v || ''); return d.textContent || d.innerText || ''; }
+// Template content is inert: parsing chat HTML cannot activate resource/event handlers.
+function pdInertHtml(value = '') {
+  const template = document.createElement('template');
+  template.innerHTML = String(value || '');
+  return template.content || template;
+}
+function plain(v = '') { const d = pdInertHtml(v); return d.textContent || d.innerText || ''; }
 function readableFromHtmlish(value = '') {
   const raw = String(value || '');
   if (!raw) return '';
   if (!/[<][a-zA-Z!/]/.test(raw)) return raw;
-  const box = document.createElement('div');
-  box.innerHTML = raw;
+  const box = pdInertHtml(raw);
   box.querySelectorAll('pre').forEach((node) => {
     const code = node.querySelector('code');
     const text = (code || node).textContent || '';
@@ -1220,6 +1228,7 @@ function toast(msg, tone='info', opts={}) {
   const message = String(msg || '');
   const fallbackOptions = Object.assign({
     timeOut: tone === 'error' ? 5200 : tone === 'warn' ? 4200 : 3600,
+    escapeHtml: true,
   }, opts || {});
   try {
     const api = window.toastr || ctx?.toastr;
@@ -1354,6 +1363,7 @@ function cancelMessageTranslationSilently(button = null) {
   activeMessageTranslationButton = null;
   if (chatTranslateBusy) chatTranslateCancelRequested = true;
   logDebug({ type:'message-translation-cancelled', batch:!!chatTranslateBusy });
+  pdResumeAutoTranslationJobs();
   return true;
 }
 
@@ -4243,7 +4253,10 @@ function bilingualRootMessageKey(el) {
   try {
     const mes = el?.closest?.('.mes') || (el?.querySelector?.('.mes') || null);
     const id = mes?.getAttribute?.('mesid') || mes?.getAttribute?.('data-mesid') || mes?.dataset?.mesid || '';
-    if (id !== '') return `mes:${id}`;
+    if (id !== '') {
+      const msg = liveContext()?.chat?.[Number(id)];
+      return `${currentChatKey()}::mes:${id}::${pdSwipeId(msg) ?? 'plain'}::${hash(String(msg?.mes || ''))}`;
+    }
   } catch {}
   try { return `text:${hash(String(el?.textContent || '').slice(0, 500))}`; } catch { return 'text:unknown'; }
 }
@@ -4253,7 +4266,7 @@ function applyBilingualRevealState(root) {
   const base = bilingualRootMessageKey(el);
   try {
     Array.from(el.querySelectorAll?.('span.pd-bilingual-blur') || []).forEach((span, index) => {
-      const key = `${base}::${index}`;
+      const key = `${base}::${index}::${hash(span.textContent || '')}`;
       span.setAttribute('data-pd-blur-key', key);
       const revealed = !!bilingualRevealState.get(key);
       span.classList.toggle('pd-blur-revealed', revealed);
@@ -4640,6 +4653,11 @@ function pdCancelDelayedChatWork() {
   for (const job of pdAutoTranslationJobs.values()) clearTimeout(job.timer);
   pdAutoTranslationJobs.clear();
   pdCancelOriginalEditRestore();
+  translationStabilizationGeneration++;
+  if (chatTranslateBusy) chatTranslateCancelRequested = true;
+  cancelMessageTranslationSilently();
+  cancelInputTranslationSilently();
+  pdCancelInputCorrection();
 }
 function materializeCanonicalView(state = null, preferredKey = translationCacheKey(settings.chatMode || 'full')) {
   if (!state) return '';
@@ -5699,8 +5717,18 @@ function setupSettingsPanel() {
     $('#pd-profile').prop('disabled', google).attr('title', google ? pdT('구글 간편 번역은 연결 프로필을 사용하지 않습니다.') : pdT('연결 프로필 번역에 사용됩니다.'));
     $('#pd-chat-max-tokens').prop('disabled', google).attr('title', google ? pdT('구글 간편 번역에는 이 설정이 적용되지 않습니다.') : '');
   }
-  $('#pd-profile,#pd-chat-mode,#pd-auto-mode,#pd-bilingual-style,#pd-translation-engine').on('change', (event) => { settings.profile=$('#pd-profile').val(); settings.chatMode=$('#pd-chat-mode').val(); settings.autoMode=$('#pd-auto-mode').val(); settings.bilingualStyle=$('#pd-bilingual-style').val() || 'side_sentence'; settings.translationEngine=$('#pd-translation-engine').val() || 'profile'; saveSettings(); updateBilingualStyleControl(); updateTranslationEngineControl(); const displayModeChanged = event?.currentTarget?.id === 'pd-chat-mode' || event?.currentTarget?.id === 'pd-bilingual-style'; if (displayModeChanged) reapplyVisiblePhraseDeskTranslations(true); });
-  $('#pd-chat-max-tokens').on('change', function(){ settings.chatMaxTokens = normalizeChatMaxTokens(this.value); $(this).val(settings.chatMaxTokens); saveSettings(true); });
+  $('#pd-profile,#pd-chat-mode,#pd-auto-mode,#pd-bilingual-style,#pd-translation-engine').on('change', (event) => {
+    const id = event?.currentTarget?.id;
+    if (id !== 'pd-auto-mode' && languageChangeBlocked()) {
+      $('#pd-profile').val(settings.profile);
+      $('#pd-chat-mode').val(settings.chatMode);
+      $('#pd-bilingual-style').val(settings.bilingualStyle);
+      $('#pd-translation-engine').val(settings.translationEngine);
+      toast(pdT('진행 중인 번역이나 학습을 마친 뒤 언어를 변경해주세요.'), 'warn');
+      return;
+    }
+    settings.profile=$('#pd-profile').val(); settings.chatMode=$('#pd-chat-mode').val(); settings.autoMode=$('#pd-auto-mode').val(); settings.bilingualStyle=$('#pd-bilingual-style').val() || 'side_sentence'; settings.translationEngine=$('#pd-translation-engine').val() || 'profile'; saveSettings(); updateBilingualStyleControl(); updateTranslationEngineControl(); const displayModeChanged = event?.currentTarget?.id === 'pd-chat-mode' || event?.currentTarget?.id === 'pd-bilingual-style'; if (displayModeChanged) reapplyVisiblePhraseDeskTranslations(true); });
+  $('#pd-chat-max-tokens').on('change', function(){ if (messageBusy || chatTranslateBusy) { $(this).val(settings.chatMaxTokens); return; } settings.chatMaxTokens = normalizeChatMaxTokens(this.value); $(this).val(settings.chatMaxTokens); saveSettings(true); });
   $('#pd-bilingual-blur').on('change', function(){
     settings.bilingualBlur = !!this.checked;
     saveSettings(true);
@@ -5710,8 +5738,8 @@ function setupSettingsPanel() {
       chatEl?.querySelectorAll('.mes').forEach(pdDecorateMountedTranslation);
     }
   });
-  $('#pd-bilingual-notes').on('change', function(){ settings.bilingualNotes = !!this.checked; saveSettings(true); reapplyVisiblePhraseDeskTranslations(); });
-  $('#pd-input-correction').on('change', function(){ settings.inputCorrection = !!this.checked; saveSettings(true); });
+  $('#pd-bilingual-notes').on('change', function(){ if (messageBusy || chatTranslateBusy) { this.checked = !!settings.bilingualNotes; return; } settings.bilingualNotes = !!this.checked; saveSettings(true); reapplyVisiblePhraseDeskTranslations(); });
+  $('#pd-input-correction').on('change', function(){ settings.inputCorrection = !!this.checked; if (!settings.inputCorrection) pdCancelInputCorrection(); saveSettings(true); });
   $('#pd-show-input-aa').on('change', function(){ settings.showInputAa = !!this.checked; saveSettings(true); injectInputButtons(); });
   updateBilingualStyleControl();
   updateTranslationEngineControl();
@@ -5819,7 +5847,8 @@ function keepInputButtonsBesideSend() {
   const translate = document.getElementById('pd-input-translate');
   const study = document.getElementById('pd-study-open');
   if (!rightForm || sendButton?.parentElement !== rightForm || !translate || !study) return;
-  if (translate.nextElementSibling === study && study.nextElementSibling === sendButton) return;
+  // Do not fight other extensions' ordering of send-row controls.
+  if (translate.parentElement === rightForm && study.parentElement === rightForm) return;
   sendButton.before(translate, study);
 }
 function setupInputButtonsOnce() {
@@ -5931,6 +5960,8 @@ async function toggleInputTranslation(e, forceRetranslate = false) {
   const source = forceRetranslate && inputSession && cur === inputSession.translated ? inputSession.original : cur;
   const trimmed = source.trim();
   if (!trimmed) return toast(pdT('번역할 입력문이 없습니다.'), 'warn');
+  const work = pdCaptureComposerWork(area[0], cur);
+  if (!work) return;
   const runId = ++inputTranslationRunId;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   inputTranslationController = controller;
@@ -5951,13 +5982,27 @@ async function toggleInputTranslation(e, forceRetranslate = false) {
       $('#pd-input-translate').removeClass('busy').attr('title', pdT('입력 번역 / 원문 토글'));
     }
   }
-  if (controller?.signal?.aborted || runId !== inputTranslationRunId || !result) return;
+  if (controller?.signal?.aborted || runId !== inputTranslationRunId || !result || !pdComposerWorkCurrent(work)) return;
   inputSession = { original: source, translated: result, hash: hash(source), updatedAt: Date.now() };
   setTextArea(area[0], result);
   toast(forceRetranslate ? pdT('입력문을 다시 번역했습니다.') : pdT('입력 번역이 완료되었습니다.'), 'success');
 }
 
 
+function pdCaptureComposerWork(field = $('#send_textarea').first()[0], value = field?.value) {
+  return field ? { scope:pdCaptureChatWork(), field, value:String(value ?? '') } : null;
+}
+function pdComposerWorkCurrent(work) {
+  return !!work && pdChatWorkCurrent(work.scope) && work.field.isConnected !== false &&
+    $('#send_textarea').first()[0] === work.field && String(work.field.value ?? '') === work.value;
+}
+function pdCancelInputCorrection() {
+  inputCorrectionRunId++;
+  abortQuietly(inputCorrectionController);
+  inputCorrectionController = null;
+  inputCorrectionBusy = false;
+  inputCorrectionBypassUntil = 0;
+}
 function readComposerText() {
   const area = $('#send_textarea').first();
   return String(area.val?.() || '');
@@ -6002,15 +6047,18 @@ function parseInputCorrectionResult(raw = '', original = '') {
   const fallback = suggested || text.replace(/^```(?:text|markdown|md)?\s*\n?|```$/gi, '').trim();
   return { suggested: fallback || String(original || '').trim(), notes };
 }
-function sendComposerText(value = '') {
-  const area = $('#send_textarea').first();
-  if (!area.length) return;
-  inputCorrectionBypassUntil = Date.now() + 1800;
-  setTextArea(area[0], value);
+function sendComposerText(value = '', work = pdCaptureComposerWork()) {
+  if (!pdComposerWorkCurrent(work)) return false;
+  setTextArea(work.field, value);
+  const sendWork = { ...work, value:String(value) };
   setTimeout(() => {
+    if (!pdComposerWorkCurrent(sendWork)) return;
+    inputCorrectionBypassUntil = Date.now() + 1800;
     try { $('#send_but').first().trigger('click'); }
     catch { document.querySelector('#send_but')?.click?.(); }
+    finally { inputCorrectionBypassUntil = 0; }
   }, 40);
+  return true;
 }
 function saveInputCorrectionNote(original = '', suggested = '', notes = '') {
   const text = String(suggested || original || '').trim();
@@ -6028,31 +6076,47 @@ function saveInputCorrectionNote(original = '', suggested = '', notes = '') {
   else toast(pdT('저장할 표현이 없습니다.'), 'warn');
   return note;
 }
-function showInputCorrectionModal(original = '', parsed = {}) {
+function showInputCorrectionModal(original = '', parsed = {}, work = pdCaptureComposerWork()) {
+  if (!pdComposerWorkCurrent(work)) return;
   const suggested = String(parsed.suggested || original || '').trim();
   const notes = String(parsed.notes || '').trim();
   showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>보내기 전 입력 교정</h3><div class="pd-correction-box"><small>원문</small><pre>${esc(original)}</pre></div><div class="pd-correction-box ok"><small>추천</small><pre>${esc(suggested)}</pre></div>${notes ? pdUi`<div class="pd-correction-notes"><small>간단 설명</small><p>${esc(notes)}</p></div>` : ''}<div class="pd-correction-actions"><button id="pd-correction-save-note" class="pd-lite-btn" type="button">표현 저장</button><button id="pd-correction-send-original" class="pd-lite-btn">원문 그대로 보내기</button><button id="pd-correction-send-suggested" class="pd-primary">추천문으로 보내기</button><button id="pd-correction-cancel" class="pd-lite-btn" data-close-modal>취소</button></div>`);
-  $('#pd-correction-save-note').on('click', () => { saveInputCorrectionNote(original, suggested, notes); });
-  $('#pd-correction-send-original').on('click', () => { closeModals(); sendComposerText(original); });
-  $('#pd-correction-send-suggested').on('click', () => { closeModals(); sendComposerText(suggested); });
+  $('#pd-correction-save-note').on('click', () => { if (pdComposerWorkCurrent(work)) saveInputCorrectionNote(original, suggested, notes); });
+  $('#pd-correction-send-original').on('click', () => { closeModals(); sendComposerText(original, work); });
+  $('#pd-correction-send-suggested').on('click', () => { closeModals(); sendComposerText(suggested, work); });
 }
 async function launchInputCorrection(text = readComposerText()) {
-  const original = String(text || '').trim();
+  const original = String(text || '');
   if (!shouldOfferInputCorrection(original)) return false;
+  const work = pdCaptureComposerWork(undefined, original);
+  if (!pdComposerWorkCurrent(work)) return false;
+  const generation = pdModalGeneration;
+  const runId = ++inputCorrectionRunId;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  inputCorrectionController = controller;
   inputCorrectionBusy = true;
   try {
     toast(pdT('입력을 교정하는 중입니다.'), 'info', { timeOut: 1800 });
-    const raw = await callAI(buildInputCorrectionPrompt(original), 1800);
+    const raw = await callAI(buildInputCorrectionPrompt(original), 1800, { signal:controller?.signal });
+    if (runId !== inputCorrectionRunId || controller?.signal?.aborted || !settings.inputCorrection ||
+        generation !== pdModalGeneration || !pdComposerWorkCurrent(work)) return false;
+    if (!String(raw || '').trim()) {
+      showInputCorrectionModal(original, { suggested:original, notes:pdT('답변을 교정하지 못했습니다.') }, work);
+      return false;
+    }
     const parsed = parseInputCorrectionResult(raw, original);
     if (!parsed.suggested || norm(parsed.suggested) === norm(original)) {
       toast(pdT('교정할 부분이 거의 없습니다. 그대로 보내도 괜찮습니다.'), 'success');
-      showInputCorrectionModal(original, { suggested: original, notes: pdT('크게 고칠 부분을 찾지 못했습니다.') });
+      showInputCorrectionModal(original, { suggested: original, notes: pdT('크게 고칠 부분을 찾지 못했습니다.') }, work);
     } else {
-      showInputCorrectionModal(original, parsed);
+      showInputCorrectionModal(original, parsed, work);
     }
     return true;
   } finally {
-    inputCorrectionBusy = false;
+    if (runId === inputCorrectionRunId) {
+      inputCorrectionBusy = false;
+      inputCorrectionController = null;
+    }
   }
 }
 function inputCorrectionSendTarget(target) {
@@ -6062,14 +6126,14 @@ function setupInputCorrectionInterceptors() {
   try { document.removeEventListener('click', window.__pdInputCorrectionClickHandler || (()=>{}), true); } catch {}
   window.__pdInputCorrectionClickHandler = function(e) {
     if (!settings.inputCorrection || Date.now() < inputCorrectionBypassUntil) return;
-    if (!settings.profile || !ctx?.ConnectionManagerRequestService?.sendRequest) return;
     if (!inputCorrectionSendTarget(e.target)) return;
+    if (!inputCorrectionBusy && (!settings.profile || !ctx?.ConnectionManagerRequestService?.sendRequest)) return;
     const text = readComposerText();
-    if (!shouldOfferInputCorrection(text)) return;
+    if (!inputCorrectionBusy && !shouldOfferInputCorrection(text)) return;
     e.preventDefault();
     e.stopPropagation();
     if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
-    launchInputCorrection(text);
+    if (!inputCorrectionBusy) void launchInputCorrection(text);
   };
   document.addEventListener('click', window.__pdInputCorrectionClickHandler, true);
 }
@@ -6723,6 +6787,8 @@ function applyCommittedTranslationToMessage(msg, cloned, original = '') {
 function scheduleCommittedTranslationStabilization(payload, store, expectedOriginal = '') {
   const idx = messageIndexForPayload(payload);
   if (!Number.isFinite(idx) || idx < 0 || !store || !expectedOriginal) return;
+  const chatScope = pdCaptureChatWork();
+  const originalMessage = payload.msg;
   const chatKey = currentChatKey();
   const expectedSource = String(expectedOriginal || '').replace(/\r\n/g, '\n');
   const expectedHash = hash(expectedSource);
@@ -6731,11 +6797,13 @@ function scheduleCommittedTranslationStabilization(payload, store, expectedOrigi
   [140, 520].forEach(delay => setTimeout(() => {
     try {
       if (generation !== translationStabilizationGeneration) return;
-      if (currentChatKey() !== chatKey) return;
+      if (!pdChatWorkCurrent(chatScope) || currentChatKey() !== chatKey) return;
       const live = liveContext();
       const chat = Array.isArray(live?.chat) ? live.chat : (Array.isArray(ctx?.chat) ? ctx.chat : []);
       const msg = chat[idx];
       if (!msg) return;
+      const stableId = originalMessage?.id ?? originalMessage?.send_date;
+      if (msg !== originalMessage && (stableId == null || stableId !== (msg.id ?? msg.send_date))) return;
       if (pdSwipeId(msg) !== expectedSwipeId) return;
       const source = messageSourceText(pdCurrentRawMessageSource(msg), null);
       if (!norm(source) || source !== expectedSource || hash(source) !== expectedHash) return;
@@ -6821,7 +6889,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     toast(pdT('번역할 메시지를 찾지 못했습니다.'), 'warn');
     return { status:'failed', reason:'missing-payload' };
   }
-  refreshPayloadMessageReference(payload);
+  if (!pdMessageWorkCurrent(pdCaptureMessageWork(payload))) return { status:'skipped', reason:'stale-target' };
   const kind = settings.chatMode || 'full';
   const tKey = translationCacheKey(kind);
   const btn = payload.mes ? $(payload.mes).find('.pd-message-translate-btn').first() : $();
@@ -7038,6 +7106,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       messageTranslationController = null;
       activeMessageTranslationButton = null;
       btn.removeClass('busy');
+      pdResumeAutoTranslationJobs();
     }
   }
   if (controller?.signal?.aborted || runId !== messageTranslationRunId) return { status:'skipped', reason:'cancelled' };
@@ -7304,7 +7373,9 @@ async function translateRenderedChatFromSlash(namedArgs = {}, unnamedArgs = '') 
     toast(pdT('현재 화면에서 번역할 채팅 메시지를 찾지 못했습니다.'), 'warn');
     return 'Phrase Desk: no rendered chat messages found.';
   }
+  const scope = pdCaptureChatWork();
   const payloads = force ? renderedPayloads : renderedPayloads.filter(payload => !payloadAlreadyTranslatedOnScreen(payload));
+  const jobs = payloads.map(payload => ({ payload, work:pdCaptureMessageWork(payload) }));
   const skipped = renderedPayloads.length - payloads.length;
   if (!payloads.length) {
     toast(skipped ? pdUi`이미 모든 메세지가 번역되어 있습니다. (메세지 ${skipped}개)` : pdT('현재 화면에서 번역할 채팅 메시지를 찾지 못했습니다.'), 'warn');
@@ -7317,11 +7388,14 @@ async function translateRenderedChatFromSlash(namedArgs = {}, unnamedArgs = '') 
   let busySkipped = 0;
   toast(pdUi`현재 화면 메시지 ${payloads.length}개를 번역합니다.${skipped ? pdUi` (${skipped}개 건너뜀)` : ''}`, 'info', { timeOut: 2600 });
   try {
-    for (const payload of payloads) {
+    for (const { payload, work } of jobs) {
+      if (!pdChatWorkCurrent(scope)) { chatTranslateCancelRequested = true; break; }
       if (chatTranslateCancelRequested) break;
+      if (!pdMessageWorkCurrent(work)) { busySkipped++; continue; }
       try {
         const outcome = await translateMessagePayload(payload, force, { auto:true, silent:true, batch:true });
-        if (chatTranslateCancelRequested || outcome?.reason === 'cancelled') break;
+        if (!pdChatWorkCurrent(scope) || outcome?.reason === 'cancelled') chatTranslateCancelRequested = true;
+        if (chatTranslateCancelRequested) break;
         if (outcome?.status === 'processed') processed += 1;
         else if (outcome?.status === 'failed') failed += 1;
         else busySkipped += 1;
@@ -7334,6 +7408,7 @@ async function translateRenderedChatFromSlash(namedArgs = {}, unnamedArgs = '') 
     }
   } finally {
     chatTranslateBusy = false;
+    pdResumeAutoTranslationJobs();
   }
   if (chatTranslateCancelRequested) {
     chatTranslateCancelRequested = false;
@@ -7380,7 +7455,8 @@ async function translateLastMessageFromSlash() {
   const data = variantForPayload(payload, false);
   const preferredKey = translationCacheKey(settings.chatMode || 'full');
   const hasCachedTranslation = !!pickCachedMessageTranslation(data?.state, preferredKey).text;
-  await translateMessagePayload(payload, hasCachedTranslation, { auto:false, silent:false });
+  const outcome = await translateMessagePayload(payload, hasCachedTranslation, { auto:false, silent:false });
+  if (outcome?.status !== 'processed') return `Phrase Desk: last message ${outcome?.status || 'failed'} (${outcome?.reason || 'unknown'}).`;
   return `Phrase Desk: last message ${hasCachedTranslation ? 'retranslated' : 'translated'}.`;
 }
 
@@ -7863,11 +7939,10 @@ async function resetLearningData() {
       // A failed upload never clears the in-memory or stored learning records.
       await queueLearningSnapshot(empty, { internal:true });
     } catch (error) {
-      learningImportBusy = false;
       console.error('[Phrase Desk] learning data reset was not saved', error);
       toast(pdT('학습 데이터 초기화에 실패했습니다. 기존 기록은 그대로 보존됩니다.'), 'error');
       return;
-    }
+    } finally { learningImportBusy = false; }
   }
   applyLearningData(empty);
   if (learningMode === 'legacy') saveSettings(true);
@@ -7935,6 +8010,7 @@ function openStudyCalendar(monthDate = new Date()) {
 }
 
 function closeModals() {
+  pdModalGeneration++;
   closeExpandedPrompt();
   if (modalViewportCleanup) { try { modalViewportCleanup(); } catch {} modalViewportCleanup = null; }
   $('.pd-modal-backdrop').remove();
@@ -7947,6 +8023,8 @@ function closeModals() {
   } catch {}
 }
 
+function pdCaptureModalWork(chatBound = false) { return { generation:pdModalGeneration, scope:chatBound ? pdCaptureChatWork() : null }; }
+function pdModalWorkCurrent(work) { return !!work && work.generation === pdModalGeneration && (!work.scope || pdChatWorkCurrent(work.scope)); }
 function visibleViewportBox() {
   const vv = window.visualViewport;
   return {
@@ -7964,18 +8042,16 @@ function placeModalInViewport(backdrop) {
   // Only the prompt name/confirmation dialogs use the compact theme-like width.
   // Other Phrase Desk modals retain their existing 720px layout.
   const compactPrompt = modal.classList.contains('pd-preset-compact-modal');
-  const width = compactPrompt
-    ? Math.max(260, Math.min(400, v.width - margin * 2))
-    : Math.max(280, Math.min(720, v.width - margin * 2));
-  const maxHeight = Math.max(220, Math.min(760, v.height - margin * 2));
+  const width = Math.max(0, Math.min(compactPrompt ? 400 : 720, v.width - margin * 2));
+  const maxHeight = Math.max(0, Math.min(760, v.height - margin * 2));
   const set = (el, prop, val) => el.style.setProperty(prop, val, 'important');
   set(backdrop, 'position', 'fixed');
-  set(backdrop, 'left', '0');
-  set(backdrop, 'top', '0');
-  set(backdrop, 'right', '0');
-  set(backdrop, 'bottom', '0');
-  set(backdrop, 'width', '100vw');
-  set(backdrop, 'height', '100dvh');
+  set(backdrop, 'left', `${v.left}px`);
+  set(backdrop, 'top', `${v.top}px`);
+  set(backdrop, 'right', 'auto');
+  set(backdrop, 'bottom', 'auto');
+  set(backdrop, 'width', `${v.width}px`);
+  set(backdrop, 'height', `${v.height}px`);
   set(backdrop, 'display', 'flex');
   set(backdrop, 'align-items', 'center');
   set(backdrop, 'justify-content', 'center');
@@ -8003,9 +8079,19 @@ function showModal(inner, options = {}) {
   const compactClass = options?.compactPrompt === true ? ' pd-preset-compact-modal' : '';
   const backdrop = $(`<div class="pd-modal-backdrop pd-viewport-modal"><div class="pd-modal${explainClass}${compactClass}">${inner}</div></div>`);
   $('body').append(backdrop);
-  const doPlace = () => placeModalInViewport(backdrop[0]);
-  requestAnimationFrame(doPlace);
-  setTimeout(doPlace, 80);
+  let frame = 0;
+  const doPlace = () => { frame = 0; if (backdrop[0]?.isConnected) placeModalInViewport(backdrop[0]); };
+  const schedulePlace = () => { if (!frame) frame = requestAnimationFrame(doPlace); };
+  window.addEventListener('resize', schedulePlace);
+  window.visualViewport?.addEventListener?.('resize', schedulePlace);
+  window.visualViewport?.addEventListener?.('scroll', schedulePlace);
+  modalViewportCleanup = () => {
+    if (frame) cancelAnimationFrame(frame);
+    window.removeEventListener('resize', schedulePlace);
+    window.visualViewport?.removeEventListener?.('resize', schedulePlace);
+    window.visualViewport?.removeEventListener?.('scroll', schedulePlace);
+  };
+  schedulePlace();
   backdrop.on('mousedown.phraseDeskModal', function(e){
     if (e.target !== this) return;
     closeModals();
@@ -8019,6 +8105,11 @@ function showModal(inner, options = {}) {
 
 function closePhraseDesk() {
   $('.pd-popover,.pd-menu,.pd-selection-bubble').remove();
+  if (pdPopoverViewportBound) {
+    window.removeEventListener('resize', placePhraseDeskPopover);
+    window.visualViewport?.removeEventListener?.('resize', placePhraseDeskPopover);
+    pdPopoverViewportBound = false;
+  }
   closeModals();
 }
 
@@ -8035,14 +8126,15 @@ function pdViewportBox() {
 function placePhraseDeskPopover() {
   const pop = document.querySelector('.pd-popover');
   if (!pop) return;
-  const width = Math.max(320, window.innerWidth || document.documentElement.clientWidth || 800);
-  const height = Math.max(420, window.innerHeight || document.documentElement.clientHeight || 640);
+  const v = pdViewportBox();
+  const width = v.width;
+  const height = v.height;
   const narrow = width <= 760;
   const margin = narrow ? 10 : 24;
-  const w = narrow ? Math.max(300, width - margin * 2) : Math.min(980, width - margin * 2);
-  const h = narrow ? Math.max(360, height - margin * 2) : Math.min(760, height - margin * 3);
-  const left = narrow ? margin : Math.max(margin, Math.round((width - w) / 2));
-  const top = narrow ? margin : Math.max(margin, Math.round((height - h) / 2));
+  const w = Math.max(0, Math.min(980, width - margin * 2));
+  const h = Math.max(0, Math.min(760, height - margin * (narrow ? 2 : 3)));
+  const left = v.left + (narrow ? margin : Math.max(margin, Math.round((width - w) / 2)));
+  const top = v.top + (narrow ? margin : Math.max(margin, Math.round((height - h) / 2)));
   pop.style.setProperty('position', 'fixed', 'important');
   pop.style.setProperty('left', `${left}px`, 'important');
   pop.style.setProperty('top', `${top}px`, 'important');
@@ -8263,14 +8355,16 @@ async function enrichNotes(){
     'Items JSON:',
     JSON.stringify(targets.map(compactNoteForAI))
   ].join('\n');
+  const work = pdCaptureModalWork();
   const out=await callAI(prompt,5000);
+  if (!pdModalWorkCurrent(work) || !ensureLearningWritable()) return;
   if(!out){ closeModals(); return; }
   try{
     const arr=JSON.parse(String(out).trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim());
     const fieldLabels={meaning_ko:pdT('뜻'), tags:pdT('태그'), context_ko:pdT('문맥 번역'), contexts_ko:pdT('추가 문맥 번역'), explanation_ko:pdT('설명'), alternatives_en_ko:pdT('다른 표현'), grammar_ko:pdT('문법'), vocabulary_ko:pdT('단어')};
     const filled=[];
     (Array.isArray(arr)?arr:[]).forEach(x=>{
-      const n=targets.find(y=>y.id===x.id);
+      const n=targets.find(y=>y.id===x.id && settings.notebook.includes(y));
       if(!n)return;
       const missing=missingFields(n);
       const done=[];
@@ -8479,7 +8573,9 @@ async function openRepeatFinder(){
     '- Keep meaning_ko short and natural, but fill context_ko, explanation_ko, alternatives_en_ko, grammar_ko, and vocabulary_ko when useful.',
     '\nRecent messages JSON:\n' + JSON.stringify(items)
   ].join('\n');
+  const work = pdCaptureModalWork(true);
   const out = await callAI(prompt, 6000);
+  if (!pdModalWorkCurrent(work)) return;
   let arr=[];
   try {
     const json = JSON.parse(String(out||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim());
@@ -8488,7 +8584,7 @@ async function openRepeatFinder(){
     logDebug({type:'repeat-parse-error', error:e?.message||String(e), raw:String(out).slice(0,1200)});
   }
   const textBlock = v => Array.isArray(v) ? v.map(norm).filter(Boolean).join('\n') : norm(v || '');
-  arr = arr.map(x=>({
+  arr = arr.filter(x=>x && typeof x === 'object').map(x=>({
     text:norm(x.text),
     expression:norm(x.text),
     meaning:norm(x.meaning_ko || x.meaning || ''),
@@ -8753,7 +8849,9 @@ async function openWritingPractice(){
       'Target note JSON:',
       JSON.stringify({ id:note.id, text:note.text, meaning:note.meaning, context:note.context, contextKo:note.contextKo, explanation:note.explanation, alternatives:note.alternatives, grammar:note.grammar, vocabulary:note.vocabulary, tags:note.tags, status:note.status })
     ].filter(Boolean).join('\n');
+    const work = pdCaptureModalWork(true);
     const out = await callAI(prompt, 3000);
+    if (!pdModalWorkCurrent(work) || !settings.notebook.includes(note)) return;
     let q = null;
     try { q = JSON.parse(String(out||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim()); } catch(e) { logDebug({type:'practice-parse-error', error:e?.message||String(e), raw:String(out).slice(0,1000)}); }
     if (!q?.questionEn) { closeModals(); return toast(pdT('AI 답변 연습 문제를 만들지 못했습니다.'), 'error'); }
@@ -8762,8 +8860,11 @@ async function openWritingPractice(){
     q.target = finalNote.text;
 
     const showPracticeForm = (prefill = '') => {
+      if (!pdChatWorkCurrent(work.scope) || !settings.notebook.includes(finalNote)) return;
       showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>AI 답변 연습</h3><div class="pd-practice-card"><small>반드시 써볼 목표 표현</small><b>${esc(finalNote?.text || q.target || '')}</b>${finalNote?.meaning ? `<em>${esc(finalNote.meaning)}</em>` : ''}</div><div class="pd-practice-question"><small>${esc(char)}의 질문</small><p>${esc(q.questionEn)}</p><span>${esc(q.questionKo || '')}</span></div><label>답변</label><textarea id="pd-practice-answer" rows="4" placeholder="목표 표현을 넣어 선택한 학습 언어로 한두 문장 답해보세요.">${esc(prefill)}</textarea><div class="pd-submit-actions"><button id="pd-practice-submit" class="pd-primary">답변 교정</button></div>`);
       $('#pd-practice-submit').on('click', async () => {
+        if (!pdChatWorkCurrent(work.scope) || !settings.notebook.includes(finalNote) || !ensureLearningWritable()) return;
+        const checkWork = pdCaptureModalWork(true);
         const answer = norm($('#pd-practice-answer').val());
         if (!answer) return toast(pdT('답변을 입력해주세요.'), 'warn');
         if (aiTasks.practiceCheck) return toast(pdT('이미 답변을 교정하고 있습니다. 잠시만 기다려주세요.'), 'warn');
@@ -8797,6 +8898,7 @@ async function openWritingPractice(){
             `User answer: ${answer}`
           ].join('\n');
           const checked = await callAI(checkPrompt, 3500);
+          if (!pdModalWorkCurrent(checkWork) || !settings.notebook.includes(finalNote) || !ensureLearningWritable()) return;
           let res = null;
           try { res = JSON.parse(String(checked||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/```$/,'').trim()); } catch(e) { logDebug({type:'practice-check-parse-error', error:e?.message||String(e), raw:String(checked).slice(0,1000)}); }
           if (!res) {
@@ -9344,56 +9446,76 @@ async function stableAutoTranslationPayload(job) {
   }
   return null;
 }
+// Existing render debounce; busy work resumes from translation completion, never polling.
+function pdResumeAutoTranslationJobs() {
+  if (autoTranslateLock || messageBusy || chatTranslateBusy) return;
+  for (const [idx, job] of pdAutoTranslationJobs) {
+    if (!pdMessageWorkCurrent(job, false) || !shouldAutoTranslateRole(job.role)) {
+      clearTimeout(job.timer);
+      pdAutoTranslationJobs.delete(idx);
+      continue;
+    }
+    if (job.ready) { void pdRunAutoTranslationJob(job); return; }
+  }
+}
+async function pdRunAutoTranslationJob(job) {
+  if (autoTranslateLock || messageBusy || chatTranslateBusy) return;
+  autoTranslateLock = true;
+  let defer = false;
+  let key = '';
+  try {
+    if (!pdMessageWorkCurrent(job, false) || !shouldAutoTranslateRole(job.role)) return;
+    const stable = await stableAutoTranslationPayload(job);
+    if (!stable || pdAutoTranslationJobs.get(job.idx) !== job || !pdMessageWorkCurrent(job, false)) return;
+    if (messageBusy || chatTranslateBusy) { defer = true; return; }
+    const { payload, source } = stable;
+    if (messageSourceText(pdCurrentRawMessageSource(job.msg), null) !== source || !shouldAutoTranslateRole(messageRole(payload))) return;
+    if (job.firstMessage && pdButtonHasSavedTranslation(payload.msg) &&
+        phraseDeskCacheMatchesSource(payload.msg.extra, source, hash)) return;
+    key = messageStableKey(payload);
+    if (autoTranslatedMessageKeys.has(key)) { key = ''; return; }
+    autoTranslatedMessageKeys.add(key);
+    if (autoTranslatedMessageKeys.size > 80) autoTranslatedMessageKeys.delete(autoTranslatedMessageKeys.values().next().value);
+    if (payload.mes) queueMessageButtonHydration(payload.mes);
+    await translateMessagePayload(payload, false, { auto:true, silent:false });
+  } catch (e) {
+    logDebug({type:'auto-translation-schedule-error', error:e?.message || String(e)});
+  } finally {
+    try {
+      if (key) {
+        if (pdMessageWorkCurrent(job, false)) {
+          const after = variantForPayload({ idx:job.idx, msg:job.msg }, false)?.state;
+          const usable = !!(after?.canonical || pickCachedMessageTranslation(after, after?.activeMode || translationCacheKey(settings.chatMode || 'full')).text);
+          if (!usable) autoTranslatedMessageKeys.delete(key);
+        } else autoTranslatedMessageKeys.delete(key);
+      }
+    } finally {
+      if (!defer && pdAutoTranslationJobs.get(job.idx) === job) pdAutoTranslationJobs.delete(job.idx);
+      autoTranslateLock = false;
+      pdResumeAutoTranslationJobs();
+    }
+  }
+}
 function maybeAutoTranslateRenderedMessage(roleHint, args = [], target = null) {
-  const mode = settings.autoMode || 'off';
-  if (mode === 'off' || autoTranslateLock || chatTranslateBusy) return;
+  if ((settings.autoMode || 'off') === 'off') return;
   const role = roleHint === 'user' ? 'user' : roleHint === 'char' ? 'char' : '';
   if (role && !shouldAutoTranslateRole(role)) return;
-  // Capture the event's exact message now, even if it has no mounted DOM yet.
-  // Only a genuinely unaddressed event may fall back to the current latest role.
   let picked = target?.msg ? target : phraseDeskEventMessageTarget(args);
   if (!picked?.msg && !args.length && role) picked = latestPayloadForRole(role);
   const job = pdCaptureMessageWork(picked);
   if (!job) return;
+  job.role = role || (job.msg.is_user ? 'user' : 'char');
+  if (!shouldAutoTranslateRole(job.role)) return;
+  job.firstMessage = args[1] === 'first_message';
   const pending = pdAutoTranslationJobs.get(job.idx);
   if (pending) {
     if (pdMessageWorkCurrent(pending, false) && pending.msg === job.msg && pending.swipe === job.swipe) return;
     clearTimeout(pending.timer);
   }
-  job.timer = setTimeout(async () => {
-    try {
-      if (!pdMessageWorkCurrent(job, false) || autoTranslateLock || messageBusy || chatTranslateBusy) return;
-      const stable = await stableAutoTranslationPayload(job);
-      if (!stable || pdAutoTranslationJobs.get(job.idx) !== job || !pdMessageWorkCurrent(job, false)) return;
-      const { payload, source } = stable;
-      if (messageSourceText(pdCurrentRawMessageSource(job.msg), null) !== source) return;
-      const actualRole = messageRole(payload);
-      if (!shouldAutoTranslateRole(actualRole) || autoTranslateLock || messageBusy || chatTranslateBusy) return;
-      // Do not re-save an already visible, valid translation just because an
-      // existing one-message chat emitted a first_message render event.
-      if (args[1] === 'first_message' && pdButtonHasSavedTranslation(payload.msg) &&
-          phraseDeskCacheMatchesSource(payload.msg.extra, source, hash)) return;
-      const key = messageStableKey(payload);
-      if (autoTranslatedMessageKeys.has(key)) return;
-      autoTranslatedMessageKeys.add(key);
-      if (autoTranslatedMessageKeys.size > 80) autoTranslatedMessageKeys.delete(autoTranslatedMessageKeys.values().next().value);
-      autoTranslateLock = true;
-      try {
-        if (payload.mes) queueMessageButtonHydration(payload.mes);
-        await translateMessagePayload(payload, false, { auto:true, silent:false });
-      } finally {
-        if (pdMessageWorkCurrent(job, false)) {
-          const after = variantForPayload(payload, false)?.state;
-          const usable = !!(after?.canonical || pickCachedMessageTranslation(after, after?.activeMode || translationCacheKey(settings.chatMode || 'full')).text);
-          if (!usable) autoTranslatedMessageKeys.delete(key);
-        } else autoTranslatedMessageKeys.delete(key);
-        autoTranslateLock = false;
-      }
-    } catch (e) {
-      logDebug({type:'auto-translation-schedule-error', error:e?.message || String(e)});
-    } finally {
-      if (pdAutoTranslationJobs.get(job.idx) === job) pdAutoTranslationJobs.delete(job.idx);
-    }
+  job.timer = setTimeout(() => {
+    if (pdAutoTranslationJobs.get(job.idx) !== job) return;
+    job.ready = true;
+    pdResumeAutoTranslationJobs();
   }, 360);
   pdAutoTranslationJobs.set(job.idx, job);
 }
@@ -9478,6 +9600,7 @@ function setupMessageRenderHooks() {
       const handler = (...args) => {
         if (key === 'CHAT_CHANGED') {
           pdCancelDelayedChatWork();
+          if (document.querySelector('#pd-correction-send-original')) closeModals();
           refreshCharacterPromptField(true);
           // Release old metadata targets even when ST reuses the same chat DOM.
           setupMessageButtonObserver({ reset: true });
@@ -9674,7 +9797,11 @@ function setupDelegates(){
         const revealed = !blurTarget.hasClass('pd-blur-revealed');
         blurTarget.toggleClass('pd-blur-revealed', revealed).attr('aria-pressed', revealed ? 'true' : 'false');
         const key = blurTarget.attr('data-pd-blur-key');
-        if (key) bilingualRevealState.set(key, revealed);
+        if (key) {
+          bilingualRevealState.delete(key);
+          bilingualRevealState.set(key, revealed);
+          if (bilingualRevealState.size > 4096) bilingualRevealState.delete(bilingualRevealState.keys().next().value);
+        }
         return;
       }
     }
