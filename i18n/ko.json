@@ -69,7 +69,7 @@
   "phraseDesk.53f3b974": "이미 메시지 번역을 처리 중입니다.",
   "phraseDesk.d0053569": "번역할 마지막 메시지를 찾지 못했습니다.",
   "phraseDesk.b6ee3c51": "<div>마지막 메시지를 번역합니다. 현재 엔진·모드의 번역 캐시가 있으면 보존된 원문에서 새로 재번역합니다.</div>",
-  "phraseDesk.2ad73eb3": "\n        <div>Phrase Desk: 현재 화면에 렌더된 채팅 메시지를 현재 채팅 번역 모드로 순서대로 번역합니다.</div>\n        <div><strong>예시:</strong></div>\n        <ul>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all</code></pre></li>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all force=true</code></pre></li>\n        </ul>\n      ",
+  "phraseDesk.4c6e675e": "\n        <div>Phrase Desk: 현재 화면에 렌더된 채팅 메시지를 현재 채팅 번역 모드로 순서대로 번역합니다.</div>\n        <div><strong>예시:</strong></div>\n        <ul>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all</code></pre></li>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all force=true</code></pre></li>\n        </ul>\n      ",
   "phraseDesk.fe13537b": "기존 캐시를 쓰지 않고 재번역합니다.",
   "phraseDesk.9451aebe": "force=true와 동일하게 기존 번역/캐시를 무시하고 다시 번역합니다.",
   "phraseDesk.6d003cfc": "<div class=\"pd-menu\"><button data-act=\"open\">Phrase Desk 열기</button><button data-act=\"save\" ${0}>표현 저장</button><button data-act=\"repeat\">반복 표현 찾기 (최근 10개)</button><button data-act=\"quiz\">쪽지 시험</button><button data-act=\"practice\">AI 답변 연습</button><button data-act=\"history\">이전 학습지</button></div>",
@@ -341,6 +341,6 @@
   "phraseDesk.bb9ad60d": "표현",
   "phraseDesk.da9dd6a1": "AI가 추정하는 학습 수준입니다.",
   "phraseDesk.3469ca38": "현재 캐릭터",
-  "phraseDesk.ebde88cb": "Phrase Desk 마지막 메시지 번역 상태",
-  "phraseDesk.262fffdf": "Phrase Desk 전체 채팅 번역 상태"
+  "phraseDesk.e96c9c46": "Phrase Desk 마지막 메시지 번역 상태",
+  "phraseDesk.e462d0e6": "Phrase Desk 전체 채팅 번역 상태"
 }

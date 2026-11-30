@@ -25,8 +25,8 @@ const fixtureStrings = [
   '표현',
   'AI가 추정하는 학습 수준입니다.',
   '현재 캐릭터',
-  'Phrase Desk last message translation status',
-  'Phrase Desk full chat translation status',
+  'Phrase Desk 마지막 메시지 번역 상태',
+  'Phrase Desk 전체 채팅 번역 상태',
 ];
 
 test('all supported UI locale catalogs cover direct UI literals and the current settings template', () => {

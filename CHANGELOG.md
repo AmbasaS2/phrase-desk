@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.15 — 2026-11-30 · Translation command help localization
+
+- Use consistent source keys for the message and chat translation command help across all five languages.
+
 ## 1.6.14 — 2026-11-30 · Async work and data safety
 
 - Protect composer translation and correction from stale drafts/chat changes, retain the empty-composer original recovery behavior, and prevent duplicate correction sends. Stop stale batch jobs and resume deferred automatic translations from existing completion paths without adding observers or polling.
