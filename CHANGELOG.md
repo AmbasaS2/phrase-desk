@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.16 — 2026-11-30 · Check the source before offering study expressions
+
+- Require an occurrence in the recent character messages before showing a candidate in Find Repeated Expressions. A one-time match still qualifies as Study Worthy. The model can describe grammar and variable slots in the explanation fields.
+- Rollback baseline: `f92095dad0caa365d98917800c855cf141632253` (1.6.15).
+
 ## 1.6.15 — 2026-11-30 · Translation command help localization
 
 - Use consistent source keys for the message and chat translation command help across all five languages.

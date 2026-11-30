@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.15";
+const PD_VERSION = "1.6.16";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -8583,6 +8583,14 @@ function repeatOccurrenceCount(expression = '', sourceItems = []) {
   return phraseOccurrenceCount(expression, sourceItems, studyLanguage().code);
 }
 
+function groundedRepeatCandidates(candidates, sourceItems) {
+  return uniqueValidRepeatCandidates(candidates).slice(0,10).flatMap(candidate => {
+    const count = repeatOccurrenceCount(candidate.text, sourceItems);
+    if (!count) return [];
+    return [{ ...candidate, _occurrenceCount: count, _repeatBasis: count >= 2 ? 'repeated' : 'study_worthy' }];
+  });
+}
+
 async function openRepeatFinder(){
   if (!languagesReady(true)) return;
   if (!beginAiTask('repeat', '')) return;
@@ -8617,6 +8625,7 @@ async function openRepeatFinder(){
       ? '- Extract a short natural multi-part phrase or useful conversational chunk. The language need not use spaces; do not insert artificial spaces. Prefer 2–40 characters and never exceed 80.'
       : '- Every text value MUST contain 2 to 7 whitespace-separated tokens. Never return a one-token item or an item longer than 7 tokens.',
     '- Do not invent content outside the logs.',
+    '- Use an expression that appears in a source message as text. Describe any generalized pattern or variable slots in grammar_ko.',
     learningInstruction('- If the text contains Korean translations in brackets, ignore the Korean and extract from the English only.'),
     learningInstruction('- Tags must be short Korean labels and only if clearly relevant. Use regional/dialect labels for the selected study language only when supported.'),
     '- Keep meaning_ko short and natural, but fill context_ko, explanation_ko, alternatives_en_ko, grammar_ko, and vocabulary_ko when useful.',
@@ -8650,14 +8659,7 @@ async function openRepeatFinder(){
     aiEnriched:true,
     ...newNoteLanguageFields()
   }));
-  arr = uniqueValidRepeatCandidates(arr).slice(0,10).map(x => {
-    const occurrenceCount = repeatOccurrenceCount(x.text, items);
-    return {
-      ...x,
-      _occurrenceCount: occurrenceCount,
-      _repeatBasis: occurrenceCount >= 2 ? 'repeated' : 'study_worthy',
-    };
-  });
+  arr = groundedRepeatCandidates(arr, items);
   if (!arr.length) {
     showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>반복 표현 찾기</h3><p>저장할 만한 반복/문법 표현을 찾지 못했습니다.</p>`);
     return;
