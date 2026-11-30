@@ -69,7 +69,7 @@
   "phraseDesk.53f3b974": "すでにメッセージを翻訳中です。",
   "phraseDesk.d0053569": "翻訳する最後のメッセージが見つかりません。",
   "phraseDesk.b6ee3c51": "<div>最後のメッセージを翻訳します。現在のエンジン・モードのキャッシュがある場合は、保存した原文から再翻訳します。</div>",
-  "phraseDesk.2ad73eb3": "\n        <div>Phrase Desk: 現在の画面に表示されているメッセージを、選択した翻訳モードで順番に翻訳します。</div>\n        <div><strong>Examples:</strong></div>\n        <ul>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all</code></pre></li>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all force=true</code></pre></li>\n        </ul>\n      ",
+  "phraseDesk.4c6e675e": "\n        <div>Phrase Desk: 現在の画面に表示されているメッセージを、選択した翻訳モードで順番に翻訳します。</div>\n        <div><strong>Examples:</strong></div>\n        <ul>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all</code></pre></li>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all force=true</code></pre></li>\n        </ul>\n      ",
   "phraseDesk.fe13537b": "保存済みキャッシュを使わずに再翻訳します。",
   "phraseDesk.9451aebe": "force=trueと同じく、保存済みの翻訳を使わずに再翻訳します。",
   "phraseDesk.6d003cfc": "<div class=\"pd-menu\"><button data-act=\"open\">Phrase Deskを開く</button><button data-act=\"save\" ${0}>表現を保存</button><button data-act=\"repeat\">繰り返し表現を探す（直近10件）</button><button data-act=\"quiz\">小テスト</button><button data-act=\"practice\">AI返答練習</button><button data-act=\"history\">以前の学習記録</button></div>",
@@ -341,6 +341,6 @@
   "phraseDesk.bb9ad60d": "表現",
   "phraseDesk.da9dd6a1": "AI が推定した学習レベルです。",
   "phraseDesk.3469ca38": "現在のキャラクター",
-  "phraseDesk.ebde88cb": "Phrase Desk 最後のメッセージの翻訳状況",
-  "phraseDesk.262fffdf": "Phrase Desk チャット全体の翻訳状況"
+  "phraseDesk.e96c9c46": "Phrase Desk 最後のメッセージの翻訳状況",
+  "phraseDesk.e462d0e6": "Phrase Desk チャット全体の翻訳状況"
 }

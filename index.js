@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.14";
+const PD_VERSION = "1.6.15";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -7472,16 +7472,16 @@ function registerPhraseDeskSlashCommands() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
       name: 'pd-translate-last',
       callback: translateLastMessageFromSlash,
-      returns: pdT('Phrase Desk last message translation status'),
+      returns: pdT('Phrase Desk 마지막 메시지 번역 상태'),
       helpString: pdT('<div>마지막 메시지를 번역합니다. 현재 엔진·모드의 번역 캐시가 있으면 보존된 원문에서 새로 재번역합니다.</div>'),
     }));
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
       name: 'pd-translate-all',
       callback: translateRenderedChatFromSlash,
-      returns: pdT('Phrase Desk full chat translation status'),
+      returns: pdT('Phrase Desk 전체 채팅 번역 상태'),
       helpString: pdUi`
         <div>Phrase Desk: 현재 화면에 렌더된 채팅 메시지를 현재 채팅 번역 모드로 순서대로 번역합니다.</div>
-        <div><strong>Examples:</strong></div>
+        <div><strong>예시:</strong></div>
         <ul>
           <li><pre><code class="language-stscript">/pd-translate-all</code></pre></li>
           <li><pre><code class="language-stscript">/pd-translate-all force=true</code></pre></li>

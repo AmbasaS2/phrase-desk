@@ -69,7 +69,7 @@
   "phraseDesk.53f3b974": "A message translation is already running.",
   "phraseDesk.d0053569": "Could not find the last message to translate.",
   "phraseDesk.b6ee3c51": "<div>Translates the last message. If its current engine/mode translation is cached, retranslates from the preserved source.</div>",
-  "phraseDesk.2ad73eb3": "\n        <div>Phrase Desk: translates messages rendered on the current screen, in order, using the current chat translation mode.</div>\n        <div><strong>Examples:</strong></div>\n        <ul>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all</code></pre></li>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all force=true</code></pre></li>\n        </ul>\n      ",
+  "phraseDesk.4c6e675e": "\n        <div>Phrase Desk: translates messages rendered on the current screen, in order, using the current chat translation mode.</div>\n        <div><strong>Examples:</strong></div>\n        <ul>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all</code></pre></li>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all force=true</code></pre></li>\n        </ul>\n      ",
   "phraseDesk.fe13537b": "Translate again without using the saved cache.",
   "phraseDesk.9451aebe": "Same as force=true: ignores saved translations and translates again.",
   "phraseDesk.6d003cfc": "<div class=\"pd-menu\"><button data-act=\"open\">Open Phrase Desk</button><button data-act=\"save\" ${0}>Save expression</button><button data-act=\"repeat\">Find repeated expressions (last 10)</button><button data-act=\"quiz\">Quiz</button><button data-act=\"practice\">AI answer practice</button><button data-act=\"history\">Previous study sheets</button></div>",
@@ -341,6 +341,6 @@
   "phraseDesk.bb9ad60d": "Expression",
   "phraseDesk.da9dd6a1": "This learning level is an AI estimate.",
   "phraseDesk.3469ca38": "Current character",
-  "phraseDesk.ebde88cb": "Phrase Desk last message translation status",
-  "phraseDesk.262fffdf": "Phrase Desk full chat translation status"
+  "phraseDesk.e96c9c46": "Phrase Desk last message translation status",
+  "phraseDesk.e462d0e6": "Phrase Desk full chat translation status"
 }

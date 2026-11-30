@@ -69,7 +69,7 @@
   "phraseDesk.53f3b974": "Une traduction de message est déjà en cours.",
   "phraseDesk.d0053569": "Dernier message à traduire introuvable.",
   "phraseDesk.b6ee3c51": "<div>Traduit le dernier message. Si une traduction du moteur et du mode actuels est en cache, retraduit à partir de l'original conservé.</div>",
-  "phraseDesk.2ad73eb3": "\n        <div>Phrase Desk : traduit dans l'ordre les messages affichés à l'écran avec le mode de traduction actuel.</div>\n        <div><strong>Examples:</strong></div>\n        <ul>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all</code></pre></li>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all force=true</code></pre></li>\n        </ul>\n      ",
+  "phraseDesk.4c6e675e": "\n        <div>Phrase Desk : traduit dans l'ordre les messages affichés à l'écran avec le mode de traduction actuel.</div>\n        <div><strong>Examples:</strong></div>\n        <ul>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all</code></pre></li>\n          <li><pre><code class=\"language-stscript\">/pd-translate-all force=true</code></pre></li>\n        </ul>\n      ",
   "phraseDesk.fe13537b": "Retraduire sans utiliser le cache enregistré.",
   "phraseDesk.9451aebe": "Comme force=true : ignore les traductions enregistrées et retraduit.",
   "phraseDesk.6d003cfc": "<div class=\"pd-menu\"><button data-act=\"open\">Ouvrir Phrase Desk</button><button data-act=\"save\" ${0}>Enregistrer l'expression</button><button data-act=\"repeat\">Expressions répétées (10 derniers messages)</button><button data-act=\"quiz\">Quiz</button><button data-act=\"practice\">Pratique de réponse avec l'IA</button><button data-act=\"history\">Fiches d'étude précédentes</button></div>",
@@ -341,6 +341,6 @@
   "phraseDesk.bb9ad60d": "Expression",
   "phraseDesk.da9dd6a1": "Ce niveau d’apprentissage est estimé par l’IA.",
   "phraseDesk.3469ca38": "Personnage actuel",
-  "phraseDesk.ebde88cb": "Phrase Desk : état de la traduction du dernier message",
-  "phraseDesk.262fffdf": "Phrase Desk : état de la traduction de tout le chat"
+  "phraseDesk.e96c9c46": "Phrase Desk : état de la traduction du dernier message",
+  "phraseDesk.e462d0e6": "Phrase Desk : état de la traduction de tout le chat"
 }
