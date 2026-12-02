@@ -1,5 +1,12 @@
 # Phrase Desk changelog
 
+## 1.6.24 — 2026-12-02 · Align information controls and language fields
+
+- Show basic settings help immediately after its heading and before the control. Both language selectors share the same grid row in either disclosure state; keep the custom language fields inside the basic settings section.
+- Reduce the information glyph to 11px and its footprint to 14px so the heading is no taller than an ordinary setting label.
+- Keep the existing local disclosure handlers, translation settings, localization and all toast messages unchanged.
+- Rollback baseline: `287fe5e76c67264fd1ea84bd937028655ca657ab` (1.6.23).
+
 ## 1.6.23 — 2026-12-02 · Finalize four toast messages
 
 - Refine the empty-input, input-retranslation, missing-expression and empty-answer notifications in all five supported locales.

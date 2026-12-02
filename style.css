@@ -2018,11 +2018,11 @@ html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur.pd-blur-revealed {
   align-items: center !important;
   justify-content: center !important;
   box-sizing: border-box !important;
-  flex: 0 0 20px !important;
-  width: 20px !important;
-  min-width: 20px !important;
-  height: 20px !important;
-  min-height: 20px !important;
+  flex: 0 0 14px !important;
+  width: 14px !important;
+  min-width: 14px !important;
+  height: 14px !important;
+  min-height: 14px !important;
   margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
@@ -2031,7 +2031,7 @@ html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur.pd-blur-revealed {
   background: transparent !important;
   color: inherit !important;
   font-family: inherit !important;
-  font-size: 13px !important;
+  font-size: 11px !important;
   font-weight: 400 !important;
   line-height: 1 !important;
   cursor: pointer !important;
@@ -2062,6 +2062,40 @@ html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur.pd-blur-revealed {
 }
 #phrase-desk-settings .pd-inline-help-body[hidden] {
   display: none !important;
+}
+/* Language labels, optional help, and both selects share the same grid tracks. */
+#phrase-desk-settings .pd-language-pair {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  grid-template-rows: auto auto auto !important;
+  column-gap: 7px !important;
+  row-gap: 0 !important;
+  align-items: start !important;
+}
+#phrase-desk-settings .pd-language-pair > div {
+  display: contents !important;
+}
+#phrase-desk-settings .pd-language-pair > div > label {
+  grid-column: 1;
+  grid-row: 1;
+}
+#phrase-desk-settings .pd-language-pair .pd-inline-help-heading {
+  grid-column: 2;
+  grid-row: 1;
+}
+#phrase-desk-settings .pd-language-pair .pd-language-help {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+#phrase-desk-settings .pd-language-pair #pd-study-language {
+  grid-column: 1;
+  grid-row: 3;
+}
+#phrase-desk-settings .pd-language-pair #pd-target-language {
+  grid-column: 2;
+  grid-row: 3;
+}
+#phrase-desk-settings .pd-basic-translation-body .pd-inline-help-body {
+  margin: 0 0 4px !important;
 }
 #phrase-desk-settings .pd-translation-preset-row .pd-preset-top-actions {
   display: flex !important;

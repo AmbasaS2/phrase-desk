@@ -94,3 +94,20 @@ assert.equal(pending,null);
 callbacks.pointerdown.call(aa,{originalEvent:{pointerType:'mouse'}});
 assert.ok(!aa.classList.contains('pd-input-pressed'));
 assert.equal(timers,1);
+
+assert.match(indexSource, /const last = document\.querySelector\('#phrase-desk-settings #pd-target-custom'\)/);
+const inlineHelp = indexSource.slice(indexSource.indexOf('function setupBasicInlineHelp('), indexSource.indexOf('function setupInputTranslationPromptLibrary('));
+assert.match(inlineHelp, /heading\.append\(label, button\);\s*help\.insertBefore\(input\);/);
+assert.match(setup, /\$\('#pd-target-language'\)\.closest\('\.pd-setting-row'\)\.addClass\('pd-language-pair'\)/);
+const helpButton = cssSource.slice(cssSource.indexOf('#phrase-desk-settings .pd-inline-help-toggle {'), cssSource.indexOf('#phrase-desk-settings .pd-inline-help-toggle:hover'));
+assert.match(helpButton, /height: 14px !important/);
+assert.match(helpButton, /font-size: 11px !important/);
+assert.match(cssSource, /\.pd-language-pair > div\s*\{\s*display: contents !important/);
+assert.match(cssSource, /\.pd-language-pair\s*\{[^}]*row-gap: 0 !important/);
+assert.match(cssSource, /\.pd-language-pair \.pd-language-help\s*\{\s*grid-column: 1 \/ -1;\s*grid-row: 2;/);
+for (const id of ['pd-study-language','pd-target-language']) {
+  const selector = '#phrase-desk-settings .pd-language-pair #' + id + ' {';
+  const start = cssSource.indexOf(selector);
+  assert.ok(start >= 0);
+  assert.match(cssSource.slice(start, cssSource.indexOf('}',start)), /grid-row: 3;/);
+}

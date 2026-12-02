@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.23";
+const PD_VERSION = "1.6.24";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -4996,7 +4996,7 @@ function setTextArea(el, value) {
 // Group the existing basic translation controls without recreating any fields.
 function setupBasicTranslationSettingsGroup() {
   const first = document.getElementById('pd-translation-engine')?.closest('.pd-setting-row');
-  const last = document.querySelector('#phrase-desk-settings .pd-language-help');
+  const last = document.querySelector('#phrase-desk-settings #pd-target-custom');
   if (!first || !last || first.parentElement !== last.parentElement || first.closest('.pd-basic-translation-group')) return;
   const rows = [];
   for (let row = first; row; row = row.nextElementSibling) {
@@ -5231,6 +5231,7 @@ function setupBasicInlineHelp(inputId, help, helpId) {
   help.attr('id', helpId).addClass('pd-inline-help-body').prop('hidden', true);
   label.before(heading);
   heading.append(label, button);
+  help.insertBefore(input);
   bindInlineSettingsHelp($(heading));
 }
 
@@ -5752,6 +5753,7 @@ function setupSettingsPanel() {
     tokenHelp
   ).insertAfter($('#pd-chat-mode').closest('.pd-setting-row'));
   const languageHelp = $('#pd-target-custom').next('.pd-setting-help').addClass('pd-language-help');
+  $('#pd-target-language').closest('.pd-setting-row').addClass('pd-language-pair');
   setupBasicInlineHelp('pd-translation-engine', engineHelp, 'pd-engine-help');
   setupBasicInlineHelp('pd-chat-max-tokens', tokenHelp, 'pd-token-help');
   setupBasicInlineHelp('pd-target-language', languageHelp, 'pd-language-help');
