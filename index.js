@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.22";
+const PD_VERSION = "1.6.23";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -6026,7 +6026,7 @@ async function toggleInputTranslation(e, forceRetranslate = false) {
 
   const source = forceRetranslate && inputSession && cur === inputSession.translated ? inputSession.original : cur;
   const trimmed = source.trim();
-  if (!trimmed) return toast(pdT('번역할 입력문이 없습니다.'), 'warn');
+  if (!trimmed) return toast(pdT('번역할 입력문이 없는데요.'), 'warn');
   const work = pdCaptureComposerWork(area[0], cur);
   if (!work) return;
   const runId = ++inputTranslationRunId;
@@ -6052,7 +6052,7 @@ async function toggleInputTranslation(e, forceRetranslate = false) {
   if (controller?.signal?.aborted || runId !== inputTranslationRunId || !result || !pdComposerWorkCurrent(work)) return;
   inputSession = { original: source, translated: result, hash: hash(source), updatedAt: Date.now() };
   setTextArea(area[0], result);
-  toast(forceRetranslate ? pdT('입력문을 다시 번역했습니다.') : pdT('입력 번역이 완료되었습니다.'), 'success');
+  toast(forceRetranslate ? pdT('입력문 재번역 완료!') : pdT('입력 번역이 완료되었습니다.'), 'success');
 }
 
 
@@ -7668,7 +7668,7 @@ function openSelectionActionMenu(anchor, payload) {
   menu.find('[data-act="save"]').on('click', () => {
     menu.remove();
     if (selectionPayloadStillCurrent(payload)) openSaveModal(payload);
-    else toast(pdT('선택한 표현을 더 이상 찾을 수 없습니다.'), 'warn');
+    else toast(pdT('선택한 표현이 어디 갔는지 모르겠습니다.'), 'warn');
   });
   menu.find('[data-act="explain"]').on('click', () => {
     menu.remove();
@@ -7724,7 +7724,7 @@ function selectionExplanationModalHtml(payload = {}, body = '', footer = '') {
 }
 async function explainSelectedExpression(payload = {}) {
   if (!selectionPayloadStillCurrent(payload)) {
-    toast(pdT('선택한 표현을 더 이상 찾을 수 없습니다.'),'warn');
+    toast(pdT('선택한 표현이 어디 갔는지 모르겠습니다.'),'warn');
     return;
   }
   if (!requireProfile()) return;
@@ -7762,7 +7762,7 @@ async function explainSelectedExpression(payload = {}) {
     `<button id="pd-explain-save" type="button" class="pd-primary">${esc(pdT('표현 저장'))}</button>`,
   ), { explainLayout: true });
   modal.find('#pd-explain-save').on('click',()=>{
-    if (!selectionPayloadStillCurrent(payload)) return toast(pdT('선택한 표현을 더 이상 찾을 수 없습니다.'),'warn');
+    if (!selectionPayloadStillCurrent(payload)) return toast(pdT('선택한 표현이 어디 갔는지 모르겠습니다.'),'warn');
     const explanation=[
       info.nuance ? `${pdT('뉘앙스')}: ${info.nuance}` : '',
       info.example ? `${pdT('사용 예시')}: ${info.example}` : '',
@@ -9007,7 +9007,7 @@ async function openWritingPractice(){
         if (!pdChatWorkCurrent(work.scope) || !settings.notebook.includes(finalNote) || !ensureLearningWritable()) return;
         const checkWork = pdCaptureModalWork(true);
         const answer = norm($('#pd-practice-answer').val());
-        if (!answer) return toast(pdT('답변을 입력해주세요.'), 'warn');
+        if (!answer) return toast(pdT('(답변을 입력하셔야 하는데...?)'), 'warn');
         if (aiTasks.practiceCheck) return toast(pdT('이미 답변을 교정하고 있습니다. 잠시만 기다려주세요.'), 'warn');
         aiTasks.practiceCheck = true;
         toast(pdT('AI가 답변을 교정하고 있습니다.'), 'info');

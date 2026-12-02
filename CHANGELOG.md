@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.23 — 2026-12-02 · Finalize four toast messages
+
+- Refine the empty-input, input-retranslation, missing-expression and empty-answer notifications in all five supported locales.
+- Preserve all notification conditions, automatic-translation notifications and functional behavior.
+- Rollback baseline: `df004dfd387e98360fa627b2a3286e7bcef25791` (1.6.22).
+
 ## 1.6.22 — 2026-12-02 · Refine two error and warning messages
 
 - Update the connection-service-unavailable and partial-translation notifications in all five supported locales.
