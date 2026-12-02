@@ -8,8 +8,10 @@ function notebookHarness() {
   const source = fs.readFileSync(new URL('./index.js', import.meta.url), 'utf8');
   const start = source.indexOf('function renderNotebook(');
   const end = source.indexOf('function card(', start);
+  const labelsStart = source.indexOf('const NOTEBOOK_STATUS_MARKS');
+  const labelsEnd = source.indexOf('const NOTEBOOK_PAGE_SIZE', labelsStart);
   const pageSize = Number(source.match(/const NOTEBOOK_PAGE_SIZE = (\d+);/)[1]);
-  assert.ok(start >= 0 && end > start);
+  assert.ok(start >= 0 && end > start && labelsStart >= 0 && labelsEnd > labelsStart);
   const first = { value: 'all' };
   let replacements = 0;
   const filter = {
@@ -53,10 +55,9 @@ function notebookHarness() {
     noteLanguages,
     NOTEBOOK_PAGE_SIZE:pageSize,
     card: note => note.text,
-    notebookStatusLabels: () => ({ all:'All', new:'New', starred:'Favorites' }),
     updateNotebookContextToggle() {},
   };
-  const render = vm.runInNewContext(source.slice(start, end) + '\nrenderNotebook;', context);
+  const render = vm.runInNewContext(source.slice(labelsStart, labelsEnd) + source.slice(start, end) + '\nrenderNotebook;', context);
   return { render, settings, first, filter, search, status, count, list, pager, previous, next, pageSize,
     replacements:() => replacements, writes:() => writes };
 }
@@ -77,7 +78,9 @@ test('the opened notebook updates language choices and keeps a valid selection',
   assert.equal(replacements(), 1);
   settings.notebook[1].favorite = true;
   render({updateCountsOnly:true});
-  assert.equal(status.options[2].textContent,'Favorites (1)');
+  assert.equal(status.options[0].textContent, '전체 (1)');
+  assert.equal(status.options[1].textContent, '○ 새 표현 (1)');
+  assert.equal(status.options[2].textContent, '★ 즐겨찾기 (1)');
   assert.equal(writes(),3);
   settings.notebook.pop();
   render();

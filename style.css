@@ -2628,41 +2628,60 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 /* Phrase Notebook layout. Keep the existing viewport and nested modal positioning. */
 .pd-notebook {
   --pd-notebook-control-font: max(12px, calc(var(--pd-user-font-size, 13px) - 1px));
-  --pd-notebook-control-height: max(34px, calc(var(--pd-notebook-control-font) + 15px));
+  --pd-notebook-control-height: max(34px, calc(var(--pd-notebook-control-font) * 1.4 + 14px));
   --pd-notebook-accent: var(--SmartThemeQuoteColor, var(--pd-ink));
+  --pd-notebook-active: color-mix(in srgb, var(--pd-notebook-accent) 14%, var(--pd-bg));
+  --pd-line: color-mix(in srgb, var(--pd-ink) 16%, var(--pd-bg));
+  --pd-muted: color-mix(in srgb, var(--pd-ink) 70%, var(--pd-bg));
+  --pd-surface: color-mix(in srgb, var(--pd-ink) 4%, var(--pd-bg));
+  container-type: size;
   padding: 0 !important;
   border-radius: 16px !important;
 }
+.pd-notebook > :is(.pd-head, .pd-body) {
+  --pd-notebook-head-padding: 10px;
+  --pd-notebook-head-height: calc(var(--pd-notebook-control-height) + 2 * var(--pd-notebook-head-padding) + 1px);
+}
 .pd-notebook > .pd-head {
   box-sizing: border-box;
-  height: 54px;
+  height: var(--pd-notebook-head-height);
   align-items: center !important;
+  gap: 12px;
   margin: 0 !important;
-  padding: 6px 16px !important;
+  padding: var(--pd-notebook-head-padding) 14px !important;
   border-bottom: 1px solid var(--pd-line);
 }
-.pd-notebook .pd-head #pd-notebook-title {
-  font-size: calc(var(--pd-user-font-size, 13px) + 6px) !important;
+.pd-notebook #pd-notebook-title {
+  min-width: 0;
+  margin: 0 !important;
+  font-size: calc(var(--pd-user-font-size, 13px) + 5px) !important;
+  font-weight: 700;
+  line-height: 1.2 !important;
+  letter-spacing: -.035em !important;
 }
+.pd-notebook .pd-head-actions { align-items: center; gap: 3px !important; }
 .pd-notebook .pd-head-actions button,
 .pd-notebook #pd-notebook-menu-button {
   display: inline-grid !important;
   place-items: center;
   width: var(--pd-notebook-control-height) !important;
   height: var(--pd-notebook-control-height) !important;
+  min-width: var(--pd-notebook-control-height) !important;
+  min-height: var(--pd-notebook-control-height) !important;
   padding: 0 !important;
   margin: 0 !important;
-  border-radius: 8px !important;
+  border-radius: 7px !important;
   font-size: 16px !important;
   cursor: pointer;
 }
+.pd-notebook .pd-head-actions button:hover { background: var(--pd-notebook-active) !important; }
 .pd-notebook > .pd-body {
   display: grid !important;
-  grid-template-columns: minmax(132px, 10em) minmax(0, 1fr) !important;
+  grid-template-columns: max(132px, calc(var(--pd-notebook-control-font) * 11)) minmax(0, 1fr) !important;
   grid-template-rows: minmax(0, 1fr);
   gap: 0 !important;
   padding: 0 !important;
-  height: calc(100% - 54px) !important;
+  height: calc(100% - var(--pd-notebook-head-height)) !important;
   overflow: hidden !important;
 }
 .pd-notebook .pd-body .pd-filterbar {
@@ -2671,29 +2690,43 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   margin: 0 !important;
   width: auto !important;
   align-content: start;
-  overflow: auto;
-  padding: 10px 8px !important;
+  overflow: auto !important;
+  padding: 14px 9px !important;
   border: 0 !important;
   border-inline-end: 1px solid var(--pd-line) !important;
   border-radius: 0 !important;
   background: transparent !important;
 }
-.pd-notebook .pd-body .pd-filterbar button {
+.pd-notebook .pd-filter-label {
+  padding: 2px 9px 7px;
+  color: var(--pd-muted);
+  font-size: calc(var(--pd-notebook-control-font) - 2px);
+  font-weight: 650;
+}
+.pd-notebook .pd-body .pd-filterbar button[data-filter] {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  flex: 0 0 auto;
-  padding: 5px 7px !important;
-  min-height: var(--pd-notebook-control-height);
+  flex: 0 0 auto !important;
+  padding: 8px !important;
+  min-height: max(36px, calc(var(--pd-notebook-control-font) + 16px)) !important;
   font-size: var(--pd-notebook-control-font) !important;
+  letter-spacing: normal !important;
+  line-height: 1.2 !important;
   white-space: normal !important;
   text-align: start !important;
   border-radius: 8px !important;
 }
+.pd-notebook .pd-body .pd-filterbar button:is(:hover, .on) {
+  background: var(--pd-notebook-active) !important;
+}
+.pd-notebook .pd-body .pd-filterbar button.on { font-weight: 650 !important; }
+.pd-notebook .pd-status-mark { margin-inline-end: .3em; }
 .pd-notebook .pd-filter-count {
   font-variant-numeric: tabular-nums;
   color: var(--pd-muted);
+  font-size: calc(var(--pd-notebook-control-font) - 1px);
 }
 .pd-notebook .pd-body > main {
   display: flex !important;
@@ -2704,21 +2737,27 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 }
 .pd-notebook .pd-notebook-toolbar {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   flex: none;
-  padding: 9px 14px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 16px 6px;
   border-bottom: 1px solid var(--pd-line);
 }
 .pd-notebook .pd-notebook-search {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(84px, max(110px, calc(var(--pd-notebook-control-font) * 9))) auto;
   gap: 6px;
   align-items: center;
   margin: 0 !important;
 }
 .pd-notebook .pd-notebook-search-field {
   position: relative;
+  display: flex;
+  align-items: center;
   min-width: 0;
+  margin: 0;
 }
 .pd-notebook .pd-notebook-search-field i {
   position: absolute;
@@ -2726,6 +2765,7 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   top: 50%;
   transform: translateY(-50%);
   color: var(--pd-muted);
+  font-size: 14px;
   pointer-events: none;
 }
 .pd-notebook #pd-search,
@@ -2734,34 +2774,39 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   height: var(--pd-notebook-control-height) !important;
   min-height: var(--pd-notebook-control-height) !important;
   min-width: 0;
-  padding: 4px 7px !important;
+  padding: 6px 9px !important;
   margin: 0 !important;
   border: 1px solid var(--pd-line) !important;
   border-radius: 8px !important;
+  background: var(--pd-surface) !important;
   font-size: var(--pd-notebook-control-font) !important;
+  line-height: 1.4 !important;
 }
 .pd-notebook #pd-search {
   width: 100%;
-  padding-inline-start: 30px !important;
+  padding-inline-start: 31px !important;
 }
-.pd-notebook #pd-note-language-filter { max-width: min(24vw, 12em); }
+.pd-notebook .pd-notebook-search select,
+.pd-notebook .pd-card-actions .pd-status { appearance: auto !important; }
+.pd-notebook .pd-notebook-search > select { padding-inline: 10px !important; }
 .pd-notebook #pd-note-status-filter { display: none; }
-.pd-notebook .pd-notebook-menu-anchor { position: relative; }
+.pd-notebook .pd-notebook-menu-anchor { position: relative; min-width: 0; justify-self: end; }
 .pd-notebook #pd-notebook-menu-button {
   border: 1px solid var(--pd-line) !important;
   background: var(--pd-surface) !important;
 }
 .pd-notebook #pd-notebook-menu-button[aria-expanded="true"],
 .pd-notebook #pd-notebook-menu-button:hover {
-  background: var(--pd-surface-hover) !important;
+  background: var(--pd-notebook-active) !important;
 }
 .pd-notebook #pd-notebook-menu {
   position: absolute;
   inset-inline-end: 0;
   top: calc(100% + 5px);
-  width: max(196px, 15em);
-  max-width: calc(100vw - 38px);
-  max-height: min(330px, 55dvh);
+  width: max(196px, calc(var(--pd-notebook-control-font) * 16));
+  max-width: calc(100cqw - 24px);
+  /* Keep the menu scrollable within the panel when the visual viewport shrinks. */
+  max-height: min(330px, 57dvh, calc(100cqh - var(--pd-notebook-control-height) * 2 - 43px));
   overflow: auto;
   padding: 5px;
   background: var(--pd-bg);
@@ -2771,17 +2816,21 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 }
 .pd-notebook .pd-notebook-menu-group {
   display: grid;
+  gap: 1px;
   padding: 3px;
 }
 .pd-notebook .pd-notebook-menu-group + .pd-notebook-menu-group {
   margin-top: 3px;
-  padding-top: 6px;
+  padding-top: 7px;
   border-top: 1px solid var(--pd-line);
 }
 .pd-notebook .pd-notebook-menu-group b {
   padding: 2px 7px;
+  margin: 0 0 2px;
   color: var(--pd-muted);
-  font-size: calc(var(--pd-notebook-control-font) - 1px);
+  font-size: calc(var(--pd-notebook-control-font) - 2px);
+  font-weight: 550;
+  line-height: 1.2;
 }
 .pd-notebook .pd-notebook-menu-group button,
 .pd-notebook .pd-notebook-results button,
@@ -2794,13 +2843,19 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 }
 .pd-notebook .pd-notebook-menu-group button {
   min-height: var(--pd-notebook-control-height);
-  padding: 5px 7px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 7px;
+  border-radius: 5px !important;
+  font-weight: 500;
+  line-height: 1.4;
   text-align: start;
 }
 .pd-notebook .pd-notebook-menu-group button:hover,
+.pd-notebook .pd-notebook-menu-group button:focus-visible,
 .pd-notebook .pd-notebook-results button:hover,
 .pd-notebook .pd-card-btn:hover {
-  background: var(--pd-surface-hover) !important;
+  background: var(--pd-notebook-active) !important;
 }
 .pd-notebook :is(input, select, button, summary):focus-visible {
   outline: 2px solid var(--pd-notebook-accent) !important;
@@ -2811,17 +2866,25 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   justify-content: space-between;
   align-items: center;
   gap: 4px;
-  min-height: 26px;
+  min-height: 25px;
+  padding: 0 1px;
   color: var(--pd-muted);
   font-size: calc(var(--pd-notebook-control-font) - 1px);
 }
-.pd-notebook .pd-notebook-results button { min-height: 26px; padding: 2px 5px; }
+.pd-notebook .pd-notebook-results button {
+  min-height: 25px;
+  margin: 0;
+  padding: 1px 4px;
+  font-size: calc(var(--pd-notebook-control-font) - 1px) !important;
+  line-height: 1.35;
+}
 .pd-notebook #pd-list {
   flex: 1;
   min-height: 0 !important;
   overflow: auto !important;
-  padding: 10px 14px 14px !important;
+  padding: 12px 16px 18px !important;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .pd-notebook #pd-notebook-pages:not([hidden]) {
   display: flex;
@@ -2847,56 +2910,88 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 .pd-notebook #pd-notebook-pages button:disabled { opacity: .4; }
 .pd-notebook .pd-note {
   border-radius: 11px !important;
-  padding: 10px 12px !important;
+  padding: 13px 14px !important;
   margin-bottom: 8px !important;
   content-visibility: auto;
   contain-intrinsic-size: auto 150px;
 }
+.pd-notebook .pd-note .pd-top { align-items: flex-start !important; }
 .pd-notebook .pd-note .pd-top b {
   min-width: 0;
-  align-self: center;
   overflow-wrap: anywhere;
   font-size: calc(var(--pd-user-font-size, 13px) + 3px) !important;
+  line-height: 1.45 !important;
+  letter-spacing: -.018em !important;
 }
 .pd-notebook .pd-note .pd-star {
-  flex: 0 0 32px;
-  width: 32px;
-  height: 32px;
-  font-size: 15px !important;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  margin: 0;
+  padding: 0 !important;
+  font-size: 19px !important;
 }
-.pd-notebook .pd-note .pd-star[aria-pressed="true"] i { color: var(--pd-notebook-accent); }
-.pd-notebook .pd-note .pd-star[aria-pressed="false"] i {
+.pd-notebook .pd-note .pd-star i { color: var(--pd-notebook-accent); }
+.pd-notebook .pd-note .pd-star[aria-pressed="false"] .fa-solid {
   color: transparent;
-  -webkit-text-stroke: 1px var(--pd-muted);
+  text-shadow: none;
+  -webkit-text-stroke: 1px var(--pd-notebook-accent);
 }
 .pd-notebook .pd-note .pd-meaning {
-  margin: 0 0 6px !important;
+  margin: 3px 0 10px !important;
   color: var(--pd-ink) !important;
+  line-height: 1.5 !important;
   overflow-wrap: anywhere;
 }
 .pd-notebook .pd-note-meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 3px 8px;
+  align-items: center;
+  gap: 5px 9px;
   color: var(--pd-muted);
   font-size: calc(var(--pd-notebook-control-font) - 1px);
   overflow-wrap: anywhere;
 }
 .pd-notebook .pd-note-meta :is(.pd-note-languages, .pd-source, .pd-tags span) {
   margin: 0 !important;
+  color: inherit !important;
   font-size: inherit !important;
   opacity: 1;
 }
-.pd-notebook .pd-note-meta .pd-tags { display: flex; flex-wrap: wrap; gap: 3px; }
-.pd-notebook .pd-note-meta .pd-tags span { padding: 1px 5px !important; border-radius: 5px !important; }
+.pd-notebook .pd-note-meta .pd-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.pd-notebook .pd-note-meta .pd-tags span {
+  padding: 1px 5px !important;
+  border-radius: 5px !important;
+  background: transparent !important;
+}
 .pd-notebook .pd-note :is(.pd-note-context, .pd-study-details) {
-  margin: 4px 0 0 !important;
-  font-size: var(--pd-notebook-control-font) !important;
+  margin: 9px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  font-size: calc(var(--pd-notebook-control-font) - 1px) !important;
   overflow-wrap: anywhere;
 }
-.pd-notebook .pd-note summary { color: var(--pd-muted) !important; cursor: pointer; padding: 4px 0; }
-.pd-notebook .pd-note .pd-context { border-inline-start-color: var(--pd-notebook-accent) !important; }
+.pd-notebook .pd-note summary {
+  color: var(--pd-muted) !important;
+  cursor: pointer;
+  padding: 4px 0;
+  font-size: inherit !important;
+  line-height: 1.35 !important;
+}
+.pd-notebook .pd-note .pd-context {
+  margin: 8px 0 0 !important;
+  padding: 7px 9px !important;
+  border-inline-start: 2px solid var(--pd-notebook-accent) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--pd-muted) !important;
+  font-size: var(--pd-notebook-control-font) !important;
+  line-height: 1.65 !important;
+}
+.pd-notebook .pd-note .pd-context div { color: var(--pd-ink); margin-bottom: 3px; }
 .pd-notebook .pd-note .pd-context div,
 .pd-notebook .pd-note .pd-context span { white-space: pre-wrap; }
 .pd-notebook .pd-card-actions {
@@ -2904,32 +2999,54 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   justify-content: space-between;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  margin: 6px 0 0 !important;
-  padding-top: 5px;
+  gap: 6px;
+  margin: 10px 0 0 !important;
+  padding-top: 8px;
   border-top: 1px solid var(--pd-line);
 }
-.pd-notebook .pd-card-tools { display: flex; flex-wrap: wrap; justify-content: end; }
-.pd-notebook .pd-card-tools button { min-height: 30px; padding: 4px 7px !important; }
-.pd-notebook .pd-status { max-width: 100% !important; font-size: var(--pd-notebook-control-font) !important; }
-@media (max-width: 650px) {
-  .pd-notebook {
-    --pd-notebook-control-height: max(38px, calc(var(--pd-notebook-control-font) + 15px));
-    border-radius: 12px !important;
-  }
-  .pd-notebook > .pd-head { height: 48px; padding-inline: 10px !important; }
-  .pd-notebook > .pd-body { grid-template-columns: minmax(0, 1fr) !important; height: calc(100% - 48px) !important; }
+.pd-notebook .pd-card-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 2px; }
+.pd-notebook .pd-card-tools button,
+.pd-notebook .pd-card-actions .pd-status {
+  min-height: max(30px, calc(var(--pd-notebook-control-font) + 12px)) !important;
+  font-size: calc(var(--pd-notebook-control-font) - 1px) !important;
+}
+.pd-notebook .pd-card-tools button { margin: 0; padding: 3px 6px !important; }
+.pd-notebook .pd-card-actions .pd-status {
+  height: auto !important;
+  max-width: 100% !important;
+  margin: 0;
+  padding: 4px 7px !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 8px !important;
+  background: var(--pd-surface) !important;
+  line-height: 1.35 !important;
+}
+@media (max-width: 604px) {
+  .pd-notebook { border-radius: 12px !important; }
+}
+/* The content box omits the panel's one-pixel border on each side. */
+@container (max-width: 578px) {
+  .pd-notebook > :is(.pd-head, .pd-body) { --pd-notebook-head-padding: 8px; }
+  .pd-notebook > .pd-head { padding-inline: 10px !important; }
+  .pd-notebook #pd-notebook-title { font-size: calc(var(--pd-user-font-size, 13px) + 4px) !important; }
+  .pd-notebook > .pd-body { grid-template-columns: minmax(0, 1fr) !important; }
   .pd-notebook .pd-body .pd-filterbar { display: none !important; }
-  .pd-notebook .pd-notebook-toolbar { padding: 7px 9px 3px; }
-  .pd-notebook .pd-notebook-search { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  .pd-notebook .pd-notebook-toolbar { padding: 8px 10px 5px; gap: 6px; }
+  .pd-notebook .pd-notebook-search { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 5px; }
   .pd-notebook .pd-notebook-search-field { grid-column: 1 / 3; grid-row: 1; }
   .pd-notebook .pd-notebook-menu-anchor { grid-column: 3; grid-row: 1; }
   .pd-notebook #pd-note-status-filter { display: block; grid-column: 1; grid-row: 2; }
-  .pd-notebook #pd-note-language-filter { grid-column: 2 / 4; grid-row: 2; max-width: none; }
-  .pd-notebook #pd-list { padding: 7px 9px 10px !important; }
+  .pd-notebook #pd-note-language-filter { grid-column: 2 / 4; grid-row: 2; }
+  .pd-notebook #pd-list { padding: 9px 10px !important; }
+  .pd-notebook .pd-note { padding: 11px !important; }
+  .pd-notebook .pd-note .pd-top b { font-size: calc(var(--pd-user-font-size, 13px) + 2px) !important; }
+  .pd-notebook .pd-card-tools button { padding: 4px 5px !important; }
 }
 @supports (-webkit-touch-callout: none) {
-  @media (max-width: 650px) {
-    .pd-notebook #pd-search { font-size: max(16px, var(--pd-notebook-control-font)) !important; }
+  @container (max-width: 578px) {
+    .pd-notebook #pd-search {
+      padding-block: 4px !important;
+      font-size: max(16px, var(--pd-notebook-control-font)) !important;
+    }
   }
 }
