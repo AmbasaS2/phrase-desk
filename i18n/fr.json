@@ -369,5 +369,9 @@
   "phraseDesk.3bb0f4c3": "Aucune expression ne correspond.",
   "phraseDesk.99f665a6": "Aucune expression enregistrée.",
   "phraseDesk.dd95faf1": "Note",
-  "phraseDesk.b8eaaf0c": "Personnage source"
+  "phraseDesk.b8eaaf0c": "Personnage source",
+  "phraseDesk.649c8dd3": "Pages du carnet d’expressions",
+  "phraseDesk.36bf499": "Page précédente",
+  "phraseDesk.b1363c31": "Page suivante",
+  "phraseDesk.dc252e53": "Page {page} sur {pages}"
 }

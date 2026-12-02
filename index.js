@@ -8364,6 +8364,8 @@ function notebookStatusLabels() {
     hard:pdT('어려움'), known:pdT('외움'), starred:pdT('즐겨찾기'),
   };
 }
+const NOTEBOOK_PAGE_SIZE = 50;
+
 function setNotebookMenu(open, restoreFocus = false) {
   const menu = document.getElementById('pd-notebook-menu');
   if (!menu || menu.hidden === !open) return false;
@@ -8418,6 +8420,11 @@ async function openNotebook() {
           <div class="pd-notebook-results"><span id="pd-notebook-count" role="status"></span><button type="button" id="pd-context-toggle" aria-controls="pd-list" hidden></button></div>
         </div>
         <div id="pd-list"></div>
+        <nav id="pd-notebook-pages" aria-label="${esc(pdT('표현 노트 페이지'))}" hidden>
+          <button id="pd-notebook-prev" type="button" aria-label="${esc(pdT('이전 페이지'))}" title="${esc(pdT('이전 페이지'))}" aria-controls="pd-list"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <span id="pd-notebook-page" role="status"></span>
+          <button id="pd-notebook-next" type="button" aria-label="${esc(pdT('다음 페이지'))}" title="${esc(pdT('다음 페이지'))}" aria-controls="pd-list"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+        </nav>
       </main>
     </div>
   </div>`;
@@ -8437,13 +8444,17 @@ async function openNotebook() {
   });
   $('#pd-study-calendar').on('click',()=>openStudyCalendar());
   $('#pd-search').on('input', event => {
-    if (!event.originalEvent?.isComposing) renderNotebook();
+    if (!event.originalEvent?.isComposing) renderNotebook({ resetPage:true });
   });
-  $('#pd-note-language-filter').on('change',renderNotebook);
-  $('#pd-note-status-filter').on('change',renderNotebook);
+  $('#pd-note-language-filter,#pd-note-status-filter').on('change', () => renderNotebook({ resetPage:true }));
   $('.pd-notebook .pd-filterbar').on('click','button',function () {
     $('#pd-note-status-filter').val(this.dataset.filter);
-    renderNotebook();
+    renderNotebook({ resetPage:true });
+  });
+  $('#pd-notebook-prev,#pd-notebook-next').on('click', function () {
+    const forward = this.id === 'pd-notebook-next';
+    renderNotebook({ pageDelta:forward ? 1 : -1 });
+    if (this.disabled) document.getElementById(forward ? 'pd-notebook-prev' : 'pd-notebook-next').focus();
   });
   const list = $('#pd-list');
   $('#pd-context-toggle').on('click', function () {
@@ -8536,7 +8547,7 @@ function updateNotebookContextToggle(button, expanded) {
   button.dataset.expanded = String(expanded);
   button.textContent = expanded ? pdT('문맥 모두 접기') : pdT('문맥 모두 펼치기');
 }
-function renderNotebook({ updateCountsOnly = false } = {}){
+function renderNotebook({ updateCountsOnly = false, resetPage = false, pageDelta = 0 } = {}){
   const listElement = document.getElementById('pd-list');
   if (!listElement) return;
   const query = document.getElementById('pd-search').value.trim().toLowerCase();
@@ -8558,7 +8569,13 @@ function renderNotebook({ updateCountsOnly = false } = {}){
   }
   const keepSelection = languages.has(selectedLanguage);
   const locale = getUiLocale();
-  const languageLabel = code => code.startsWith('custom:') ? code.slice(7) : languageName(code, locale);
+  const languageLabels = new Map();
+  const languageLabel = code => {
+    if (!languageLabels.has(code)) {
+      languageLabels.set(code, code.startsWith('custom:') ? code.slice(7) : languageName(code, locale));
+    }
+    return languageLabels.get(code);
+  };
   const existing = Array.from(languageFilter.options).slice(1);
   if (existing.length !== languages.size || existing.some(option => !languages.has(option.value))) {
     languageFilter.replaceChildren(languageFilter.options[0], ...Array.from(languages, code => new Option(languageLabel(code), code)));
@@ -8578,18 +8595,32 @@ function renderNotebook({ updateCountsOnly = false } = {}){
   }
   const labels = notebookStatusLabels();
   for (const option of statusFilter.options) {
-    option.textContent = `${labels[option.value]} (${counts[option.value]})`;
+    const label = `${labels[option.value]} (${counts[option.value]})`;
+    if (option.textContent !== label) option.textContent = label;
   }
   for (const button of document.querySelectorAll('.pd-notebook .pd-filterbar button')) {
     const key = button.dataset.filter;
     button.classList.toggle('on', key === status);
     button.setAttribute('aria-pressed', String(key === status));
-    button.lastElementChild.textContent = counts[key];
+    const label = String(counts[key]);
+    if (button.lastElementChild.textContent !== label) button.lastElementChild.textContent = label;
   }
   const count = document.getElementById('pd-notebook-count');
   const resultLabel = pdT('표현 {count}개').replace('{count}', String(counts[status]));
   if (count.textContent !== resultLabel) count.textContent = resultLabel;
   if (updateCountsOnly) return;
+
+  const pager = document.getElementById('pd-notebook-pages');
+  const previousPage = Number(pager.dataset.page) || 1;
+  const pageCount = Math.max(1, Math.ceil(visible.length / NOTEBOOK_PAGE_SIZE));
+  const page = resetPage ? 1 : Math.max(1, Math.min(pageCount, previousPage + pageDelta));
+  pager.dataset.page = String(page);
+  pager.hidden = pageCount === 1;
+  document.getElementById('pd-notebook-prev').disabled = page === 1;
+  document.getElementById('pd-notebook-next').disabled = page === pageCount;
+  const indicator = document.getElementById('pd-notebook-page');
+  const pageLabel = pdT('{page} / {pages} 페이지').replace('{page}', String(page)).replace('{pages}', String(pageCount));
+  if (indicator.textContent !== pageLabel) indicator.textContent = pageLabel;
 
   const toggle = document.getElementById('pd-context-toggle');
   const expanded = toggle.dataset.expanded === 'true';
@@ -8600,13 +8631,17 @@ function renderNotebook({ updateCountsOnly = false } = {}){
     noMeaning:pdT('뜻을 입력해주세요.'),
   };
   const empty = settings.notebook.length ? pdT('해당하는 표현이 없습니다.') : pdT('아직 저장된 표현이 없습니다.');
-  listElement.innerHTML = visible.length ? visible.map(({ note, pair }) => card(note, pair, cardOptions)).join('') : `<div class="pd-empty">${esc(empty)}</div>`;
+  const start = (page - 1) * NOTEBOOK_PAGE_SIZE;
+  listElement.innerHTML = visible.length
+    ? visible.slice(start, start + NOTEBOOK_PAGE_SIZE).map(({ note, pair }) => card(note, pair, cardOptions)).join('')
+    : `<div class="pd-empty">${esc(empty)}</div>`;
+  if (resetPage || page !== previousPage) listElement.scrollTop = 0;
   toggle.hidden = !listElement.querySelector('.pd-note-context');
   updateNotebookContextToggle(toggle, expanded);
 }
 function card(n, pair, options){
   const sources = Array.from(new Set([n.source,...(n.sources||[])].filter(Boolean)));
-  const contexts = normalizeNoteContexts(n);
+  const contexts = normalizeNoteContexts({ ...n });
   const contextHtml = contexts.length ? `<details class="pd-note-context"${options.expanded?' open':''}><summary>${options.context}</summary><div class="pd-context-list">${contexts.map((c,i)=>`<div class="pd-context">${contexts.length > 1 || c.source ? `<small>${contexts.length > 1 ? pdUi`문맥 ${i+1}` : ''}${c.source ? `${i || contexts.length > 1 ? ' · ' : ''}${esc(c.source)}` : ''}</small>` : ''}${c.context?`<div dir="auto">${esc(c.context)}</div>`:''}${c.contextKo?`<span dir="auto">${esc(c.contextKo)}</span>`:''}</div>`).join('')}</div></details>` : '';
   const details = [
     n.explanation ? esc(n.explanation) : '',

@@ -4,6 +4,7 @@
 
 - Add a themed notebook toolbar, anchored collection and study menu, status counts, language filters, and collapsible note contexts.
 - Read the learning file when a study action first needs it. Reuse one notebook event handler per event type and avoid rebuilding the list for favorite or status changes that leave the active results in place.
+- Render up to 50 notebook cards per page while keeping search, filters, and totals across the full collection. Reuse language display names within each render.
 - Limit roleplay references to recent excerpts and keep character voice examples available alongside long descriptions. Keep the existing built-in prompt wording and user presets.
 - Reject late translation results for a changed language, engine, message, or swipe. Keep the saved translation visible when a fresh request fails or is cancelled.
 - Clarify the expression explanation and answer practice prompts. Accept common tag and alternative formats when completing missing vocabulary fields.

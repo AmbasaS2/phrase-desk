@@ -2823,6 +2823,28 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   padding: 10px 14px 14px !important;
   overscroll-behavior: contain;
 }
+.pd-notebook #pd-notebook-pages:not([hidden]) {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border-top: 1px solid var(--pd-line);
+  color: var(--pd-muted);
+  font-size: var(--pd-notebook-control-font);
+  font-variant-numeric: tabular-nums;
+}
+.pd-notebook #pd-notebook-pages button {
+  min-width: var(--pd-notebook-control-height);
+  min-height: var(--pd-notebook-control-height);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pd-ink);
+}
+.pd-notebook #pd-notebook-pages button:enabled:hover { background: var(--pd-surface-hover); }
+.pd-notebook #pd-notebook-pages button:disabled { opacity: .4; }
 .pd-notebook .pd-note {
   border-radius: 11px !important;
   padding: 10px 12px !important;
