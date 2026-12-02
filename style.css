@@ -2198,7 +2198,6 @@ html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur.pd-blur-revealed {
 .pd-modal .pd-language-fields select { width: 100%; min-width: 0; }
 .pd-popover .pd-notebook-search > input { flex: 1 1 180px; min-width: 0; }
 .pd-popover .pd-notebook-search > select { flex: 0 1 180px; min-width: 0; max-width: 100%; }
-.pd-popover .pd-note-languages { font-size: .85em; opacity: .7; margin: 4px 0; overflow-wrap: anywhere; }
 
 /* Mobile long-press: prevent native text selection/callout on globe controls only. */
 #pd-input-translate,
@@ -2963,7 +2962,7 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   font-size: calc(var(--pd-notebook-control-font) - 1px);
   overflow-wrap: anywhere;
 }
-.pd-notebook .pd-note-meta :is(.pd-note-languages, .pd-source, .pd-tags span) {
+.pd-notebook .pd-note-meta :is(.pd-source, .pd-tags span) {
   margin: 0 !important;
   color: inherit !important;
   font-size: inherit !important;
