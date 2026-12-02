@@ -13,7 +13,7 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 ## 📥 Installation and First Steps
 
-**Current version: 1.6.27.**
+**Current version: 1.6.28.**
 
 1. In SillyTavern, open **Extensions → Install extension** (the option may be under extension management).
 2. Paste `https://github.com/AmbasaS2/phrase-desk`, install, and reload the page.
@@ -211,7 +211,7 @@ Open the Phrase Notebook from either of these locations:
 
 The `Aa` menu also provides direct access to **Save Expression · Find Repeated Expressions · Quiz · AI Answer Practice · Previous Study Sheets**.
 
-In the notebook, select the three-line button beside search to open the collection and study menu directly below it without moving the list. Use the status sidebar on wider screens, or the status selector below search on narrow screens. Filter by language or favorites as needed. The notebook shows up to 50 expressions per page, and search and result counts cover all matching expressions. Open the context on one card or expand all contexts on the current page.
+In the notebook, select the three-line button beside search to open the collection and study menu directly below it without moving the list. Use the status sidebar on wider screens, or the status selector below search on narrow screens. Filter by language or favorites as needed. The notebook shows up to 50 expressions per page, and search and result counts cover all matching expressions. Open the context on one card or expand all contexts on the current page. Context and study details sit on the same compact row when closed. On narrow screens the notebook uses the available viewport height, with the original meaning and all saved details intact.
 
 **Phrase Desk Settings**
 
@@ -359,7 +359,7 @@ It is a good idea to export important Phrase Notebook and study records as a bac
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 1.6.27.**
+**현재 버전: 1.6.28.**
 
 1. SillyTavern의 **확장 프로그램 → 확장 설치** 메뉴를 엽니다. 버전에 따라 확장 관리 메뉴 안에 있을 수 있습니다.
 2. `https://github.com/AmbasaS2/phrase-desk`를 붙여넣어 설치하고 새로고침합니다.
@@ -556,7 +556,7 @@ HTML이나 사용자 정의 태그가 있는 메시지는 태그와 속성을 �
 
 `Aa` 메뉴에서는 표현 노트 열기 외에도 **표현 저장 · 반복 표현 찾기 · 쪽지 시험 · AI 답변 연습 · 이전 학습지**를 바로 실행할 수 있습니다.
 
-표현 노트 안에서는 검색창 옆 삼선 버튼을 누르면 목록을 밀지 않고 버튼 바로 아래에 수집·학습 메뉴가 열립니다. 넓은 화면에서는 왼쪽 상태 목록, 좁은 화면에서는 검색창 아래 상태 선택창을 사용합니다. 언어와 즐겨찾기로도 걸러 볼 수 있습니다. 한 페이지에 최대 50개씩 표시하고, 검색과 결과 개수는 조건에 맞는 전체 표현을 기준으로 합니다. 문맥은 카드마다 열거나 현재 페이지에서 한꺼번에 펼쳐 볼 수 있습니다.
+표현 노트 안에서는 검색창 옆 삼선 버튼을 누르면 목록을 밀지 않고 버튼 바로 아래에 수집·학습 메뉴가 열립니다. 넓은 화면에서는 왼쪽 상태 목록, 좁은 화면에서는 검색창 아래 상태 선택창을 사용합니다. 언어와 즐겨찾기로도 걸러 볼 수 있습니다. 한 페이지에 최대 50개씩 표시하고, 검색과 결과 개수는 조건에 맞는 전체 표현을 기준으로 합니다. 문맥은 카드마다 열거나 현재 페이지에서 한꺼번에 펼쳐 볼 수 있습니다. 문맥 보기와 더 알아보기는 접힌 상태에서 한 줄에 표시됩니다. 좁은 화면에서는 사용 가능한 높이를 활용하며, 저장된 뜻과 상세 내용은 생략하지 않습니다.
 
 **Phrase Desk 설정**
 

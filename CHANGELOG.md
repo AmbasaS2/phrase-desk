@@ -1,5 +1,14 @@
 # Phrase Desk changelog
 
+## 1.6.28 — 2026-12-02 · Compact notebook recovery
+
+- Reconstruct from the 1.6.24 baseline, selectively retaining notebook actions, lazy learning storage, bounded rendering, translation target protection and context reuse. Keep established translation context and restore the earlier enrichment/practice prompt wording.
+- Reduce notebook header, control and card spacing; align closed context and study-detail disclosures in one row. Preserve all saved meanings, context, actions and font-size preferences.
+- Use the available mobile viewport height and keep the notebook above extension launchers while preserving the study-modal layer.
+- Handle completed IME composition in notebook search.
+- Update the notebook guide and add viewport/stacking/compact-layout regression coverage.
+- Rollback baseline: `72907bbf5ffd652fcc50a990a33eafe9d65030df` (1.6.27).
+
 ## 1.6.27 — 2026-12-02 · Notebook polish and translation context recovery
 
 - Preserve the compact notebook layout, anchored menu, lazy learning-file loading, full-collection search and bounded card rendering.

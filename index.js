@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.27";
+const PD_VERSION = "1.6.28";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -8278,7 +8278,7 @@ function placePhraseDeskPopover() {
   const horizontalMargin = isNotebook ? 12 : margin;
   const maxWidth = width - horizontalMargin * 2;
   const w = Math.max(0, Math.min(isNotebook ? 880 : 980, maxWidth));
-  const preferredHeight = isNotebook ? Math.min(690, Math.max(480, height * (w <= 580 ? 0.83 : 0.82))) : 760;
+  const preferredHeight = isNotebook ? (w <= 580 ? height - margin * 2 : Math.min(690, Math.max(480, height * 0.82))) : 760;
   const h = Math.max(0, Math.min(preferredHeight, height - margin * (narrow ? 2 : 3)));
   const left = v.left + Math.max(horizontalMargin, Math.round((width - w) / 2));
   const top = v.top + (narrow ? margin : Math.max(margin, Math.round((height - h) / 2)));
@@ -8449,7 +8449,7 @@ async function openNotebook() {
     actions[this.id]?.();
   });
   $('#pd-study-calendar').on('click',()=>openStudyCalendar());
-  $('#pd-search').on('input', event => {
+  $('#pd-search').on('input compositionend', event => {
     if (!event.originalEvent?.isComposing) renderNotebook({ resetPage:true });
   });
   $('#pd-note-language-filter,#pd-note-status-filter').on('change', () => renderNotebook({ resetPage:true }));
@@ -8663,8 +8663,7 @@ function card(n, pair, options){
     <div class="pd-top"><b dir="auto">${esc(n.text || n.expression || '')}</b><button type="button" class="pd-star pd-card-btn" title="${options.favorite}" aria-label="${options.favorite}" aria-pressed="${!!n.favorite}"><i aria-hidden="true" class="fa-solid fa-star"></i></button></div>
     <div class="pd-meaning" dir="auto">${esc(n.meaning || n.meaningKo || options.noMeaning)}</div>
     <div class="pd-note-meta"><span class="pd-note-languages">${esc(language)} → ${esc(meaningLanguage)}</span>${sourceNames?`<span class="pd-source" title="${options.source} · ${sourceNames}">· ${sourceNames}</span>`:''}${(n.tags||[]).length?`<div class="pd-tags">${n.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}</div>
-    ${contextHtml}
-    ${details.length ? `<details class="pd-study-details"><summary>${options.detail}</summary><pre>${details.join('\n\n')}</pre></details>` : ''}
+    ${contexts.length || details.length ? `<div class="pd-note-disclosures">${contextHtml}${details.length ? `<details class="pd-study-details"><summary>${options.detail}</summary><pre>${details.join('\n\n')}</pre></details>` : ''}</div>` : ''}
     <div class="pd-card-actions"><select class="pd-status" aria-label="${options.statusLabel}">${['new','learning','hard','known'].map(key=>`<option value="${key}"${key===n.status?' selected':''}>${esc(notebookStatusOptionLabel(key, options.labels[key]))}</option>`).join('')}</select><div class="pd-card-tools"><button type="button" class="pd-edit pd-card-btn">${options.edit}</button><button type="button" class="pd-copy pd-card-btn" title="${options.copyTitle}">${options.copy}</button><button type="button" class="pd-del pd-card-btn">${options.delete}</button></div></div>
   </article>`;
 }
@@ -8717,11 +8716,11 @@ async function enrichNotes(){
     '',
     'Field guide:',
     learningInstruction('meaning_ko: one short natural Korean meaning.'),
-    learningInstruction('tags: a JSON array of 1-4 separate short Korean labels. Use concrete labels such as situation, emotion, grammar pattern, idiom type, or register. Avoid vague labels meaning useful, natural, or language expression.'),
+    learningInstruction('tags: 1-4 short Korean labels when requested. Use concrete labels such as situation, emotion, grammar pattern, idiom type, or register. Avoid vague labels meaning useful, natural, or language expression.'),
     learningInstruction('context_ko: natural Korean translation of the given context only when context_ko is requested and context exists.'),
     'contexts_ko: translate every item in the given contexts array. Return an array of objects with the exact same id and one context_ko value. Do not omit or rename ids.',
     learningInstruction('explanation_ko: 1-2 brief Korean lines about nuance or usage.'),
-    learningInstruction('alternatives_en_ko: one string with 1-3 alternative English expressions and their Korean meanings, or "-" if not useful.'),
+    learningInstruction('alternatives_en_ko: 1-3 alternative English expressions with Korean meanings, or "-" if not useful.'),
     'grammar_ko: the relevant grammar pattern or sentence structure if useful, or "-" if the item is just a word/name or has no useful grammar point.',
     'vocabulary_ko: key word notes only, or "-" if there is no useful vocabulary note.',
     '',
@@ -9229,7 +9228,6 @@ async function openWritingPractice(){
       'Rules:',
       'Use the exact target note below.',
       learningInstruction('Write one short English question from the current character to the user that naturally gives the user a reason to answer with the target expression.'),
-      'Leave the target expression and its direct translation out of the question in either language. Create an opening for the user to supply it in their own answer.',
       learningInstruction('Also provide a natural Korean translation of the question.'),
       'The character line should feel like a single chat message, not a grammar worksheet. Do not continue the RP scene.',
       '',
