@@ -4,6 +4,22 @@ import fs from 'node:fs';
 const indexSource = fs.readFileSync(new URL('./index.js', import.meta.url), 'utf8');
 const cssSource = fs.readFileSync(new URL('./style.css', import.meta.url), 'utf8');
 
+assert.match(cssSource, /@supports \(-webkit-touch-callout: none\)\s*\{\s*@media \(max-width: 650px\)\s*\{\s*\.pd-notebook #pd-search\s*\{[^}]*font-size:\s*max\(16px,/,
+  'iOS notebook search must keep its zoom-safe size through the original 650px viewport range');
+
+const fallbackStart = cssSource.indexOf('@supports not (container-type: size) {');
+const modernLayout = cssSource.indexOf('@container (max-width: 578px)', fallbackStart);
+assert.ok(fallbackStart >= 0 && modernLayout > fallbackStart);
+const narrowFallback = cssSource.slice(fallbackStart, modernLayout);
+assert.match(narrowFallback, /@media \(max-width: 604px\)/);
+assert.match(narrowFallback, /\.pd-filterbar\s*\{\s*display:\s*none !important;/);
+assert.match(narrowFallback, /#pd-note-status-filter\s*\{\s*display:\s*block;[^}]*grid-row:\s*2;/);
+assert.match(narrowFallback, /#pd-note-language-filter\s*\{[^}]*grid-row:\s*2;/);
+assert.match(narrowFallback, /\.pd-notebook-search-field\s*\{[^}]*grid-row:\s*1;/);
+assert.match(narrowFallback, /\.pd-notebook-menu-anchor\s*\{[^}]*grid-row:\s*1;/);
+assert.match(cssSource, /#pd-notebook-menu\s*\{[^}]*max-width:\s*calc\(100vw - 50px\);[^}]*max-width:\s*calc\(100cqw/);
+assert.match(cssSource, /#pd-notebook-menu\s*\{[^}]*max-height:\s*min\(330px, 57vh\);[^}]*max-height:\s*min\(330px, 57dvh/);
+
 for (const id of ['pd-practice-submit', 'pd-save-note', 'pd-update-note']) {
   const wrappedButton = new RegExp(
     `<div class="pd-submit-actions"><button id="${id}"[^>]*>`,
