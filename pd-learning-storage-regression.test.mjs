@@ -59,6 +59,34 @@ const makeSeed = (count = 500) => ({
   hiddenWrongNotes:['q1_0'],recentPracticeNoteIds:['note-2'],
 });
 
+test('translation settings saves keep legacy notes intact until the first shared learning read', async () => {
+  const s = server();
+  const seed = makeSeed(2);
+  let releaseRead;
+  let reads = 0;
+  const facade = s.factory();
+  const api = loadPhraseDesk({seed,learningStoreFactory:()=>({
+    ...facade,
+    read() {
+      reads++;
+      return new Promise(resolve => { releaseRead = () => resolve(facade.read()); });
+    },
+  })});
+  vm.runInContext("learningMode = 'idle';", api.sandbox);
+  api.settings.chatMode = 'dialogue';
+  api.saveSettings(true);
+  assert.deepEqual(json(api.sandbox.extension_settings['phrase-desk'].notebook),seed.notebook);
+  assert.equal(reads,0);
+  const opening = api.ensureLearningStorageReady();
+  assert.equal(api.ensureLearningStorageReady(),opening);
+  assert.equal(reads,1);
+  releaseRead();
+  assert.equal(await opening,true);
+  assert.deepEqual(json(api.settings.notebook),seed.notebook);
+  assert.equal(api.ensureLearningStorageReady(),true);
+  assert.equal(reads,1);
+});
+
 test('original large learning records move to a read-back verified server file and keep a separate original backup', async()=>{
   const s=server(), legacy=makeSeed(1800);
   const api=loadPhraseDesk({seed:legacy,learningStoreFactory:s.factory});
