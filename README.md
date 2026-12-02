@@ -24,7 +24,7 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 **Optional study:** Select an original expression → Aa → save it → Phrase Notebook → quiz or AI answer practice. Set advanced prompts and automatic translation only if you want them.
 
-Phrase Desk loads the learning file the first time you open the notebook or start a study action that needs saved data. In the notebook, use the button beside search for collection and study tools. Filter by status, language, or favorites, and expand the context on individual cards or all matching cards.
+Phrase Desk loads the learning file the first time you open the notebook or start a study action that needs saved data.
 
 
 
@@ -131,11 +131,14 @@ The Current Character Prompt is saved by character name rather than by chat. Cha
 | Location and Action | Function |
 |---|---|
 | Select `🌐` beside a message | Translates that message or returns it to the source text. |
-| Press and hold `🌐` beside a message | Translates it again without using the saved translation. |
+| Press and hold `🌐` beside a message | Requests a fresh translation from the preserved source. |
+| Select `🌐` while a message is translating | Cancels that request. |
 
 Translation results are saved with the chat. When you view the same message again, or return after swiping to another response, Phrase Desk restores the saved translation when one is available.
 
 Translations are stored separately for the currently selected swipe. Moving between swipes restores only the translation saved for that swipe, and editing its source text clears that swipe's stale translation cache. A fresh translation always starts from the preserved source, never from the translation currently displayed.
+
+If a fresh request fails or is cancelled, the previous saved translation stays available. Phrase Desk applies a response only while it still matches the chat, message, swipe, source, language, and engine that requested it.
 
 Very long chat messages may be split into larger chunks at protected translation-unit boundaries for Connection Profile translation, or by encoded request size for Quick Google Translation, and assembled for display. This can require more than one request; normal-length messages are not translated sentence by sentence.
 
@@ -198,7 +201,7 @@ Saving a correction to the Phrase Notebook does not create another API request. 
 ## 📚 Phrase Notebook
 
 <p align="center">
-  <a href="assets/readme/guides/notebook-guide.webp"><img src="assets/readme/guides/notebook-guide.webp" alt="표현 노트 / Phrase notebook" width="640" /></a>
+  <a href="assets/readme/guides/notebook-guide.webp"><img src="assets/readme/guides/notebook-guide.webp" alt="Phrase notebook" width="640" /></a>
 </p>
 
 Open the Phrase Notebook from either of these locations:
@@ -207,6 +210,8 @@ Open the Phrase Notebook from either of these locations:
 - Wand menu → **Phrase Desk**
 
 The `Aa` menu also provides direct access to **Save Expression · Find Repeated Expressions · Quiz · AI Answer Practice · Previous Study Sheets**.
+
+In the notebook, open the menu beside search for collection and study tools. Filter by status, language, or favorites. The notebook shows up to 50 expressions per page, and search and result counts cover all matching expressions. Open the context on one card or expand all contexts on the current page.
 
 **Phrase Desk Settings**
 
@@ -259,7 +264,7 @@ This does not analyze a sentence you have selected. Phrase Desk presents up to 1
 ## 📝 Study Sheet Mode
 
 <p align="center">
-  <a href="assets/readme/guides/study.webp"><img src="assets/readme/guides/study.webp" alt="쪽지 시험과 답변 연습 / Study practice" width="640" /></a>
+  <a href="assets/readme/guides/study.webp"><img src="assets/readme/guides/study.webp" alt="Study practice" width="640" /></a>
 </p>
 
 Use saved expressions for the **Quiz** and **AI Answer Practice**.
@@ -281,7 +286,7 @@ Expressions marked `Hard`, expressions not asked before, frequently missed expre
 **AI Answer Practice**
 
 1. Phrase Desk chooses one target expression from your saved expressions.
-2. The character asks a question in your selected study language.
+2. The character asks a question in your selected study language. Phrase Desk prompts the model to leave the target expression for you to use in your answer.
 3. Answer in one or two sentences using the target expression.
 4. AI checks whether you used the target expression and whether your grammar and phrasing are natural.
 5. If the expression is missing or the sentence is awkward, you can answer the same question again.
@@ -294,7 +299,8 @@ Open `Aa → Previous Study Sheets` to review:
 - Quiz history
 - Wrong-answer notebook
 - AI answer-practice history
-- Learning calendar
+
+Open the learning calendar with the calendar button at the top of the notebook.
 
 You can retake only the expressions in the wrong-answer notebook. Individual wrong answers and study records can be deleted separately.
 
@@ -352,7 +358,7 @@ It is a good idea to export important Phrase Notebook and study records as a bac
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 1.6.13.**
+**현재 버전: 1.6.25.**
 
 1. SillyTavern의 **확장 프로그램 → 확장 설치** 메뉴를 엽니다. 버전에 따라 확장 관리 메뉴 안에 있을 수 있습니다.
 2. `https://github.com/AmbasaS2/phrase-desk`를 붙여넣어 설치하고 새로고침합니다.
@@ -362,6 +368,8 @@ It is a good idea to export important Phrase Notebook and study records as a bac
 **번역만 쓰실 분:** 평소처럼 롤플하다가 메시지 옆 지구본을 눌러 읽으면 끝!
 
 **공부하고 싶을 때:** 원문 표현 드래그 → Aa → 표현 저장 → 표현 노트 → 쪽지 시험 또는 AI 답변 연습. 고급 프롬프트와 자동 번역은 필요할 때 설정하세요.
+
+학습 파일은 표현 노트를 처음 열거나 저장된 표현이 필요한 학습 기능을 처음 사용할 때 불러옵니다.
 
 
 ## 🧭 번역에서 학습까지
@@ -465,11 +473,14 @@ It is a good idea to export important Phrase Notebook and study records as a bac
 | 위치와 조작 | 기능 |
 |---|---|
 | 메시지 옆 `🌐` 클릭 | 해당 메시지를 번역하거나 원문으로 되돌립니다. |
-| 메시지 옆 `🌐` 길게 누르기 | 저장된 번역을 사용하지 않고 다시 번역합니다. |
+| 메시지 옆 `🌐` 길게 누르기 | 보존된 원문에서 다시 번역합니다. |
+| 메시지 번역 중 `🌐` 클릭 | 진행 중인 요청을 취소합니다. |
 
 번역 결과는 채팅방에 저장됩니다. 같은 메시지를 다시 보거나, 스와이프로 다른 응답을 본 뒤 돌아와도 저장된 번역이 있으면 다시 표시됩니다.
 
 번역은 현재 선택한 스와이프마다 따로 저장됩니다. 스와이프를 오갈 때는 해당 스와이프에 저장된 번역만 복원되며, 원문을 수정하면 수정한 스와이프의 오래된 번역 캐시가 지워집니다. 새 번역과 재번역은 화면에 보이는 번역문이 아니라 보존된 원문에서 시작합니다.
+
+재번역에 실패하거나 취소해도 기존에 저장된 번역은 유지됩니다. 요청한 채팅방, 메시지, 스와이프, 원문, 번역 언어와 엔진이 응답을 받을 때도 일치하는 경우에만 새 결과를 반영합니다.
 
 아주 긴 채팅 메시지는 연결 프로필의 경우 보호된 번역 단위 경계에서, 구글 간편 번역의 경우 인코딩된 요청 크기를 기준으로 큰 구간으로 나누어 번역한 뒤 합쳐 표시할 수 있습니다. 이 경우 요청이 여러 번 발생할 수 있지만 일반 길이의 메시지를 문장마다 따로 번역하지는 않습니다.
 
@@ -532,7 +543,7 @@ HTML이나 사용자 정의 태그가 있는 메시지는 태그와 속성을 �
 ## 📚 표현 노트
 
 <p align="center">
-  <a href="assets/readme/guides/notebook-guide.webp"><img src="assets/readme/guides/notebook-guide.webp" alt="표현 노트 / Phrase notebook" width="640" /></a>
+  <a href="assets/readme/guides/notebook-guide-ko.webp"><img src="assets/readme/guides/notebook-guide-ko.webp" alt="표현 노트" width="640" /></a>
 </p>
 
 표현 노트는 다음 위치에서 열 수 있습니다.
@@ -541,6 +552,8 @@ HTML이나 사용자 정의 태그가 있는 메시지는 태그와 속성을 �
 - 요술봉 메뉴 → **Phrase Desk**
 
 `Aa` 메뉴에서는 표현 노트 열기 외에도 **표현 저장 · 반복 표현 찾기 · 쪽지 시험 · AI 답변 연습 · 이전 학습지**를 바로 실행할 수 있습니다.
+
+표현 노트 안에서는 검색창 옆 메뉴를 눌러 수집과 학습 기능을 엽니다. 상태·언어·즐겨찾기로 걸러 볼 수 있습니다. 한 페이지에 최대 50개씩 표시하고, 검색과 결과 개수는 조건에 맞는 전체 표현을 기준으로 합니다. 문맥은 카드마다 열거나 현재 페이지에서 한꺼번에 펼쳐 볼 수 있습니다.
 
 **Phrase Desk 설정**
 
@@ -593,7 +606,7 @@ Phrase Desk를 열고 오른쪽 위의 `⚙`을 누릅니다.
 ## 📝 학습지 모드
 
 <p align="center">
-  <a href="assets/readme/guides/study.webp"><img src="assets/readme/guides/study.webp" alt="쪽지 시험과 답변 연습 / Study practice" width="640" /></a>
+  <a href="assets/readme/guides/study-ko.webp"><img src="assets/readme/guides/study-ko.webp" alt="쪽지 시험과 답변 연습" width="640" /></a>
 </p>
 
 표현 노트에 저장한 표현으로 **쪽지 시험**과 **AI 답변 연습**을 할 수 있습니다.
@@ -615,7 +628,7 @@ Phrase Desk를 열고 오른쪽 위의 `⚙`을 누릅니다.
 **AI 답변 연습**
 
 1. Phrase Desk가 저장한 표현 중 목표 표현을 하나 고릅니다.
-2. 캐릭터가 선택한 학습 언어로 질문을 던집니다.
+2. 캐릭터가 선택한 학습 언어로 질문을 던집니다. 목표 표현을 답변에 직접 써 볼 수 있도록 문제를 만들게 요청합니다.
 3. 목표 표현을 넣어 한두 문장으로 답합니다.
 4. AI가 목표 표현 사용 여부와 문법 · 자연스러움을 확인합니다.
 5. 표현이 빠졌거나 문장이 어색하면 같은 질문에 다시 답할 수 있습니다.
@@ -628,7 +641,8 @@ Phrase Desk를 열고 오른쪽 위의 `⚙`을 누릅니다.
 - 쪽지 시험 기록
 - 오답노트
 - 답변 연습 기록
-- 학습 달력
+
+학습 달력은 표현 노트 상단의 달력 버튼에서 엽니다.
 
 오답노트에서는 틀린 표현만 다시 출제할 수 있습니다. 오답과 학습 기록은 필요한 항목만 개별 삭제할 수 있습니다.
 
