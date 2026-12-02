@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { noteLanguages } from './pd-language.js';
 
-test('the opened notebook updates language choices and keeps a valid selection', () => {
+function notebookHarness() {
   const source = fs.readFileSync(new URL('./index.js', import.meta.url), 'utf8');
-  const start = source.indexOf('function renderNotebook(){');
-  const end = source.indexOf('function card(n){', start);
+  const start = source.indexOf('function renderNotebook(');
+  const end = source.indexOf('function card(', start);
+  const pageSize = Number(source.match(/const NOTEBOOK_PAGE_SIZE = (\d+);/)[1]);
   assert.ok(start >= 0 && end > start);
   const first = { value: 'all' };
   let replacements = 0;
@@ -20,45 +21,103 @@ test('the opened notebook updates language choices and keeps a valid selection',
     },
   };
   const settings = { notebook: [], fontSize: 13 };
-  let shown = '';
-  let search = '';
+  let writes = 0;
+  const list = {
+    set innerHTML(value) { this.shown = value; writes++; },
+    querySelector() { return null; },
+  };
+  const search = { value:'' };
+  const status = { value:'all', options:['all','new','starred'].map(value=>({value})) };
+  const count = { textContent:'' };
+  const pager = { dataset:{}, hidden:true };
+  const previous = {};
+  const next = {};
+  const elements = {
+    'pd-list':list, 'pd-search':search, 'pd-note-language-filter':filter,
+    'pd-note-status-filter':status, 'pd-notebook-count':count, 'pd-context-toggle':{dataset:{}},
+    'pd-notebook-pages':pager, 'pd-notebook-prev':previous, 'pd-notebook-next':next, 'pd-notebook-page':{},
+  };
   const context = {
     settings,
     document: {
-      getElementById: () => filter,
-      documentElement: { style: { setProperty() {} } },
+      getElementById: id => elements[id],
+      querySelectorAll: () => [],
     },
-    $: selector => ({
-      length: 1,
-      val: () => selector === '#pd-search' ? search : filter.value,
-      data: () => 'all',
-      on() {},
-      html(value) { if (selector === '#pd-list') shown = value; },
-    }),
     Option: class {
       constructor(text, value) { Object.assign(this, { text, value }); }
     },
     getUiLocale: () => 'en',
     languageName: code => code.toUpperCase(),
     pdT: text => text,
+    esc: text => text,
     noteLanguages,
+    NOTEBOOK_PAGE_SIZE:pageSize,
     card: note => note.text,
+    notebookStatusLabels: () => ({ all:'All', new:'New', starred:'Favorites' }),
+    updateNotebookContextToggle() {},
   };
   const render = vm.runInNewContext(source.slice(start, end) + '\nrenderNotebook;', context);
+  return { render, settings, first, filter, search, status, count, list, pager, previous, next, pageSize,
+    replacements:() => replacements, writes:() => writes };
+}
+
+test('the opened notebook updates language choices and keeps a valid selection', () => {
+  const { render, settings, first, filter, search, status, count, list, replacements, writes } = notebookHarness();
   render();
-  assert.equal(replacements, 0);
+  assert.equal(replacements(), 0);
   settings.notebook.push({ text: 'Old English fixture' }, { text: 'French fixture', language: 'FR' });
   render();
   assert.deepEqual(filter.options.map(option => option.value), ['all', 'en', 'fr']);
   assert.equal(filter.options[0], first);
   filter.value = 'fr';
-  search = 'fixture';
+  search.value = 'fixture';
   render();
-  assert.equal(shown, 'French fixture');
-  assert.equal(replacements, 1);
+  assert.equal(list.shown, 'French fixture');
+  assert.equal(count.textContent, '표현 1개');
+  assert.equal(replacements(), 1);
+  settings.notebook[1].favorite = true;
+  render({updateCountsOnly:true});
+  assert.equal(status.options[2].textContent,'Favorites (1)');
+  assert.equal(writes(),3);
   settings.notebook.pop();
   render();
   assert.equal(filter.value, 'all');
-  assert.equal(shown, 'Old English fixture');
-  assert.equal(replacements, 2);
+  assert.equal(list.shown, 'Old English fixture');
+  assert.equal(replacements(), 2);
+});
+
+test('notebook pages bound card rendering while totals and search cover 1,201 notes', () => {
+  const { render, settings, search, count, list, pager, previous, next, pageSize, writes } = notebookHarness();
+  settings.notebook = Array.from({ length:1201 }, (_, index) => ({ text:`<card ${index}>` }));
+  render();
+  assert.equal(list.shown.match(/<card /g).length, pageSize);
+  assert.equal(count.textContent, '표현 1201개');
+  assert.equal(pager.hidden, false);
+  assert.equal(previous.disabled, true);
+  assert.equal(next.disabled, false);
+  assert.equal(pager.dataset.page, '1');
+
+  list.scrollTop = 100;
+  render({ pageDelta:1 });
+  assert.match(list.shown, new RegExp(`^<card ${pageSize}>`));
+  assert.equal(list.scrollTop, 0);
+  assert.equal(pager.dataset.page, '2');
+  const before = writes();
+  render({ updateCountsOnly:true });
+  assert.equal(writes(), before);
+
+  render({ pageDelta:100 });
+  assert.equal(list.shown, '<card 1200>');
+  assert.equal(next.disabled, true);
+  settings.notebook.pop();
+  render();
+  assert.equal(list.shown.match(/<card /g).length, pageSize);
+  assert.equal(pager.dataset.page, String(1200 / pageSize));
+
+  search.value = '<card 1199>';
+  render({ resetPage:true });
+  assert.equal(list.shown, '<card 1199>');
+  assert.equal(count.textContent, '표현 1개');
+  assert.equal(pager.hidden, true);
+  assert.equal(pager.dataset.page, '1');
 });

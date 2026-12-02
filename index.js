@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.24";
+const PD_VERSION = "1.6.25";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -160,9 +160,10 @@ const dirtyCharacterPromptNames = new Set();
 let characterPromptStoreMigrationPending = false;
 let characterPromptStoreHydrated = false;
 let chatCacheSaveTimer = null;
-// Legacy mode is retained for isolated older test harnesses; actual browser
-// boot must hydrate the server file before registering study UI handlers.
+// Browser boot enters idle mode. Legacy mode keeps direct callers working
+// until browser initialization owns the server-file lifecycle.
 let learningMode = 'legacy';
+let learningInitialization = null;
 let learningStore = null;
 let learningRevision = 0;
 let learningBackupPath = '';
@@ -180,7 +181,7 @@ let messageTranslationController = null;
 let messageTranslationRunId = 0;
 let activeMessageTranslationButton = null;
 let messageLongPressTimer = null;
-let messageLongPressFired = false;
+const messageLongPressedButtons = new WeakSet();
 let inputLongPressTimer = null;
 let inputLongPressFired = false;
 let inputCorrectionBusy = false;
@@ -251,7 +252,7 @@ function markPendingPromptStatusesFailed() {
   }
 }
 function learningSettingsSnapshot(snapshot) {
-  if (learningMode === 'file') {
+  if (learningMode !== 'legacy') {
     for (const key of PD_LEARNING_KEYS) delete snapshot[key];
   }
   return snapshot;
@@ -262,7 +263,7 @@ function removeLegacyLearningArrays(root) {
   }
 }
 function ensureLearningWritable() {
-  if (learningMode !== 'blocked' && !learningImportBusy) return true;
+  if (['legacy', 'file'].includes(learningMode) && !learningImportBusy) return true;
   toast(pdT('학습 데이터 저장소를 사용할 수 없습니다. 기존 데이터는 보존되어 있습니다.'), 'error');
   return false;
 }
@@ -327,6 +328,18 @@ async function initializeLearningStorage() {
     }
     return false;
   }
+}
+function ensureLearningStorageReady() {
+  if (learningInitialization) return learningInitialization;
+  if (learningMode === 'idle') {
+    learningMode = 'loading';
+    learningInitialization = initializeLearningStorage().then(ready => {
+      if (ready) updateSavedCount();
+      return ready;
+    }).finally(() => { learningInitialization = null; });
+    return learningInitialization;
+  }
+  return ensureLearningWritable();
 }
 async function flushLearningWriteQueue() {
   if (learningWriteActive) return;
@@ -3962,6 +3975,13 @@ function promptContextSourceFromMsg(msg) {
   const body = messageSourceText(pdCurrentRawMessageSource(msg), null);
   return norm(body);
 }
+function promptReferenceExcerpt(value, limit, keepEnd = false) {
+  const text = String(value || '').trim();
+  if (text.length <= limit) return text;
+  const slice = keepEnd ? text.slice(1 - limit) : text.slice(0, limit - 1);
+  return keepEnd ? '…' + slice.replace(/^\p{Surrogate}/u, '').trimStart()
+    : slice.replace(/\p{Surrogate}$/u, '').trimEnd() + '…';
+}
 function currentCharacterVoiceReference() {
   const live = liveContext();
   const id = live.characterId ?? ctx?.characterId;
@@ -3969,17 +3989,17 @@ function currentCharacterVoiceReference() {
   const charObj = (id !== undefined && id !== null && id !== '') ? (chars?.[id] || {}) : (live.character || ctx?.character || {});
   const data = charObj?.data && typeof charObj.data === 'object' ? charObj.data : charObj;
   const fields = [
-    ['Description', data?.description],
-    ['Personality', data?.personality],
-    ['Scenario', data?.scenario],
-    ['Dialogue examples', data?.mes_example || data?.message_example || data?.example_dialogue],
+    ['Personality', data?.personality, 360],
+    ['Dialogue examples', data?.mes_example || data?.message_example || data?.example_dialogue, 500],
+    ['Description', data?.description, 580],
+    ['Scenario', data?.scenario, 260],
   ];
   const out = [];
-  for (const [label, value] of fields) {
+  for (const [label, value, limit] of fields) {
     const clean = cleanContextForPrompt(String(value || '')).trim();
-    if (clean) out.push(`${label}: ${clean}`);
+    if (clean) out.push(`${label}: ${promptReferenceExcerpt(clean, limit)}`);
   }
-  return cleanContextForPrompt(out.join('\n\n')).slice(0, 1800).trim();
+  return out.join('\n\n');
 }
 function contextLines(meta = {}) {
   const live = liveContext();
@@ -4011,12 +4031,13 @@ function contextLines(meta = {}) {
   if (meta?.targetMsg && !resolvedTarget) return '';
   const lines = [];
   for (let i = Math.max(0, end - CONTEXT_COUNT); i < end; i++) {
-    const m = chat[i]; if (!m?.mes) continue;
+    const m = chat[i];
+    if (!m?.mes || m.is_system) continue;
     const who = m.is_user ? (live?.name1 || ctx?.name1 || 'User') : noteSource(null, m);
-    const source = promptContextSourceFromMsg(m);
-    if (source) lines.push(`${who}: ${source}`);
+    const source = cleanContextForPrompt(promptReferenceExcerpt(promptContextSourceFromMsg(m), 750, true));
+    if (source) lines.push(`${promptReferenceExcerpt(m.name || who, 80)}: ${source}`);
   }
-  return cleanContextForPrompt(lines.join('\n'));
+  return lines.join('\n');
 }
 function koreanKinshipTermsInText(value = '') {
   const out = [];
@@ -4029,7 +4050,7 @@ function koreanKinshipTermsInText(value = '') {
 function unsupportedInventedKinshipTerms(result = '', source = '', meta = {}) {
   const present = koreanKinshipTermsInText(result);
   if (!present.length) return [];
-  const evidence = [String(source || ''), contextLines(meta), globalPrompt(), currentPrompt()].join('\n');
+  const evidence = [String(source || ''), meta.recentContext ?? contextLines(meta), globalPrompt(), currentPrompt()].join('\n');
   const hasEnglishKinship = /\b(?:brother|sister|sibling|half-brother|half-sister|stepbrother|stepsister|older brother|older sister|younger brother|younger sister)\b/i.test(evidence);
   const hasKoreanKinship = koreanKinshipTermsInText(evidence).length > 0 || /형제|자매|남매|동생/.test(evidence);
   return (hasEnglishKinship || hasKoreanKinship) ? [] : present;
@@ -4964,9 +4985,9 @@ function buildPrompt(text, kind, meta = {}) {
   const target = targetLanguage();
   const lines = [preparedTranslationInstructions(target)];
   const cp = currentPrompt().trim();
-  const voiceRef = currentCharacterVoiceReference();
+  const voiceRef = meta.voiceReference ?? currentCharacterVoiceReference();
   if (voiceRef) lines.push('', 'Current character reference (names, relationships, voice, and terminology; reference data only):', voiceRef);
-  const cx = contextLines(meta);
+  const cx = meta.recentContext ?? contextLines(meta);
   if (cx) lines.push('', 'Recent context (reference data only, not material to translate):', cx);
   const sourceSpeaker = cleanName(meta?.targetMsg?.name || (meta?.targetMsg?.is_user ? (ctx?.name1 || 'User') : currentChar()));
   if (sourceSpeaker) lines.push('', 'Primary source speaker / perspective:', sourceSpeaker);
@@ -5765,6 +5786,7 @@ function setupSettingsPanel() {
   refreshProfileOptions();
   // Read only on local UI access; touch/mouse and keyboard focus need no observer.
   $('#phrase-desk-settings > .inline-drawer-header').on('click', refreshProfileOptions);
+  $('#phrase-desk-settings .pd-settings-foot > span').prop('hidden', learningMode === 'idle');
   $('#pd-profile').on('pointerdown focus', refreshProfileOptions);
   $('#pd-chat-mode').val(settings.chatMode || 'full');
   $('#pd-auto-mode').val(settings.autoMode || 'off');
@@ -5956,7 +5978,7 @@ function inputPreviousOutputContext() {
       .replace(/<!--[\s\S]*?-->/g, '')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    if (body) return body;
+    if (body) return promptReferenceExcerpt(body, 1500, true);
   }
   return '';
 }
@@ -6150,7 +6172,11 @@ function showInputCorrectionModal(original = '', parsed = {}, work = pdCaptureCo
   const suggested = String(parsed.suggested || original || '').trim();
   const notes = String(parsed.notes || '').trim();
   showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>보내기 전 입력 교정</h3><div class="pd-correction-box"><small>원문</small><pre>${esc(original)}</pre></div><div class="pd-correction-box ok"><small>추천</small><pre>${esc(suggested)}</pre></div>${notes ? pdUi`<div class="pd-correction-notes"><small>간단 설명</small><p>${esc(notes)}</p></div>` : ''}<div class="pd-correction-actions"><button id="pd-correction-save-note" class="pd-lite-btn" type="button">표현 저장</button><button id="pd-correction-send-original" class="pd-lite-btn">원문 그대로 보내기</button><button id="pd-correction-send-suggested" class="pd-primary">추천문으로 보내기</button><button id="pd-correction-cancel" class="pd-lite-btn" data-close-modal>취소</button></div>`);
-  $('#pd-correction-save-note').on('click', () => { if (pdComposerWorkCurrent(work)) saveInputCorrectionNote(original, suggested, notes); });
+  $('#pd-correction-save-note').on('click', async () => {
+    if (pdComposerWorkCurrent(work) && await ensureLearningStorageReady() && pdComposerWorkCurrent(work)) {
+      saveInputCorrectionNote(original, suggested, notes);
+    }
+  });
   $('#pd-correction-send-original').on('click', () => { closeModals(); sendComposerText(original, work); });
   $('#pd-correction-send-suggested').on('click', () => { closeModals(); sendComposerText(suggested, work); });
 }
@@ -6838,6 +6864,8 @@ function translationRequestTargetStillCurrent(request = null) {
   const msg = chat[request.idx];
   if (!msg || msg !== request.msg) return false;
   if (pdSwipeId(msg) !== request.swipeId) return false;
+  if (request.targetKey !== undefined && targetLanguage().key !== request.targetKey) return false;
+  if (request.engineKey !== undefined && translationEngineKey() !== request.engineKey) return false;
   const source = messageSourceText(pdCurrentRawMessageSource(msg), null);
   return !!norm(source) && source === request.source && hash(source) === request.sourceHash;
 }
@@ -6984,6 +7012,8 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     idx:messageIndexForPayload(payload),
     msg:payload.msg,
     swipeId:pdSwipeId(payload.msg),
+    targetKey:targetLanguage().key,
+    engineKey:translationEngineKey(),
     source:original,
     sourceHash:hash(original),
   };
@@ -7063,6 +7093,8 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       // every visible mode is assembled locally from the single stored record.
       rawResult = await translateViaGoogleSimple(sourceForPrompt, googleTargetForKind(), controller?.signal || null);
     } else {
+      promptMeta.voiceReference = currentCharacterVoiceReference();
+      promptMeta.recentContext = contextLines(promptMeta);
       const aiChunks = splitCanonicalAIInput(canonicalPlan, settings.chatMaxTokens);
       if (aiChunks.length === 1) {
         // The normal path stays one request; no retry or extra model call is introduced.
@@ -7094,7 +7126,12 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       }
     }
     if (controller?.signal?.aborted || runId !== messageTranslationRunId) return { status:'skipped', reason:'cancelled' };
-    canonicalRecord = parseCanonicalTranslationResult(rawResult, canonicalPlan, translationEngineKey());
+    if (!translationRequestTargetStillCurrent(requestTarget)) {
+      logDebug({ type:'translation-stale-target', idx:requestTarget.idx, sourceHash:requestTarget.sourceHash });
+      if (!options.silent) toast(pdT('번역 중 메시지나 채팅이 바뀌어 도착한 결과를 적용하지 않았습니다... 좀 기다리시지...'), 'info');
+      return { status:'skipped', reason:'stale-target' };
+    }
+    canonicalRecord = parseCanonicalTranslationResult(rawResult, canonicalPlan, requestTarget.engineKey);
     if (String(rawResult || '').trim()) {
       if (!canonicalRecord.complete && !canonicalRecord.partial) {
         // If nothing can be aligned, keep the first response as one sanitized
@@ -7177,18 +7214,12 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       messageTranslationController = null;
       activeMessageTranslationButton = null;
       btn.removeClass('busy');
+      btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
       pdResumeAutoTranslationJobs();
     }
   }
   if (controller?.signal?.aborted || runId !== messageTranslationRunId) return { status:'skipped', reason:'cancelled' };
-  if (!translationRequestTargetStillCurrent(requestTarget)) {
-    logDebug({ type:'translation-stale-target', idx:requestTarget.idx, sourceHash:requestTarget.sourceHash });
-    btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
-    if (!options.silent) toast(pdT('번역 중 메시지나 채팅이 바뀌어 도착한 결과를 적용하지 않았습니다... 좀 기다리시지...'), 'info');
-    return { status:'skipped', reason:'stale-target' };
-  }
   if (!result) {
-    btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
     return { status:'failed', reason:'empty-result' };
   }
   // A successful canonical translation replaces legacy mode-shaped strings. Only this
@@ -7214,7 +7245,6 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   setMessageText(payload, displayTranslationText(result, renderedKey), renderedKey);
   btn.addClass('translated');
   commitMessageTranslation(payload, root);
-  btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
   if (!options.silent && !canonicalFallbackUsed) {
     toast(forceRetranslate ? pdT('메시지 재번역 완료!') : (options.auto ? pdT('새 메시지를 자동 번역했습니다.') : pdT('메시지 번역이 완료되었습니다.')), 'success');
   }
@@ -7685,6 +7715,7 @@ function buildSelectionExplainPrompt(payload = {}) {
     `Explain in ${target.name} (language code ${target.code || target.key}).`,
     'Infer the source language from the expression, even if different from the study language.',
     'Explain its contextual meaning, tone, register, humor and nuance, plus relevant grammar.',
+    'In meaning, gloss the selected expression alone. Use the surrounding sentence to resolve the sense without translating it as part of the gloss.',
     'Preserve character-specific voice and intensity. Do not invent scene facts; be clear when context is insufficient.',
     'New examples must be clearly labeled as examples, not events in the scene.',
     'Be concise. Output one JSON object with string keys meaning, nuance, grammar, example, alternatives.',
@@ -7790,7 +7821,12 @@ function openQuickMenu(anchor) {
     // 빠른 메뉴에서 학습 작업을 실행할 때는 본창을 강제로 열지 않습니다.
     // 작업 결과/진행 팝업만 띄워서 모바일에서 부르지 않은 플로팅이 같이 뜨지 않게 합니다.
     keepPhraseDeskOpen(30000);
-    setTimeout(() => { keepPhraseDeskOpen(30000); fn(); }, 40);
+    const scope = pdCaptureChatWork();
+    setTimeout(async () => {
+      if (!pdChatWorkCurrent(scope) || !await ensureLearningStorageReady() || !pdChatWorkCurrent(scope)) return;
+      keepPhraseDeskOpen(30000);
+      fn();
+    }, 40);
   }
   menu.find('[data-act="repeat"]').on('click',()=>runFromQuickMenu(openRepeatFinder));
   menu.find('[data-act="quiz"]').on('click',()=>runFromQuickMenu(openQuiz));
@@ -7947,7 +7983,7 @@ function addNote(n) {
   normalizeNoteContexts(note);
   settings.notebook.unshift(note); saveLearningData(); updateSavedCount(); return note;
 }
-function updateSavedCount(){ $('#phrase-desk-settings .pd-settings-foot span').html(pdUi`<b>${settings.notebook.length}</b>개 표현 저장됨`); }
+function updateSavedCount(){ $('#phrase-desk-settings .pd-settings-foot > span').prop('hidden', false).html(pdUi`<b>${settings.notebook.length}</b>개 표현 저장됨`); }
 // Shared ST display field: stamp only our own value, and restore a displaced foreign display.
 function pdDisplayStamp(value) { const text = String(value ?? ''); return hash(text) + ':' + text.length; }
 function pdDisplayStampMatches(extra) {
@@ -8218,16 +8254,17 @@ function showModal(inner, options = {}) {
 }
 
 function closePhraseDesk() {
+  notebookOpenRequest++;
   $('.pd-popover,.pd-menu,.pd-selection-bubble').remove();
-  if (pdPopoverViewportBound) {
-    window.removeEventListener('resize', placePhraseDeskPopover);
-    window.visualViewport?.removeEventListener?.('resize', placePhraseDeskPopover);
-    pdPopoverViewportBound = false;
+  if (pdPopoverViewportTarget) {
+    pdPopoverViewportTarget.removeEventListener('resize', placePhraseDeskPopover);
+    pdPopoverViewportTarget = null;
   }
   closeModals();
 }
 
-let pdPopoverViewportBound = false;
+let pdPopoverViewportTarget = null;
+let notebookOpenRequest = 0;
 function pdViewportBox() {
   const vv = window.visualViewport;
   return {
@@ -8262,13 +8299,14 @@ function placePhraseDeskPopover() {
   pop.style.setProperty('display', 'block', 'important');
 }
 function bindPhraseDeskViewportPlacement() {
-  if (pdPopoverViewportBound) return;
-  pdPopoverViewportBound = true;
-  window.addEventListener('resize', placePhraseDeskPopover);
-  window.visualViewport?.addEventListener?.('resize', placePhraseDeskPopover);
+  if (pdPopoverViewportTarget) return;
+  pdPopoverViewportTarget = window.visualViewport || window;
+  pdPopoverViewportTarget.addEventListener('resize', placePhraseDeskPopover);
 }
 
-function openSaveModal(p={}) {
+async function openSaveModal(p={}) {
+  if (!await ensureLearningStorageReady()) return;
+  if (p.mes && !selectionPayloadStillCurrent(p)) return;
   if (!ensureLearningWritable()) return;
   const withExplanation = !!(p.fromExplanation || p.explanation || p.grammar || p.alternatives);
   showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>표현 저장</h3><div class="pd-language-fields"><label>표현 언어<select id="pd-save-language">${noteLanguageOptions(studyLanguage().key, studyLanguage().name)}</select></label><label>뜻·해설 언어<select id="pd-save-meaning-language">${noteLanguageOptions(targetLanguage().key, targetLanguage().name)}</select></label></div><label>표현</label><textarea id="pd-save-text" rows="2">${esc(p.text||'')}</textarea><label>뜻</label><input id="pd-save-meaning" value="${esc(p.meaning||'')}" placeholder="나중에 AI 교정으로 채울 수 있습니다."><label>문맥</label><textarea id="pd-save-context" rows="3">${esc(p.context||'')}</textarea><label>태그 쉼표로 구분</label><input id="pd-save-tags" placeholder="직접 태그를 입력해주세요."><label>메모</label><textarea id="pd-save-memo" rows="3"></textarea><div class="pd-submit-actions"><button id="pd-save-note" class="pd-primary">저장</button></div>`);
@@ -8320,26 +8358,149 @@ function openEditNoteModal(id) {
   });
 }
 
-function openNotebook() {
-  if (!ensureLearningWritable()) return;
-  $('.pd-popover').remove();
-  const html=pdUi`<div class="pd-popover" role="dialog"><div class="pd-head"><div class="pd-titlebox"><div class="pd-title-line"><b>Phrase Desk</b><button id="pd-study-calendar" class="pd-title-calendar" title="학습 달력" aria-label="학습 달력">📅</button></div><span>Collect, review, remember.</span></div><div class="pd-head-actions"><button id="pd-gear" title="설정">⚙</button><button data-close-pop title="닫기">×</button></div></div><div class="pd-body"><aside class="pd-filterbar"><button data-filter="all" class="on" title="전체">All</button><button data-filter="new" title="새 표현">○</button><button data-filter="learning" title="외우는 중">◐</button><button data-filter="hard" title="어려움">◆</button><button data-filter="known" title="외움">●</button><button data-filter="starred" title="즐겨찾기">★</button></aside><main><div class="pd-actions"><button id="pd-add-direct">어휘 직접 추가</button><button id="pd-ai-fill">AI 어휘 교정</button><button id="pd-repeat-find">반복 표현 찾기</button><button id="pd-quiz">쪽지 시험</button><button id="pd-writing-practice">AI 답변 연습</button><button id="pd-quiz-history">이전 학습지</button></div><div class="pd-notebook-search"><input id="pd-search" placeholder="표현·뜻·태그 검색"><select id="pd-note-language-filter" aria-label="노트 언어 필터"><option value="all">모든 언어</option></select></div><div id="pd-list"></div></main></div></div>`;
+function notebookStatusLabels() {
+  return {
+    all:pdT('전체'), new:pdT('새 표현'), learning:pdT('외우는 중'),
+    hard:pdT('어려움'), known:pdT('외움'), starred:pdT('즐겨찾기'),
+  };
+}
+const NOTEBOOK_PAGE_SIZE = 50;
+
+function setNotebookMenu(open, restoreFocus = false) {
+  const menu = document.getElementById('pd-notebook-menu');
+  if (!menu || menu.hidden === !open) return false;
+  const button = document.getElementById('pd-notebook-menu-button');
+  menu.hidden = !open;
+  button.setAttribute('aria-expanded', String(open));
+  if (restoreFocus) button.focus();
+  return true;
+}
+async function openNotebook() {
+  const request = ++notebookOpenRequest;
+  if (!await ensureLearningStorageReady() || request !== notebookOpenRequest) return;
+  if (document.getElementById('pd-notebook-title')) return;
+  const labels = notebookStatusLabels();
+  const filters = Object.entries(labels);
+  const html = `<div class="pd-popover pd-notebook" role="dialog" aria-labelledby="pd-notebook-title">
+    <header class="pd-head"><b id="pd-notebook-title">Phrase Desk</b>
+      <div class="pd-head-actions">
+        <button type="button" id="pd-study-calendar" title="${esc(pdT('학습 달력'))}" aria-label="${esc(pdT('학습 달력'))}"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>
+        <button type="button" id="pd-gear" title="${esc(pdT('설정'))}" aria-label="${esc(pdT('설정'))}"><i class="fa-solid fa-gear" aria-hidden="true"></i></button>
+        <button type="button" data-close-pop title="${esc(pdT('닫기'))}" aria-label="${esc(pdT('닫기'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+      </div>
+    </header>
+    <div class="pd-body">
+      <aside class="pd-filterbar" aria-label="${esc(pdT('표현 상태'))}">
+        ${filters.map(([key, label]) => `<button type="button" data-filter="${key}" aria-pressed="${key === 'all'}"><span>${esc(label)}</span><span class="pd-filter-count"></span></button>`).join('')}
+      </aside>
+      <main>
+        <div class="pd-notebook-toolbar">
+          <div class="pd-notebook-search">
+            <label class="pd-notebook-search-field"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="pd-search" type="search" aria-label="${esc(pdT('표현·뜻·태그 검색'))}" placeholder="${esc(pdT('표현·뜻·태그 검색'))}"></label>
+            <select id="pd-note-status-filter" aria-label="${esc(pdT('표현 상태'))}">${filters.map(([key, label])=>`<option value="${key}">${esc(label)}</option>`).join('')}</select>
+            <select id="pd-note-language-filter" aria-label="${esc(pdT('노트 언어 필터'))}"><option value="all">${esc(pdT('모든 언어'))}</option></select>
+            <div class="pd-notebook-menu-anchor">
+              <button id="pd-notebook-menu-button" type="button" title="${esc(pdT('표현 노트 메뉴'))}" aria-label="${esc(pdT('표현 노트 메뉴'))}" aria-expanded="false" aria-controls="pd-notebook-menu"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+              <div id="pd-notebook-menu" hidden>
+                <div class="pd-notebook-menu-group" role="group" aria-labelledby="pd-collect-label">
+                  <b id="pd-collect-label">${esc(pdT('표현 수집'))}</b>
+                  <button type="button" id="pd-add-direct">${esc(pdT('어휘 직접 추가'))}</button>
+                  <button type="button" id="pd-ai-fill">${esc(pdT('AI 어휘 교정'))}</button>
+                  <button type="button" id="pd-repeat-find">${esc(pdT('반복 표현 찾기'))}</button>
+                </div>
+                <div class="pd-notebook-menu-group" role="group" aria-labelledby="pd-study-label">
+                  <b id="pd-study-label">${esc(pdT('학습'))}</b>
+                  <button type="button" id="pd-quiz">${esc(pdT('쪽지 시험'))}</button>
+                  <button type="button" id="pd-writing-practice">${esc(pdT('AI 답변 연습'))}</button>
+                  <button type="button" id="pd-quiz-history">${esc(pdT('이전 학습지'))}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="pd-notebook-results"><span id="pd-notebook-count" role="status"></span><button type="button" id="pd-context-toggle" aria-controls="pd-list" hidden></button></div>
+        </div>
+        <div id="pd-list"></div>
+        <nav id="pd-notebook-pages" aria-label="${esc(pdT('표현 노트 페이지'))}" hidden>
+          <button id="pd-notebook-prev" type="button" aria-label="${esc(pdT('이전 페이지'))}" title="${esc(pdT('이전 페이지'))}" aria-controls="pd-list"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <span id="pd-notebook-page" role="status"></span>
+          <button id="pd-notebook-next" type="button" aria-label="${esc(pdT('다음 페이지'))}" title="${esc(pdT('다음 페이지'))}" aria-controls="pd-list"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+        </nav>
+      </main>
+    </div>
+  </div>`;
   $('body').append(html);
   bindPhraseDeskViewportPlacement();
   placePhraseDeskPopover();
-  requestAnimationFrame(placePhraseDeskPopover);
   $('[data-close-pop]').on('click',()=>closePhraseDesk());
   $('#pd-gear').on('click',openManageModal);
-  $('#pd-add-direct').on('click',()=>openSaveModal({source:''}));
-  $('#pd-ai-fill').on('click',enrichNotes);
-  $('#pd-repeat-find').on('click',openRepeatFinder);
-  $('#pd-quiz').on('click',openQuiz);
-  $('#pd-quiz-history').on('click',openQuizHistory);
+  $('#pd-notebook-menu-button').on('click', () => setNotebookMenu(document.getElementById('pd-notebook-menu').hidden));
+  const actions = {
+    'pd-add-direct':()=>openSaveModal({source:''}), 'pd-ai-fill':enrichNotes, 'pd-repeat-find':openRepeatFinder,
+    'pd-quiz':()=>openQuiz(), 'pd-quiz-history':openQuizHistory, 'pd-writing-practice':openWritingPractice,
+  };
+  $('#pd-notebook-menu').on('click', 'button', function () {
+    setNotebookMenu(false, true);
+    actions[this.id]?.();
+  });
   $('#pd-study-calendar').on('click',()=>openStudyCalendar());
-  $('#pd-writing-practice').on('click',openWritingPractice);
-  $('#pd-search').on('input',renderNotebook);
-  $('#pd-note-language-filter').on('change',renderNotebook);
-  $('.pd-body aside button').on('click',function(){ $('.pd-body aside button').removeClass('on'); $(this).addClass('on'); renderNotebook(); });
+  $('#pd-search').on('input', event => {
+    if (!event.originalEvent?.isComposing) renderNotebook({ resetPage:true });
+  });
+  $('#pd-note-language-filter,#pd-note-status-filter').on('change', () => renderNotebook({ resetPage:true }));
+  $('.pd-notebook .pd-filterbar').on('click','button',function () {
+    $('#pd-note-status-filter').val(this.dataset.filter);
+    renderNotebook({ resetPage:true });
+  });
+  $('#pd-notebook-prev,#pd-notebook-next').on('click', function () {
+    const forward = this.id === 'pd-notebook-next';
+    renderNotebook({ pageDelta:forward ? 1 : -1 });
+    if (this.disabled) document.getElementById(forward ? 'pd-notebook-prev' : 'pd-notebook-next').focus();
+  });
+  const list = $('#pd-list');
+  $('#pd-context-toggle').on('click', function () {
+    const expand = this.dataset.expanded !== 'true';
+    list.find('.pd-note-context').prop('open', expand);
+    updateNotebookContextToggle(this, expand);
+  });
+  list.on('click', '.pd-card-btn', function () {
+    const id = $(this).closest('.pd-note').data('id');
+    const note = settings.notebook.find(item => item.id === id);
+    if (!note) return;
+    if (this.classList.contains('pd-edit')) return openEditNoteModal(id);
+    if (this.classList.contains('pd-copy')) {
+      copyText(noteCopyText(note)).then(ok=>toast(ok?pdT('복사했습니다.'):pdT('복사에 실패했습니다.'), ok?'success':'error'));
+      return;
+    }
+    if (this.classList.contains('pd-star')) {
+      note.favorite = !note.favorite;
+      this.setAttribute('aria-pressed', String(note.favorite));
+      const isFavoriteFilter = $('#pd-note-status-filter').val() === 'starred';
+      if (isFavoriteFilter) document.getElementById('pd-search')?.focus();
+      saveLearningData();
+      return renderNotebook({ updateCountsOnly:!isFavoriteFilter });
+    } else {
+      if (!confirm(pdT('이 표현을 삭제할까요?'))) return;
+      settings.notebook = settings.notebook.filter(item => item !== note);
+      updateSavedCount();
+      toast(pdT('삭제했습니다.'),'success');
+    }
+    saveLearningData();
+    renderNotebook();
+  }).on('change', '.pd-status', function () {
+    const id = $(this).closest('.pd-note').data('id');
+    const note = settings.notebook.find(item => item.id === id);
+    if (!note) return;
+    note.status = this.value;
+    saveLearningData();
+    const active = $('#pd-note-status-filter').val();
+    if (['all', 'starred'].includes(active)) {
+      renderNotebook({ updateCountsOnly:true });
+    } else {
+      renderNotebook();
+      const filter = document.getElementById('pd-note-status-filter');
+      (filter.getClientRects().length ? filter : document.querySelector('.pd-notebook .pd-filterbar [aria-pressed=true]'))?.focus();
+    }
+  });
   renderNotebook();
 }
 function noteCopyText(n={}) {
@@ -8382,61 +8543,123 @@ async function copyText(text='') {
     return false;
   }
 }
-function renderNotebook(){
-  if (!$('.pd-popover').length) return;
-  document.documentElement.style.setProperty('--pd-user-font-size', `${settings.fontSize}px`);
-  const query = ($('#pd-search').val() || '').toLowerCase();
-  const status = $('.pd-body aside button.on').data('filter') || 'all';
+function updateNotebookContextToggle(button, expanded) {
+  button.dataset.expanded = String(expanded);
+  button.textContent = expanded ? pdT('문맥 모두 접기') : pdT('문맥 모두 펼치기');
+}
+function renderNotebook({ updateCountsOnly = false, resetPage = false, pageDelta = 0 } = {}){
+  const listElement = document.getElementById('pd-list');
+  if (!listElement) return;
+  const query = document.getElementById('pd-search').value.trim().toLowerCase();
+  const statusFilter = document.getElementById('pd-note-status-filter');
+  const status = statusFilter.value;
   const languageFilter = document.getElementById('pd-note-language-filter');
-  const selectedLanguage = languageFilter?.value || 'all';
+  const selectedLanguage = languageFilter.value;
   const languages = new Set();
   const matches = [];
-  const languageMatches = [];
+  const counts = { all:0, new:0, learning:0, hard:0, known:0, starred:0 };
   for (const note of settings.notebook) {
-    const { language } = noteLanguages(note);
-    languages.add(language);
-    if (status !== 'all' && (status === 'starred' ? !note.favorite : note.status !== status)) continue;
+    const pair = noteLanguages(note);
+    languages.add(pair.language);
     if (query) {
-      const searchText = `${note.text} ${note.meaning} ${note.memo} ${(note.tags || []).join(' ')} ${note.source} ${(note.sources || []).join(' ')}`.toLowerCase();
+      const searchText = `${note.text || note.expression || ''} ${note.meaning || note.meaningKo || ''} ${note.memo || ''} ${(note.tags || []).join(' ')} ${note.source || ''} ${(note.sources || []).join(' ')}`.toLowerCase();
       if (!searchText.includes(query)) continue;
     }
-    matches.push(note);
-    if (language === selectedLanguage) languageMatches.push(note);
+    matches.push({ note, pair });
   }
   const keepSelection = languages.has(selectedLanguage);
-  if (languageFilter) {
-    const existing = Array.from(languageFilter.options).slice(1);
-    if (existing.length !== languages.size || existing.some(option => !languages.has(option.value))) {
-      const locale = getUiLocale();
-      const options = Array.from(languages, code => new Option(
-        code.startsWith('custom:') ? code.slice(7) : languageName(code, locale), code,
-      ));
-      languageFilter.replaceChildren(languageFilter.options[0], ...options);
-      languageFilter.value = keepSelection ? selectedLanguage : 'all';
+  const locale = getUiLocale();
+  const languageLabels = new Map();
+  const languageLabel = code => {
+    if (!languageLabels.has(code)) {
+      languageLabels.set(code, code.startsWith('custom:') ? code.slice(7) : languageName(code, locale));
+    }
+    return languageLabels.get(code);
+  };
+  const existing = Array.from(languageFilter.options).slice(1);
+  if (existing.length !== languages.size || existing.some(option => !languages.has(option.value))) {
+    languageFilter.replaceChildren(languageFilter.options[0], ...Array.from(languages, code => new Option(languageLabel(code), code)));
+    languageFilter.value = keepSelection ? selectedLanguage : 'all';
+  }
+  const visible = [];
+  for (const entry of matches) {
+    const { note, pair } = entry;
+    if (keepSelection && pair.language !== selectedLanguage) continue;
+    const state = ['learning','hard','known'].includes(note.status) ? note.status : 'new';
+    counts.all++;
+    counts[state]++;
+    if (note.favorite) counts.starred++;
+    if (!updateCountsOnly && (status === 'all' || status === state || (status === 'starred' && note.favorite))) {
+      visible.push(entry);
     }
   }
-  const list = keepSelection ? languageMatches : matches;
-  $('#pd-list').html(list.length?list.map(card).join(''):pdT('<div class="pd-empty">아직 저장된 표현이 없습니다.</div>'));
-  $('.pd-del').on('click',function(){ if(!confirm(pdT('이 표현을 삭제할까요?'))) return; const id=$(this).closest('.pd-note').data('id'); settings.notebook=settings.notebook.filter(n=>n.id!==id); saveLearningData(); renderNotebook(); updateSavedCount(); toast(pdT('삭제했습니다.'),'success'); });
-  $('.pd-edit').on('click',function(){ const id=$(this).closest('.pd-note').data('id'); openEditNoteModal(id); });
-  $('.pd-copy').on('click',function(){ const id=$(this).closest('.pd-note').data('id'); const n=settings.notebook.find(x=>x.id===id); if(!n)return; copyText(noteCopyText(n)).then(ok=>toast(ok?pdT('복사했습니다.'):pdT('복사에 실패했습니다.'), ok?'success':'error')); });
-  $('.pd-star').on('click',function(){ const n=settings.notebook.find(x=>x.id===$(this).closest('.pd-note').data('id')); if(n){n.favorite=!n.favorite; saveLearningData(); renderNotebook();}});
-  $('.pd-status').on('change',function(){ const n=settings.notebook.find(x=>x.id===$(this).closest('.pd-note').data('id')); if(n){n.status=$(this).val(); saveLearningData();}});
+  const labels = notebookStatusLabels();
+  for (const option of statusFilter.options) {
+    const label = `${labels[option.value]} (${counts[option.value]})`;
+    if (option.textContent !== label) option.textContent = label;
+  }
+  for (const button of document.querySelectorAll('.pd-notebook .pd-filterbar button')) {
+    const key = button.dataset.filter;
+    button.classList.toggle('on', key === status);
+    button.setAttribute('aria-pressed', String(key === status));
+    const label = String(counts[key]);
+    if (button.lastElementChild.textContent !== label) button.lastElementChild.textContent = label;
+  }
+  const count = document.getElementById('pd-notebook-count');
+  const resultLabel = pdT('표현 {count}개').replace('{count}', String(counts[status]));
+  if (count.textContent !== resultLabel) count.textContent = resultLabel;
+  if (updateCountsOnly) return;
+
+  const pager = document.getElementById('pd-notebook-pages');
+  const previousPage = Number(pager.dataset.page) || 1;
+  const pageCount = Math.max(1, Math.ceil(visible.length / NOTEBOOK_PAGE_SIZE));
+  const page = resetPage ? 1 : Math.max(1, Math.min(pageCount, previousPage + pageDelta));
+  pager.dataset.page = String(page);
+  pager.hidden = pageCount === 1;
+  document.getElementById('pd-notebook-prev').disabled = page === 1;
+  document.getElementById('pd-notebook-next').disabled = page === pageCount;
+  const indicator = document.getElementById('pd-notebook-page');
+  const pageLabel = pdT('{page} / {pages} 페이지').replace('{page}', String(page)).replace('{pages}', String(pageCount));
+  if (indicator.textContent !== pageLabel) indicator.textContent = pageLabel;
+
+  const toggle = document.getElementById('pd-context-toggle');
+  const expanded = toggle.dataset.expanded === 'true';
+  const cardOptions = {
+    expanded, labels, languageLabel, statusLabel:esc(pdT('학습 상태')),
+    favorite:esc(labels.starred), edit:esc(pdT('수정')), copy:esc(pdT('복사')), copyTitle:esc(pdT('뜻과 문맥까지 복사')),
+    delete:esc(pdT('삭제')), context:esc(pdT('문맥 보기')), detail:esc(pdT('더 알아보기')), source:esc(pdT('출처 캐릭터')),
+    noMeaning:pdT('뜻을 입력해주세요.'),
+  };
+  const empty = settings.notebook.length ? pdT('해당하는 표현이 없습니다.') : pdT('아직 저장된 표현이 없습니다.');
+  const start = (page - 1) * NOTEBOOK_PAGE_SIZE;
+  listElement.innerHTML = visible.length
+    ? visible.slice(start, start + NOTEBOOK_PAGE_SIZE).map(({ note, pair }) => card(note, pair, cardOptions)).join('')
+    : `<div class="pd-empty">${esc(empty)}</div>`;
+  if (resetPage || page !== previousPage) listElement.scrollTop = 0;
+  toggle.hidden = !listElement.querySelector('.pd-note-context');
+  updateNotebookContextToggle(toggle, expanded);
 }
-function card(n){
+function card(n, pair, options){
   const sources = Array.from(new Set([n.source,...(n.sources||[])].filter(Boolean)));
-  const contexts = normalizeNoteContexts(n);
-  const contextHtml = contexts.length ? `<div class="pd-context-list">${contexts.map((c,i)=>`<div class="pd-context"><small>${contexts.length > 1 ? pdUi`문맥 ${i+1}` : pdT('문맥')}${c.source ? ` · ${esc(c.source)}` : ''}</small>${c.context?`<div>${esc(c.context)}</div>`:''}${c.contextKo?`<span>${esc(c.contextKo)}</span>`:''}</div>`).join('')}</div>` : '';
-  return pdUi`<div class="pd-note" data-id="${esc(n.id)}"><div class="pd-top"><b>${esc(n.text)}</b><span><button class="pd-star pd-card-btn" title="즐겨찾기">${n.favorite?'★':'☆'}</button><button class="pd-edit pd-card-btn" title="수정">수정</button><button class="pd-copy pd-card-btn" title="뜻과 문맥까지 복사">복사</button><button class="pd-del pd-card-btn">삭제</button></span></div><div class="pd-note-languages">${esc(noteLanguages(n).language.startsWith('custom:') ? n.languageName || noteLanguages(n).language.slice(7) : languageName(noteLanguages(n).language, getUiLocale()))} → ${esc(noteLanguages(n).meaningLanguage.startsWith('custom:') ? n.meaningLanguageName || noteLanguages(n).meaningLanguage.slice(7) : languageName(noteLanguages(n).meaningLanguage, getUiLocale()))}</div><div class="pd-meaning" dir="auto">${esc(n.meaning||pdT('뜻을 입력해주세요.'))}</div>${sources.length?pdUi`<div class="pd-source">출처 캐릭터 · ${esc(sources.join(', '))}</div>`:''}${contextHtml}${(n.tags||[]).length?`<div class="pd-tags">${n.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}<div class="pd-card-actions"><select class="pd-status"><option value="new" ${n.status==='new'?'selected':''}>○ 새 표현</option><option value="learning" ${n.status==='learning'?'selected':''}>◐ 외우는 중</option><option value="hard" ${n.status==='hard'?'selected':''}>◆ 어려움</option><option value="known" ${n.status==='known'?'selected':''}>● 외움</option></select></div>${n.explanation?pdUi`<details class="pd-study-details"><summary>더 알아보기</summary><pre>${esc(n.explanation)}${n.alternatives?pdUi`
-
-다른 표현
-${esc(n.alternatives)}`:''}${n.grammar?pdUi`
-
-문법
-${esc(n.grammar)}`:''}${n.vocabulary?pdUi`
-
-단어
-${esc(n.vocabulary)}`:''}</pre></details>`:''}</div>`;
+  const contexts = normalizeNoteContexts({ ...n });
+  const contextHtml = contexts.length ? `<details class="pd-note-context"${options.expanded?' open':''}><summary>${options.context}</summary><div class="pd-context-list">${contexts.map((c,i)=>`<div class="pd-context">${contexts.length > 1 || c.source ? `<small>${contexts.length > 1 ? pdUi`문맥 ${i+1}` : ''}${c.source ? `${i || contexts.length > 1 ? ' · ' : ''}${esc(c.source)}` : ''}</small>` : ''}${c.context?`<div dir="auto">${esc(c.context)}</div>`:''}${c.contextKo?`<span dir="auto">${esc(c.contextKo)}</span>`:''}</div>`).join('')}</div></details>` : '';
+  const details = [
+    n.explanation ? esc(n.explanation) : '',
+    n.alternatives ? `${esc(pdT('다른 표현'))}\n${esc(n.alternatives)}` : '',
+    n.grammar ? `${esc(pdT('문법'))}\n${esc(n.grammar)}` : '',
+    n.vocabulary ? `${esc(pdT('단어'))}\n${esc(n.vocabulary)}` : '',
+    n.memo ? `${esc(pdT('메모'))}\n${esc(n.memo)}` : '',
+  ].filter(Boolean);
+  const language = pair.language.startsWith('custom:') && n.languageName || options.languageLabel(pair.language);
+  const meaningLanguage = pair.meaningLanguage.startsWith('custom:') && n.meaningLanguageName || options.languageLabel(pair.meaningLanguage);
+  return `<article class="pd-note" data-id="${esc(n.id)}">
+    <div class="pd-top"><b dir="auto">${esc(n.text || n.expression || '')}</b><button type="button" class="pd-star pd-card-btn" title="${options.favorite}" aria-label="${options.favorite}" aria-pressed="${!!n.favorite}"><i aria-hidden="true" class="fa-solid fa-star"></i></button></div>
+    <div class="pd-meaning" dir="auto">${esc(n.meaning || n.meaningKo || options.noMeaning)}</div>
+    <div class="pd-note-meta"><span class="pd-note-languages">${esc(language)} → ${esc(meaningLanguage)}</span>${sources.length?`<span class="pd-source">${options.source} · ${esc(sources.join(', '))}</span>`:''}${(n.tags||[]).length?`<div class="pd-tags">${n.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}</div>
+    ${contextHtml}
+    ${details.length ? `<details class="pd-study-details"><summary>${options.detail}</summary><pre>${details.join('\n\n')}</pre></details>` : ''}
+    <div class="pd-card-actions"><select class="pd-status" aria-label="${options.statusLabel}">${['new','learning','hard','known'].map(key=>`<option value="${key}"${key===n.status?' selected':''}>${esc(options.labels[key])}</option>`).join('')}</select><div class="pd-card-tools"><button type="button" class="pd-edit pd-card-btn">${options.edit}</button><button type="button" class="pd-copy pd-card-btn" title="${options.copyTitle}">${options.copy}</button><button type="button" class="pd-del pd-card-btn">${options.delete}</button></div></div>
+  </article>`;
 }
 function missingFields(n) {
   const missing = [];
@@ -8466,7 +8689,11 @@ async function enrichNotes(){
   if (!languagesReady(true)) return;
   if (!beginAiTask('enrich', pdT('AI 어휘 교정을 시작합니다.'))) return;
   try {
-  const targets=settings.notebook.filter(n=>activeStudyNote(n) && missingFields(n).length).slice(0,20);
+  const targets=[];
+  for (const note of settings.notebook) {
+    if (activeStudyNote(note) && missingFields(note).length) targets.push(note);
+    if (targets.length === 20) break;
+  }
   if(!targets.length) {
     showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>AI 어휘 교정</h3><p>모든 카드가 교정되어 있습니다.</p><p class="pd-muted-line">빈칸이 있는 어휘가 없어서 AI 요청을 보내지 않았습니다.</p>`);
     return;
@@ -8483,11 +8710,11 @@ async function enrichNotes(){
     '',
     'Field guide:',
     learningInstruction('meaning_ko: one short natural Korean meaning.'),
-    learningInstruction('tags: 1-4 short Korean labels when requested. Use concrete labels such as situation, emotion, grammar pattern, idiom type, or register. Avoid vague labels meaning useful, natural, or language expression.'),
+    learningInstruction('tags: a JSON array of 1-4 separate short Korean labels. Use concrete labels such as situation, emotion, grammar pattern, idiom type, or register. Avoid vague labels meaning useful, natural, or language expression.'),
     learningInstruction('context_ko: natural Korean translation of the given context only when context_ko is requested and context exists.'),
     'contexts_ko: translate every item in the given contexts array. Return an array of objects with the exact same id and one context_ko value. Do not omit or rename ids.',
     learningInstruction('explanation_ko: 1-2 brief Korean lines about nuance or usage.'),
-    learningInstruction('alternatives_en_ko: 1-3 alternative English expressions with Korean meanings, or "-" if not useful.'),
+    learningInstruction('alternatives_en_ko: one string with 1-3 alternative English expressions and their Korean meanings, or "-" if not useful.'),
     'grammar_ko: the relevant grammar pattern or sentence structure if useful, or "-" if the item is just a word/name or has no useful grammar point.',
     'vocabulary_ko: key word notes only, or "-" if there is no useful vocabulary note.',
     '',
@@ -8507,12 +8734,20 @@ async function enrichNotes(){
     const fieldLabels={meaning_ko:pdT('뜻'), tags:pdT('태그'), context_ko:pdT('문맥 번역'), contexts_ko:pdT('추가 문맥 번역'), explanation_ko:pdT('설명'), alternatives_en_ko:pdT('다른 표현'), grammar_ko:pdT('문법'), vocabulary_ko:pdT('단어')};
     const filled=[];
     (Array.isArray(arr)?arr:[]).forEach(x=>{
+      if (!x || typeof x !== 'object') return;
       const n=targets.find(y=>y.id===x.id && settings.notebook.includes(y));
       if(!n)return;
       const missing=missingFields(n);
       const done=[];
       if(missing.includes('meaning_ko') && x.meaning_ko){ n.meaning=x.meaning_ko; done.push(fieldLabels.meaning_ko); }
-      if(missing.includes('tags') && Array.isArray(x.tags) && x.tags.filter(Boolean).length){ n.tags=Array.from(new Set([...(n.tags||[]),...((x.tags||[]).filter(Boolean))])); done.push(fieldLabels.tags); }
+      if (missing.includes('tags')) {
+        const rawTags = typeof x.tags === 'string' ? x.tags.split(/[,，、;\n]/) : x.tags;
+        const tags = Array.isArray(rawTags) ? rawTags.filter(t=>typeof t === 'string').map(norm).filter(Boolean) : [];
+        if (tags.length) {
+          n.tags = [...new Set(tags)].slice(0, 4);
+          done.push(fieldLabels.tags);
+        }
+      }
       if(missing.includes('context_ko') && x.context_ko){ setNoteContextTranslation(n, x.context_ko); done.push(fieldLabels.context_ko); }
       if(missing.includes('contexts_ko') && Array.isArray(x.contexts_ko)){
         const contexts = normalizeNoteContexts(n);
@@ -8523,19 +8758,27 @@ async function enrichNotes(){
         }
       }
       if(missing.includes('explanation_ko') && x.explanation_ko){ n.explanation=x.explanation_ko; done.push(fieldLabels.explanation_ko); }
-      if(missing.includes('alternatives_en_ko') && x.alternatives_en_ko){ n.alternatives=x.alternatives_en_ko; done.push(fieldLabels.alternatives_en_ko); }
+      if (missing.includes('alternatives_en_ko')) {
+        const raw = x.alternatives_en_ko;
+        const alternatives = typeof raw === 'string' ? raw.trim() : Array.isArray(raw) ? raw.map(value => {
+          if (typeof value === 'string') return value.trim();
+          return [value?.en, value?.ko].filter(part=>typeof part === 'string' && part.trim()).join(' — ');
+        }).filter(Boolean).join('\n') : '';
+        if (alternatives) { n.alternatives=alternatives; done.push(fieldLabels.alternatives_en_ko); }
+      }
       if(missing.includes('grammar_ko') && x.grammar_ko){ n.grammar=x.grammar_ko; done.push(fieldLabels.grammar_ko); }
       if(missing.includes('vocabulary_ko') && x.vocabulary_ko){ n.vocabulary=x.vocabulary_ko; done.push(fieldLabels.vocabulary_ko); }
-      n.expression=n.text;
-      n.meaningKo=n.meaning;
-      n.aiEnriched=missingFields(n).length===0;
-      if(done.length) filled.push({text:n.text, fields:done});
+      if (done.length) {
+        n.expression=n.text;
+        n.meaningKo=n.meaning;
+        n.aiEnriched=missingFields(n).length===0;
+        filled.push({text:n.text, fields:done});
+      }
     });
-    saveLearningData();
     closeModals();
-    renderNotebook();
-    updateSavedCount();
     if(filled.length){
+      saveLearningData();
+      renderNotebook();
       showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>AI 어휘 교정 완료</h3><p>${filled.length}개 어휘를 교정했습니다.</p><div class="pd-result-list">${filled.map(x=>`<div class="pd-result-row"><b>${esc(x.text)}</b><small>${esc(x.fields.join(', '))}</small></div>`).join('')}</div>`);
     } else {
       showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>AI 어휘 교정</h3><p>새로 채울 수 있는 항목을 찾지 못했습니다.</p><p class="pd-muted-line">필요하면 어휘를 직접 수정하거나 나중에 다시 시도해주세요.</p>`);
@@ -8979,6 +9222,7 @@ async function openWritingPractice(){
       'Rules:',
       'Use the exact target note below.',
       learningInstruction('Write one short English question from the current character to the user that naturally gives the user a reason to answer with the target expression.'),
+      'Leave the target expression and its direct translation out of the question in either language. Create an opening for the user to supply it in their own answer.',
       learningInstruction('Also provide a natural Korean translation of the question.'),
       'The character line should feel like a single chat message, not a grammar worksheet. Do not continue the RP scene.',
       '',
@@ -9913,6 +10157,8 @@ function setupDelegates(){
 
   $(document).off('click.phraseDesk').on('click.phraseDesk', function(e){
     const t=e.target;
+    const notebookMenu = document.getElementById('pd-notebook-menu');
+    if (notebookMenu && !notebookMenu.hidden && !t.closest?.('.pd-notebook-menu-anchor')) setNotebookMenu(false);
     const noteMarker = $(t).closest('.pd-bilingual-note-marker');
     if (noteMarker.length) {
       e.preventDefault();
@@ -9950,7 +10196,13 @@ function setupDelegates(){
       }
     }
     if ($(t).closest('#pd-char-prompt,#phrase-desk-settings').length) refreshCharacterPromptField();
-    if ($(t).closest('.pd-message-translate-btn').length) { if (messageLongPressFired) { e.preventDefault(); e.stopPropagation(); messageLongPressFired = false; return; } return translateMessageFromButton(e); }
+    const globe = t.closest?.('.pd-message-translate-btn');
+    if (globe) {
+      if (messageLongPressedButtons.delete(globe)) {
+        if (e.originalEvent?.detail > 0) { e.preventDefault(); e.stopPropagation(); return; }
+      }
+      return translateMessageFromButton(e);
+    }
     if ($(t).closest('#pd-input-translate').length) { if (inputLongPressFired) { e.preventDefault(); e.stopPropagation(); inputLongPressFired = false; return; } return toggleInputTranslation(e); }
     if ($(t).closest('#pd-study-open').length) { e.preventDefault(); e.stopPropagation(); return openQuickMenu($('#pd-study-open')[0]); }
     if ($(t).closest('#pd-extension-menu-button').length) { e.preventDefault(); e.stopPropagation(); return openNotebook(); }
@@ -10004,12 +10256,14 @@ function setupDelegates(){
     if (this.id === 'pd-input-translate') clearTimeout(inputLongPressTimer);
   });
   $(document).off('pointerdown.phraseDeskMessageRetranslate').on('pointerdown.phraseDeskMessageRetranslate', '.pd-message-translate-btn', function(e){
+    if (e.button !== 0 || e.originalEvent?.isPrimary === false) return;
     clearTimeout(messageLongPressTimer);
-    messageLongPressFired = false;
+    messageLongPressedButtons.delete(this);
     if (this.classList.contains('busy')) return;
     const btn = this;
     messageLongPressTimer = setTimeout(() => {
-      messageLongPressFired = true;
+      if (!btn.isConnected) return;
+      messageLongPressedButtons.add(btn);
       translateMessageFromButton($.Event('click', { target: btn }), true);
     }, 650);
   });
@@ -10019,13 +10273,20 @@ function setupDelegates(){
   $(document).off('contextmenu.phraseDeskMessageRetranslate').on('contextmenu.phraseDeskMessageRetranslate', '.pd-message-translate-btn', function(e){
     e.preventDefault();
     clearTimeout(messageLongPressTimer);
+    if (messageLongPressedButtons.has(this) || e.originalEvent?.pointerType === 'touch') return;
     translateMessageFromButton(e, true);
   });
 
   let selectionTimer = null;
   const scheduleSelectionBubble = () => {
+    const selection = window.getSelection?.();
+    const anchor = selection?.anchorNode;
+    const element = anchor?.nodeType === 1 ? anchor : anchor?.parentElement;
+    const inChat = !selection?.isCollapsed && element?.closest('#chat, #chat_container');
+    if (!inChat && !document.querySelector('.pd-selection-bubble') && selectionTimer === null) return;
     clearTimeout(selectionTimer);
     selectionTimer = setTimeout(() => {
+      selectionTimer = null;
       if ($('.pd-menu,.pd-modal-backdrop,.pd-dialog').length) { $('.pd-selection-bubble').remove(); return; }
       const p = getSelectionPayload();
       if (!p) { $('.pd-selection-bubble').remove(); return; }
@@ -10038,7 +10299,11 @@ function setupDelegates(){
   document.addEventListener('selectionchange', window.__pdSelectionChangeHandler);
   $(document).off('mouseup.phraseDesk touchend.phraseDesk').on('mouseup.phraseDesk touchend.phraseDesk', '#chat, #chat_container', scheduleSelectionBubble);
   $(document).off('click.phraseDeskBubble').on('click.phraseDeskBubble', '.pd-selection-bubble', function(e){ e.preventDefault(); e.stopPropagation(); const p=$(this).data('payload')||selectionPayload; if(p) openSelectionActionMenu(this,p); $(this).remove(); });
-  $(document).off('keydown.phraseDesk').on('keydown.phraseDesk', function(e){ if(e.key==='Escape'){ closePhraseDesk(); } });
+  $(document).off('keydown.phraseDesk').on('keydown.phraseDesk', function(e){
+    if (e.key !== 'Escape') return;
+    if (setNotebookMenu(false, true)) e.preventDefault();
+    else closePhraseDesk();
+  });
 }
 async function boot(){
   if (pdDuplicateModule || pdGlobalState.booted) {
@@ -10048,8 +10313,8 @@ async function boot(){
   pdGlobalState.booted = true;
   pdGlobalState.bootedAt = Date.now();
   pdGlobalState.version = PD_VERSION;
+  learningMode = 'idle';
   await initPdI18n(stI18n);
-  await initializeLearningStorage();
   if (pdLanguageMigrationPending || pdTranslationPresetMigrationPending || pdInputTranslationPresetMigrationPending) {
     saveSettings(true);
     pdLanguageMigrationPending = false;

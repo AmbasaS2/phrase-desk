@@ -103,5 +103,5 @@ const settle = async () => {
             { encoding: 'utf8', timeout: 45000, maxBuffer: 10 * 1024 * 1024 });
         assert.equal(result.status, 0, result.stderr);
         assert.match(result.stdout, /<pre id="result">PASS<\/pre>/, result.stdout.match(/<pre id="result">.*?<\/pre>/)?.[0]);
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 }); }
 });

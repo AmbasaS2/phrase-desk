@@ -13,7 +13,7 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 ## 📥 Installation and First Steps
 
-**Current version: 1.6.24.**
+**Current version: 1.6.25.**
 
 1. In SillyTavern, open **Extensions → Install extension** (the option may be under extension management).
 2. Paste `https://github.com/AmbasaS2/phrase-desk`, install, and reload the page.
@@ -23,6 +23,8 @@ You can use message translation on its own, or turn saved expressions into vocab
 **Translation only:** Keep roleplaying and tap the globe on a message; stop here if you do not want learning tools.
 
 **Optional study:** Select an original expression → Aa → save it → Phrase Notebook → quiz or AI answer practice. Set advanced prompts and automatic translation only if you want them.
+
+Phrase Desk loads the learning file the first time you open the notebook or start a study action that needs saved data. In the notebook, use the button beside search for collection and study tools. Filter by status, language, or favorites, and expand the context on individual cards or all matching cards.
 
 
 

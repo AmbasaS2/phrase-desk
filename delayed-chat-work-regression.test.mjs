@@ -68,6 +68,26 @@ test('duplicate bilingual schedules decorate unchanged mounted DOM only once',as
   assert.equal(t.decorations,1);
 });
 
+test('late translation must match the captured language, engine and swipe', () => {
+  const api = loadPhraseDesk({seed:{targetLanguage:'ko'}});
+  api.context.chatId = 'fixture';
+  const message = {mes:'source',swipe_id:0,swipes:['source','another source']};
+  api.context.chat.push(message);
+  const request = {
+    chatKey:api.currentChatKey(), idx:0, msg:message, swipeId:api.pdSwipeId(message),
+    source:'source', sourceHash:api.hash('source'), targetKey:'ko', engineKey:'profile',
+  };
+  assert.equal(api.translationRequestTargetStillCurrent(request), true);
+  api.settings.targetLanguage = 'ja';
+  assert.equal(api.translationRequestTargetStillCurrent(request), false);
+  api.settings.targetLanguage = 'ko';
+  api.settings.translationEngine = 'google';
+  assert.equal(api.translationRequestTargetStillCurrent(request), false);
+  api.settings.translationEngine = 'profile';
+  message.swipe_id = 1;
+  assert.equal(api.translationRequestTargetStillCurrent(request), false);
+});
+
 test('bilingual work queued in A cannot decorate B with the same message number',async()=>{
   const t=fixture();
   t.api.scheduleBilingualDomDecoration(t.p,'full');
