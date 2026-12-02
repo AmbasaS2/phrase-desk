@@ -63,7 +63,7 @@ test('advanced disclosure is a single theme-aware callout with a full-width head
   assert.match(style,/\.pd-advanced-group-body \{[\s\S]*?border-top: 1px solid var\(--SmartThemeBorderColor/);
 });
 
-test('basic translation disclosure starts expanded and saves only user toggles',()=>{
+test('basic translation disclosure starts expanded on every page load without saving toggles',()=>{
   const start = source.indexOf('function setupBasicTranslationSettingsGroup()');
   const end = source.indexOf('function setupAdvancedSettingsGroup()', start);
   const fnSource = source.slice(start,end);
@@ -95,17 +95,22 @@ test('basic translation disclosure starts expanded and saves only user toggles',
   initial.toggle.click();
   assert.equal(initial.body.hidden,true);
   assert.equal(initial.toggle.attrs['aria-expanded'],'false');
-  assert.deepEqual(initial.saves,[{translationSettingsCollapsed:true}]);
-  const restored=createFixture(initial.saves.at(-1));
-  assert.equal(restored.body.hidden,true);
-  assert.deepEqual(restored.saves,[]);
-  restored.toggle.click();
-  assert.equal(restored.body.hidden,false);
-  assert.deepEqual(restored.saves,[{translationSettingsCollapsed:false}]);
-  assert.equal(createFixture(restored.saves.at(-1)).body.hidden,false);
-  assert.equal(createFixture({translationSettingsCollapsed:'true'}).body.hidden,false);
-  assert.match(source,/translationSettingsCollapsed: false/);
-  assert.match(source,/settings\.translationSettingsCollapsed = settings\.translationSettingsCollapsed === true/);
+  assert.deepEqual(initial.saves,[]);
+  initial.toggle.click();
+  assert.equal(initial.body.hidden,false);
+  assert.equal(initial.toggle.attrs['aria-expanded'],'true');
+  assert.deepEqual(initial.saves,[]);
+  for (const legacy of [true, false, 'true']) {
+    const restored=createFixture({translationSettingsCollapsed:legacy});
+    assert.equal(restored.body.hidden,false);
+    assert.equal(restored.toggle.attrs['aria-expanded'],'true');
+    restored.toggle.click();
+    assert.equal(restored.body.hidden,true);
+    assert.deepEqual(restored.saves,[]);
+    assert.equal(createFixture(restored.state).body.hidden,false);
+  }
+  assert.match(source,/delete settings\.translationSettingsCollapsed;/);
+  assert.doesNotMatch(fnSource,/translationSettingsCollapsed|saveSettings\(/);
   assert.match(css,/\.pd-basic-translation-body\[hidden\],\s*#phrase-desk-settings \.pd-advanced-group-body\[hidden\]/);
 });
 

@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.18";
+const PD_VERSION = "1.6.19";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -100,7 +100,6 @@ const defaults = {
   bilingualNotes: false,
   inputCorrection: false,
   translationEngine: 'profile',
-  translationSettingsCollapsed: false,
   notebook: [],
   quizHistory: [],
   practiceHistory: [],
@@ -138,7 +137,8 @@ settings.bilingualBlur = !!settings.bilingualBlur;
 settings.bilingualNotes = !!settings.bilingualNotes;
 settings.inputCorrection = !!settings.inputCorrection;
 settings.translationEngine = ['profile','google'].includes(settings.translationEngine) ? settings.translationEngine : 'profile';
-settings.translationSettingsCollapsed = settings.translationSettingsCollapsed === true;
+// Ignore the legacy persisted disclosure state; each page starts expanded.
+delete settings.translationSettingsCollapsed;
 settings.repeatDifficulty = ['very_easy','easy','normal','hard','expert'].includes(settings.repeatDifficulty) ? settings.repeatDifficulty : 'normal';
 settings.quizCount = [5,10,15,20,30].includes(Number(settings.quizCount)) ? Number(settings.quizCount) : 10;
 delete settings.translationProvider;
@@ -5032,10 +5032,8 @@ function setupBasicTranslationSettingsGroup() {
   toggle.addEventListener('click', () => {
     const collapsed = !body.hidden;
     setCollapsed(collapsed);
-    settings.translationSettingsCollapsed = collapsed;
-    if (saveSettings(true) === false) toast(pdT('저장 실패'), 'error');
   });
-  setCollapsed(settings.translationSettingsCollapsed === true);
+  setCollapsed(false);
 }
 
 // Keep the existing options, editors and save handlers inside one advanced-settings disclosure.

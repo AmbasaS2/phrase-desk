@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.19 — 2026-12-02 · Expand translation settings on page load
+
+- Start basic translation settings expanded on every page load. Manual disclosure toggles affect only the current UI and do not save settings; advanced settings still start collapsed.
+- Rollback baseline: `acd1cdad82c20e9022f7d77238144df5e6b8eac9` (1.6.18).
+
 ## 1.6.18 — 2026-12-01 · Refresh connection profile choices on access
 
 - Read the current SillyTavern profile list when opening the settings or accessing the selector. Update only its options when necessary; no observer, polling, settings write or chat re-render is triggered by refresh.
