@@ -7715,6 +7715,7 @@ function buildSelectionExplainPrompt(payload = {}) {
     `Explain in ${target.name} (language code ${target.code || target.key}).`,
     'Infer the source language from the expression, even if different from the study language.',
     'Explain its contextual meaning, tone, register, humor and nuance, plus relevant grammar.',
+    'In meaning, gloss the selected expression alone. Use the surrounding sentence to resolve the sense without translating it as part of the gloss.',
     'Preserve character-specific voice and intensity. Do not invent scene facts; be clear when context is insufficient.',
     'New examples must be clearly labeled as examples, not events in the scene.',
     'Be concise. Output one JSON object with string keys meaning, nuance, grammar, example, alternatives.',
@@ -8655,7 +8656,11 @@ async function enrichNotes(){
   if (!languagesReady(true)) return;
   if (!beginAiTask('enrich', pdT('AI 어휘 교정을 시작합니다.'))) return;
   try {
-  const targets=settings.notebook.filter(n=>activeStudyNote(n) && missingFields(n).length).slice(0,20);
+  const targets=[];
+  for (const note of settings.notebook) {
+    if (activeStudyNote(note) && missingFields(note).length) targets.push(note);
+    if (targets.length === 20) break;
+  }
   if(!targets.length) {
     showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>AI 어휘 교정</h3><p>모든 카드가 교정되어 있습니다.</p><p class="pd-muted-line">빈칸이 있는 어휘가 없어서 AI 요청을 보내지 않았습니다.</p>`);
     return;
@@ -8672,11 +8677,11 @@ async function enrichNotes(){
     '',
     'Field guide:',
     learningInstruction('meaning_ko: one short natural Korean meaning.'),
-    learningInstruction('tags: 1-4 short Korean labels when requested. Use concrete labels such as situation, emotion, grammar pattern, idiom type, or register. Avoid vague labels meaning useful, natural, or language expression.'),
+    learningInstruction('tags: a JSON array of 1-4 separate short Korean labels. Use concrete labels such as situation, emotion, grammar pattern, idiom type, or register. Avoid vague labels meaning useful, natural, or language expression.'),
     learningInstruction('context_ko: natural Korean translation of the given context only when context_ko is requested and context exists.'),
     'contexts_ko: translate every item in the given contexts array. Return an array of objects with the exact same id and one context_ko value. Do not omit or rename ids.',
     learningInstruction('explanation_ko: 1-2 brief Korean lines about nuance or usage.'),
-    learningInstruction('alternatives_en_ko: 1-3 alternative English expressions with Korean meanings, or "-" if not useful.'),
+    learningInstruction('alternatives_en_ko: one string with 1-3 alternative English expressions and their Korean meanings, or "-" if not useful.'),
     'grammar_ko: the relevant grammar pattern or sentence structure if useful, or "-" if the item is just a word/name or has no useful grammar point.',
     'vocabulary_ko: key word notes only, or "-" if there is no useful vocabulary note.',
     '',
@@ -8696,12 +8701,20 @@ async function enrichNotes(){
     const fieldLabels={meaning_ko:pdT('뜻'), tags:pdT('태그'), context_ko:pdT('문맥 번역'), contexts_ko:pdT('추가 문맥 번역'), explanation_ko:pdT('설명'), alternatives_en_ko:pdT('다른 표현'), grammar_ko:pdT('문법'), vocabulary_ko:pdT('단어')};
     const filled=[];
     (Array.isArray(arr)?arr:[]).forEach(x=>{
+      if (!x || typeof x !== 'object') return;
       const n=targets.find(y=>y.id===x.id && settings.notebook.includes(y));
       if(!n)return;
       const missing=missingFields(n);
       const done=[];
       if(missing.includes('meaning_ko') && x.meaning_ko){ n.meaning=x.meaning_ko; done.push(fieldLabels.meaning_ko); }
-      if(missing.includes('tags') && Array.isArray(x.tags) && x.tags.filter(Boolean).length){ n.tags=Array.from(new Set([...(n.tags||[]),...((x.tags||[]).filter(Boolean))])); done.push(fieldLabels.tags); }
+      if (missing.includes('tags')) {
+        const rawTags = typeof x.tags === 'string' ? x.tags.split(/[,，、;\n]/) : x.tags;
+        const tags = Array.isArray(rawTags) ? rawTags.filter(t=>typeof t === 'string').map(norm).filter(Boolean) : [];
+        if (tags.length) {
+          n.tags = [...new Set(tags)].slice(0, 4);
+          done.push(fieldLabels.tags);
+        }
+      }
       if(missing.includes('context_ko') && x.context_ko){ setNoteContextTranslation(n, x.context_ko); done.push(fieldLabels.context_ko); }
       if(missing.includes('contexts_ko') && Array.isArray(x.contexts_ko)){
         const contexts = normalizeNoteContexts(n);
@@ -8712,19 +8725,27 @@ async function enrichNotes(){
         }
       }
       if(missing.includes('explanation_ko') && x.explanation_ko){ n.explanation=x.explanation_ko; done.push(fieldLabels.explanation_ko); }
-      if(missing.includes('alternatives_en_ko') && x.alternatives_en_ko){ n.alternatives=x.alternatives_en_ko; done.push(fieldLabels.alternatives_en_ko); }
+      if (missing.includes('alternatives_en_ko')) {
+        const raw = x.alternatives_en_ko;
+        const alternatives = typeof raw === 'string' ? raw.trim() : Array.isArray(raw) ? raw.map(value => {
+          if (typeof value === 'string') return value.trim();
+          return [value?.en, value?.ko].filter(part=>typeof part === 'string' && part.trim()).join(' — ');
+        }).filter(Boolean).join('\n') : '';
+        if (alternatives) { n.alternatives=alternatives; done.push(fieldLabels.alternatives_en_ko); }
+      }
       if(missing.includes('grammar_ko') && x.grammar_ko){ n.grammar=x.grammar_ko; done.push(fieldLabels.grammar_ko); }
       if(missing.includes('vocabulary_ko') && x.vocabulary_ko){ n.vocabulary=x.vocabulary_ko; done.push(fieldLabels.vocabulary_ko); }
-      n.expression=n.text;
-      n.meaningKo=n.meaning;
-      n.aiEnriched=missingFields(n).length===0;
-      if(done.length) filled.push({text:n.text, fields:done});
+      if (done.length) {
+        n.expression=n.text;
+        n.meaningKo=n.meaning;
+        n.aiEnriched=missingFields(n).length===0;
+        filled.push({text:n.text, fields:done});
+      }
     });
-    saveLearningData();
     closeModals();
-    renderNotebook();
-    updateSavedCount();
     if(filled.length){
+      saveLearningData();
+      renderNotebook();
       showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>AI 어휘 교정 완료</h3><p>${filled.length}개 어휘를 교정했습니다.</p><div class="pd-result-list">${filled.map(x=>`<div class="pd-result-row"><b>${esc(x.text)}</b><small>${esc(x.fields.join(', '))}</small></div>`).join('')}</div>`);
     } else {
       showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>AI 어휘 교정</h3><p>새로 채울 수 있는 항목을 찾지 못했습니다.</p><p class="pd-muted-line">필요하면 어휘를 직접 수정하거나 나중에 다시 시도해주세요.</p>`);
@@ -9168,6 +9189,7 @@ async function openWritingPractice(){
       'Rules:',
       'Use the exact target note below.',
       learningInstruction('Write one short English question from the current character to the user that naturally gives the user a reason to answer with the target expression.'),
+      'Leave the target expression and its direct translation out of the question in either language. Create an opening for the user to supply it in their own answer.',
       learningInstruction('Also provide a natural Korean translation of the question.'),
       'The character line should feel like a single chat message, not a grammar worksheet. Do not continue the RP scene.',
       '',
