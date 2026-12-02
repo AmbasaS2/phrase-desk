@@ -1106,7 +1106,7 @@ body > .pd-modal-backdrop:not(.pd-modal-in-popover) > .pd-modal {
 }
 .pd-head-actions #pd-study-calendar {
   font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, system-ui, sans-serif !important;
-  font-size: 16px !important;
+  font-size: 17px !important;
 }
 .pd-actions {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -2625,21 +2625,26 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   line-height: 1.3;
   text-align: start;
 }
+
 /* Phrase Notebook layout. Keep the existing viewport and nested modal positioning. */
 .pd-notebook {
-  --pd-notebook-control-font: max(12px, calc(var(--pd-user-font-size, 13px) - 1px));
-  --pd-notebook-control-height: max(34px, calc(var(--pd-notebook-control-font) * 1.4 + 14px));
+  --pd-notebook-control-font: max(11px, calc(var(--pd-user-font-size, 13px) - 1px));
+  --pd-notebook-control-height: max(30px, calc(var(--pd-notebook-control-font) * 1.25 + 12px));
   --pd-notebook-accent: var(--SmartThemeQuoteColor, var(--pd-ink));
   --pd-notebook-active: color-mix(in srgb, var(--pd-notebook-accent) 14%, var(--pd-bg));
   --pd-line: color-mix(in srgb, var(--pd-ink) 16%, var(--pd-bg));
   --pd-muted: color-mix(in srgb, var(--pd-ink) 70%, var(--pd-bg));
   --pd-surface: color-mix(in srgb, var(--pd-ink) 4%, var(--pd-bg));
   container-type: size;
+  /* Above extension floating launchers; below the existing study modals and native toasts. */
+  z-index: 100100 !important;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   padding: 0 !important;
   border-radius: 16px !important;
 }
 .pd-notebook > :is(.pd-head, .pd-body) {
-  --pd-notebook-head-padding: 10px;
+  --pd-notebook-head-padding: 6px;
   --pd-notebook-head-height: calc(var(--pd-notebook-control-height) + 2 * var(--pd-notebook-head-padding) + 1px);
 }
 .pd-notebook > .pd-head {
@@ -2654,7 +2659,7 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 .pd-notebook #pd-notebook-title {
   min-width: 0;
   margin: 0 !important;
-  font-size: calc(var(--pd-user-font-size, 13px) + 5px) !important;
+  font-size: calc(var(--pd-user-font-size, 13px) + 3px) !important;
   font-weight: 700;
   line-height: 1.2 !important;
   letter-spacing: -.035em !important;
@@ -2671,9 +2676,10 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   padding: 0 !important;
   margin: 0 !important;
   border-radius: 7px !important;
-  font-size: 16px !important;
+  font-size: 14px !important;
   cursor: pointer;
 }
+.pd-notebook .pd-head-actions #pd-study-calendar { font-size: 14px !important; }
 .pd-notebook .pd-head-actions button:hover { background: var(--pd-notebook-active) !important; }
 .pd-notebook > .pd-body {
   display: grid !important;
@@ -2691,7 +2697,7 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   width: auto !important;
   align-content: start;
   overflow: auto !important;
-  padding: 14px 9px !important;
+  padding: 10px 8px !important;
   border: 0 !important;
   border-inline-end: 1px solid var(--pd-line) !important;
   border-radius: 0 !important;
@@ -2709,8 +2715,8 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   justify-content: space-between;
   gap: 4px;
   flex: 0 0 auto !important;
-  padding: 8px !important;
-  min-height: max(36px, calc(var(--pd-notebook-control-font) + 16px)) !important;
+  padding: 5px 7px !important;
+  min-height: max(30px, calc(var(--pd-notebook-control-font) + 12px)) !important;
   font-size: var(--pd-notebook-control-font) !important;
   letter-spacing: normal !important;
   line-height: 1.2 !important;
@@ -2741,8 +2747,8 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 9px 16px 6px;
+  gap: 4px;
+  padding: 7px 12px 4px;
   border-bottom: 1px solid var(--pd-line);
 }
 .pd-notebook .pd-notebook-search {
@@ -2868,13 +2874,13 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   justify-content: space-between;
   align-items: center;
   gap: 4px;
-  min-height: 25px;
+  min-height: 20px;
   padding: 0 1px;
   color: var(--pd-muted);
   font-size: calc(var(--pd-notebook-control-font) - 1px);
 }
 .pd-notebook .pd-notebook-results button {
-  min-height: 25px;
+  min-height: 20px;
   margin: 0;
   padding: 1px 4px;
   font-size: calc(var(--pd-notebook-control-font) - 1px) !important;
@@ -2884,7 +2890,7 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   flex: 1;
   min-height: 0 !important;
   overflow: auto !important;
-  padding: 12px 16px 18px !important;
+  padding: 8px 12px 12px !important;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
@@ -2911,30 +2917,30 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 .pd-notebook #pd-notebook-pages button:enabled:hover { background: var(--pd-surface-hover); }
 .pd-notebook #pd-notebook-pages button:disabled { opacity: .4; }
 .pd-notebook .pd-note {
-  border-radius: 11px !important;
-  padding: 13px 14px !important;
-  margin-bottom: 8px !important;
+  border-radius: 9px !important;
+  padding: 9px 11px !important;
+  margin-bottom: 6px !important;
   content-visibility: auto;
-  contain-intrinsic-size: auto 150px;
+  contain-intrinsic-size: auto 130px;
 }
 .pd-notebook .pd-note .pd-top { align-items: flex-start !important; }
 .pd-notebook .pd-note .pd-top b {
   min-width: 0;
   overflow-wrap: anywhere;
-  font-size: calc(var(--pd-user-font-size, 13px) + 3px) !important;
-  line-height: 1.45 !important;
+  font-size: calc(var(--pd-user-font-size, 13px) + 1px) !important;
+  line-height: 1.35 !important;
   letter-spacing: -.018em !important;
 }
 .pd-notebook .pd-note .pd-star {
   display: inline-grid;
   place-items: center;
-  flex: 0 0 30px;
-  width: 30px;
-  min-width: 30px;
-  min-height: 30px;
+  flex: 0 0 26px;
+  width: 26px;
+  min-width: 26px;
+  min-height: 26px;
   margin: 0;
   padding: 0 !important;
-  font-size: 16px !important;
+  font-size: 14px !important;
 }
 .pd-notebook .pd-note .pd-star i { color: var(--pd-notebook-accent); }
 .pd-notebook .pd-note .pd-star[aria-pressed="false"] .fa-solid {
@@ -2943,16 +2949,16 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   -webkit-text-stroke: 1px var(--pd-notebook-accent);
 }
 .pd-notebook .pd-note .pd-meaning {
-  margin: 3px 0 10px !important;
+  margin: 1px 0 5px !important;
   color: var(--pd-ink) !important;
-  line-height: 1.5 !important;
+  line-height: 1.48 !important;
   overflow-wrap: anywhere;
 }
 .pd-notebook .pd-note-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px 9px;
+  gap: 3px 7px;
   color: var(--pd-muted);
   font-size: calc(var(--pd-notebook-control-font) - 1px);
   overflow-wrap: anywhere;
@@ -2969,8 +2975,19 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   border-radius: 5px !important;
   background: transparent !important;
 }
+.pd-notebook .pd-note-disclosures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2px 14px;
+  margin-top: 4px;
+}
+.pd-notebook .pd-note-disclosures > details[open] {
+  flex-basis: 100%;
+  min-width: 0;
+}
 .pd-notebook .pd-note :is(.pd-note-context, .pd-study-details) {
-  margin: 9px 0 0 !important;
+  margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
   font-size: calc(var(--pd-notebook-control-font) - 1px) !important;
@@ -2979,7 +2996,8 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 .pd-notebook .pd-note summary {
   color: var(--pd-muted) !important;
   cursor: pointer;
-  padding: 4px 0;
+  padding: 3px 0;
+  min-height: 22px;
   font-size: inherit !important;
   line-height: 1.35 !important;
 }
@@ -3002,14 +3020,14 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin: 10px 0 0 !important;
-  padding-top: 8px;
+  margin: 5px 0 0 !important;
+  padding-top: 4px;
   border-top: 1px solid var(--pd-line);
 }
 .pd-notebook .pd-card-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 2px; }
 .pd-notebook .pd-card-tools button,
 .pd-notebook .pd-card-actions .pd-status {
-  min-height: max(30px, calc(var(--pd-notebook-control-font) + 12px)) !important;
+  min-height: max(26px, calc(var(--pd-notebook-control-font) + 10px)) !important;
   font-size: calc(var(--pd-notebook-control-font) - 1px) !important;
 }
 .pd-notebook .pd-card-tools button { margin: 0; padding: 3px 6px !important; }
@@ -3040,21 +3058,21 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 }
 /* The content box omits the panel's one-pixel border on each side. */
 @container (max-width: 578px) {
-  .pd-notebook > :is(.pd-head, .pd-body) { --pd-notebook-head-padding: 8px; }
+  .pd-notebook > :is(.pd-head, .pd-body) { --pd-notebook-head-padding: 5px; }
   .pd-notebook > .pd-head { padding-inline: 10px !important; }
-  .pd-notebook #pd-notebook-title { font-size: calc(var(--pd-user-font-size, 13px) + 4px) !important; }
+  .pd-notebook #pd-notebook-title { font-size: calc(var(--pd-user-font-size, 13px) + 2px) !important; }
   .pd-notebook > .pd-body { grid-template-columns: minmax(0, 1fr) !important; }
   .pd-notebook .pd-body .pd-filterbar { display: none !important; }
-  .pd-notebook .pd-notebook-toolbar { padding: 8px 10px 5px; gap: 6px; }
+  .pd-notebook .pd-notebook-toolbar { padding: 6px 8px 3px; gap: 4px; }
   .pd-notebook .pd-notebook-search { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 5px; }
   .pd-notebook .pd-notebook-search-field { grid-column: 1 / 3; grid-row: 1; }
   .pd-notebook .pd-notebook-menu-anchor { grid-column: 3; grid-row: 1; }
   .pd-notebook #pd-note-status-filter { display: block; grid-column: 1; grid-row: 2; }
   .pd-notebook #pd-note-language-filter { grid-column: 2 / 4; grid-row: 2; }
-  .pd-notebook #pd-list { padding: 9px 10px !important; }
-  .pd-notebook .pd-note { padding: 11px !important; }
-  .pd-notebook .pd-note .pd-top b { font-size: calc(var(--pd-user-font-size, 13px) + 2px) !important; }
-  .pd-notebook .pd-card-tools button { padding: 4px 5px !important; }
+  .pd-notebook #pd-list { padding: 7px 8px 10px !important; }
+  .pd-notebook .pd-note { padding: 8px 9px !important; }
+  .pd-notebook .pd-note .pd-top b { font-size: calc(var(--pd-user-font-size, 13px) + 1px) !important; }
+  .pd-notebook .pd-card-tools button { padding: 2px 5px !important; }
 }
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 650px) {
@@ -3064,3 +3082,6 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
     }
   }
 }
+
+/* Keep Phrase Desk fallback notices visible without modifying host toasts. */
+.pd-notebook ~ .pd-toast { z-index: 100101 !important; }

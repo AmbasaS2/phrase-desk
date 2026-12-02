@@ -36,3 +36,9 @@ test('the notebook fits the visible viewport when the mobile keyboard opens', ()
   assert.ok(bounds.left + bounds.width <= viewport.offsetLeft + viewport.width);
   assert.ok(bounds.top + bounds.height <= viewport.offsetTop + viewport.height);
 });
+
+test('the mobile notebook uses the available height rather than leaving an empty lower band', () => {
+  const bounds = notebookBounds({ width: 390, height: 770 });
+  assert.equal(bounds.height, 750);
+  assert.equal(bounds.top, 10);
+});
