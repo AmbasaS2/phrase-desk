@@ -1106,7 +1106,7 @@ body > .pd-modal-backdrop:not(.pd-modal-in-popover) > .pd-modal {
 }
 .pd-head-actions #pd-study-calendar {
   font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, system-ui, sans-serif !important;
-  font-size: 17px !important;
+  font-size: 16px !important;
 }
 .pd-actions {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
@@ -2934,7 +2934,7 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   min-height: 30px;
   margin: 0;
   padding: 0 !important;
-  font-size: 19px !important;
+  font-size: 16px !important;
 }
 .pd-notebook .pd-note .pd-star i { color: var(--pd-notebook-accent); }
 .pd-notebook .pd-note .pd-star[aria-pressed="false"] .fa-solid {

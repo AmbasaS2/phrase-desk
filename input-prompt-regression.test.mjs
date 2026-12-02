@@ -44,22 +44,27 @@ test('input prompt uses dedicated default and target study language; output stay
  assert.ok(output.includes('Phrase Desk mandatory output contract:'));
 });
 
-test('recent context is bounded and keeps the latest address without hiding character voice', () => {
+test('recent context retains both ends of long passages for output and input translation', () => {
   const api = loadPhraseDesk({seed:{studyLanguage:'en',targetLanguage:'ko'}});
-  const long = 'Old scenery. '.repeat(350);
+  const long = 'Old scenery. '.repeat(135);
+  const body = 'Do not call me sir in private. ' + long + ' “Call me Captain in public.”';
   api.context.characters[0] = {data:{
-    description:long, personality:'Dry but respectful.', mes_example:'“Yes, Captain.”',
+    description:'A dry, respectful officer.', personality:'Dry but respectful.', mes_example:'“Yes, Captain.”',
   }};
-  const last = {mes:long + ' “Call me Captain in public.”', name:'Vale', is_user:false};
-  api.context.chat.push({mes:'System-only data',is_system:true}, last);
-  const outputReference = api.contextLines();
-  assert.ok(outputReference.length <= 832);
-  assert.match(outputReference, /Call me Captain in public/);
-  assert.doesNotMatch(outputReference, /System-only data/);
-  assert.ok(api.inputPreviousOutputContext().length <= 1500);
-  assert.match(api.inputPreviousOutputContext(), /Call me Captain in public/);
+  const last = {mes:body, name:'Vale', is_user:false};
+  api.context.chat.push(last);
+  for (const reference of [api.contextLines(), api.inputPreviousOutputContext()]) {
+    assert.match(reference, /Do not call me sir in private/);
+    assert.match(reference, /Call me Captain in public/);
+    assert.ok(reference.length > 1500);
+  }
   assert.match(api.currentCharacterVoiceReference(), /Dry but respectful[\s\S]*“Yes, Captain\.”/);
-  assert.equal(api.contextLines({targetIndex:1,targetMsg:last}), '');
+  assert.equal(api.contextLines({targetIndex:0,targetMsg:last}), '');
+  last.mes = 'Do not call me sir in private. ' + 'Old scenery. '.repeat(350) + ' “Call me Captain in public.”';
+  const previousOutput = api.inputPreviousOutputContext();
+  assert.match(previousOutput, /Do not call me sir in private/);
+  assert.match(previousOutput, /Call me Captain in public/);
+  assert.ok(previousOutput.length > 4000);
 });
 
 test('input named prompts persist independently across save, reload, and deletion',()=>{

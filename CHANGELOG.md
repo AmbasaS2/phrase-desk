@@ -1,5 +1,14 @@
 # Phrase Desk changelog
 
+## 1.6.27 — 2026-12-02 · Notebook polish and translation context recovery
+
+- Preserve the compact notebook layout, anchored menu, lazy learning-file loading, full-collection search and bounded card rendering.
+- Equalize the notebook calendar and favorite icon sizes without increasing control footprints.
+- Restore the established translation context handling from 1.6.24, removing the additional fixed per-field, per-message and previous-output truncation introduced in 1.6.25. Keep context reuse and stale-response protection.
+- Preserve existing prompts, saved translations, learning data and storage formats.
+- Align both language guides with the current menu, settings and API behavior.
+- Rollback baseline: `b69373750cd6cd65fcdf6f9b9cb718e62dc4d039` (1.6.26).
+
 ## 1.6.26 — 2026-12-02 · Notebook layout
 
 - Match the notebook dimensions, header, card spacing, search controls, and dropdown to the approved design. The filter sidebar switches to a compact selector according to the notebook's width.
