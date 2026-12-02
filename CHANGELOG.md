@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.26 — 2026-12-02 · Notebook layout
+
+- Match the notebook dimensions, header, card spacing, search controls, and dropdown to the approved design. The filter sidebar switches to a compact selector according to the notebook's width.
+- Restore the visible study-state labels and symbols. Keep the full menu reachable when the keyboard reduces the available height.
+
 ## 1.6.25 — 2026-12-02 · Notebook and roleplay translation quality
 
 - Add a themed notebook toolbar, anchored collection and study menu, status counts, language filters, and collapsible note contexts.

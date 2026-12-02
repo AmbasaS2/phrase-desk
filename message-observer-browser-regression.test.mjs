@@ -4,9 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 const chrome = process.env.PHRASE_DESK_TEST_CHROME;
 const jquery = process.env.PHRASE_DESK_TEST_JQUERY;
+const playwrightPath = process.env.PHRASE_DESK_TEST_PLAYWRIGHT;
 const source = fs.readFileSync(new URL('./index.js', import.meta.url), 'utf8');
 const start = source.indexOf('function messageInfoAnchor(payload) {');
 const end = source.indexOf('function messageIndexForPayload(payload) {', start);
@@ -14,7 +16,7 @@ assert.ok(start >= 0 && end > start);
 const snippet = source.slice(start, end);
 
 test('real DOM observer excludes streaming body, handles late/replaced metadata and resets on chat changes',
-    { skip: !chrome || !jquery ? 'Set PHRASE_DESK_TEST_CHROME and PHRASE_DESK_TEST_JQUERY' : false }, () => {
+    { skip: !chrome || !jquery ? 'Set PHRASE_DESK_TEST_CHROME and PHRASE_DESK_TEST_JQUERY' : false }, async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pd-observer-browser-'));
     try {
         const fixture = String.raw`
@@ -95,11 +97,24 @@ const settle = async () => {
             '<div class="mesAvatarWrapper"><div class="tokenCounterDisplay"></div></div>' +
             '<div class="mes_block"><div class="mes_text">initial text</div></div></div></div><pre id="result">PENDING</pre>' +
             '<script>' + fs.readFileSync(jquery, 'utf8') + '</script><script>' + fixture + snippet + scenario + '</script>';
+        if (playwrightPath) {
+            const { chromium } = await import(pathToFileURL(playwrightPath).href);
+            const browser = await chromium.launch({ executablePath: chrome, headless: true });
+            try {
+                const page = await browser.newPage();
+                await page.setContent(html);
+                await page.waitForFunction(() => document.getElementById('result').textContent !== 'PENDING');
+                assert.equal(await page.locator('#result').textContent(), 'PASS');
+            } finally {
+                await browser.close();
+            }
+            return;
+        }
         const file = path.join(dir, 'index.html');
         fs.writeFileSync(file, html);
         const result = spawnSync(chrome, ['--headless', '--no-sandbox', '--disable-dev-shm-usage',
             '--disable-gpu', '--no-first-run', '--disable-background-networking', '--virtual-time-budget=2000',
-            '--user-data-dir=' + path.join(dir, 'profile'), '--dump-dom', 'file://' + file],
+            '--user-data-dir=' + path.join(dir, 'profile'), '--dump-dom', pathToFileURL(file).href],
             { encoding: 'utf8', timeout: 45000, maxBuffer: 10 * 1024 * 1024 });
         assert.equal(result.status, 0, result.stderr);
         assert.match(result.stdout, /<pre id="result">PASS<\/pre>/, result.stdout.match(/<pre id="result">.*?<\/pre>/)?.[0]);

@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.25";
+const PD_VERSION = "1.6.26";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -8282,9 +8282,13 @@ function placePhraseDeskPopover() {
   const height = v.height;
   const narrow = width <= 760;
   const margin = narrow ? 10 : 24;
-  const w = Math.max(0, Math.min(980, width - margin * 2));
-  const h = Math.max(0, Math.min(760, height - margin * (narrow ? 2 : 3)));
-  const left = v.left + (narrow ? margin : Math.max(margin, Math.round((width - w) / 2)));
+  const isNotebook = pop.classList.contains('pd-notebook');
+  const horizontalMargin = isNotebook ? 12 : margin;
+  const maxWidth = width - horizontalMargin * 2;
+  const w = Math.max(0, Math.min(isNotebook ? 880 : 980, maxWidth));
+  const preferredHeight = isNotebook ? Math.min(690, Math.max(480, height * (w <= 580 ? 0.83 : 0.82))) : 760;
+  const h = Math.max(0, Math.min(preferredHeight, height - margin * (narrow ? 2 : 3)));
+  const left = v.left + Math.max(horizontalMargin, Math.round((width - w) / 2));
   const top = v.top + (narrow ? margin : Math.max(margin, Math.round((height - h) / 2)));
   pop.style.setProperty('position', 'fixed', 'important');
   pop.style.setProperty('left', `${left}px`, 'important');
@@ -8294,7 +8298,7 @@ function placePhraseDeskPopover() {
   pop.style.setProperty('transform', 'none', 'important');
   pop.style.setProperty('width', `${Math.round(w)}px`, 'important');
   pop.style.setProperty('height', `${Math.round(h)}px`, 'important');
-  pop.style.setProperty('max-width', `${Math.round(width - margin * 2)}px`, 'important');
+  pop.style.setProperty('max-width', `${Math.round(maxWidth)}px`, 'important');
   pop.style.setProperty('max-height', `${Math.round(height - margin * 2)}px`, 'important');
   pop.style.setProperty('display', 'block', 'important');
 }
@@ -8358,11 +8362,16 @@ function openEditNoteModal(id) {
   });
 }
 
+const NOTEBOOK_STATUS_MARKS = { new:'○', learning:'◐', hard:'◆', known:'●', starred:'★' };
 function notebookStatusLabels() {
   return {
     all:pdT('전체'), new:pdT('새 표현'), learning:pdT('외우는 중'),
     hard:pdT('어려움'), known:pdT('외움'), starred:pdT('즐겨찾기'),
   };
+}
+function notebookStatusOptionLabel(key, label) {
+  const mark = NOTEBOOK_STATUS_MARKS[key];
+  return mark ? `${mark} ${label}` : label;
 }
 const NOTEBOOK_PAGE_SIZE = 50;
 
@@ -8382,22 +8391,27 @@ async function openNotebook() {
   const labels = notebookStatusLabels();
   const filters = Object.entries(labels);
   const html = `<div class="pd-popover pd-notebook" role="dialog" aria-labelledby="pd-notebook-title">
-    <header class="pd-head"><b id="pd-notebook-title">Phrase Desk</b>
+    <header class="pd-head"><h2 id="pd-notebook-title">Phrase Desk</h2>
       <div class="pd-head-actions">
         <button type="button" id="pd-study-calendar" title="${esc(pdT('학습 달력'))}" aria-label="${esc(pdT('학습 달력'))}"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>
-        <button type="button" id="pd-gear" title="${esc(pdT('설정'))}" aria-label="${esc(pdT('설정'))}"><i class="fa-solid fa-gear" aria-hidden="true"></i></button>
+        <button type="button" id="pd-gear" title="${esc(pdT('설정'))}" aria-label="${esc(pdT('설정'))}"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>
         <button type="button" data-close-pop title="${esc(pdT('닫기'))}" aria-label="${esc(pdT('닫기'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
     </header>
     <div class="pd-body">
       <aside class="pd-filterbar" aria-label="${esc(pdT('표현 상태'))}">
-        ${filters.map(([key, label]) => `<button type="button" data-filter="${key}" aria-pressed="${key === 'all'}"><span>${esc(label)}</span><span class="pd-filter-count"></span></button>`).join('')}
+        <small class="pd-filter-label" aria-hidden="true">${esc(pdT('표현 상태'))}</small>
+        ${filters.map(([key, label]) => {
+          const mark = NOTEBOOK_STATUS_MARKS[key];
+          const indicator = mark ? `<span class="pd-status-mark" aria-hidden="true">${mark}</span> ` : '';
+          return `<button type="button" data-filter="${key}" aria-pressed="${key === 'all'}"><span>${indicator}${esc(label)}</span><span class="pd-filter-count"></span></button>`;
+        }).join('')}
       </aside>
       <main>
         <div class="pd-notebook-toolbar">
           <div class="pd-notebook-search">
             <label class="pd-notebook-search-field"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="pd-search" type="search" aria-label="${esc(pdT('표현·뜻·태그 검색'))}" placeholder="${esc(pdT('표현·뜻·태그 검색'))}"></label>
-            <select id="pd-note-status-filter" aria-label="${esc(pdT('표현 상태'))}">${filters.map(([key, label])=>`<option value="${key}">${esc(label)}</option>`).join('')}</select>
+            <select id="pd-note-status-filter" aria-label="${esc(pdT('표현 상태'))}">${filters.map(([key, label])=>`<option value="${key}">${esc(notebookStatusOptionLabel(key, label))}</option>`).join('')}</select>
             <select id="pd-note-language-filter" aria-label="${esc(pdT('노트 언어 필터'))}"><option value="all">${esc(pdT('모든 언어'))}</option></select>
             <div class="pd-notebook-menu-anchor">
               <button id="pd-notebook-menu-button" type="button" title="${esc(pdT('표현 노트 메뉴'))}" aria-label="${esc(pdT('표현 노트 메뉴'))}" aria-expanded="false" aria-controls="pd-notebook-menu"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
@@ -8595,7 +8609,7 @@ function renderNotebook({ updateCountsOnly = false, resetPage = false, pageDelta
   }
   const labels = notebookStatusLabels();
   for (const option of statusFilter.options) {
-    const label = `${labels[option.value]} (${counts[option.value]})`;
+    const label = `${notebookStatusOptionLabel(option.value, labels[option.value])} (${counts[option.value]})`;
     if (option.textContent !== label) option.textContent = label;
   }
   for (const button of document.querySelectorAll('.pd-notebook .pd-filterbar button')) {
@@ -8641,6 +8655,7 @@ function renderNotebook({ updateCountsOnly = false, resetPage = false, pageDelta
 }
 function card(n, pair, options){
   const sources = Array.from(new Set([n.source,...(n.sources||[])].filter(Boolean)));
+  const sourceNames = esc(sources.join(', '));
   const contexts = normalizeNoteContexts({ ...n });
   const contextHtml = contexts.length ? `<details class="pd-note-context"${options.expanded?' open':''}><summary>${options.context}</summary><div class="pd-context-list">${contexts.map((c,i)=>`<div class="pd-context">${contexts.length > 1 || c.source ? `<small>${contexts.length > 1 ? pdUi`문맥 ${i+1}` : ''}${c.source ? `${i || contexts.length > 1 ? ' · ' : ''}${esc(c.source)}` : ''}</small>` : ''}${c.context?`<div dir="auto">${esc(c.context)}</div>`:''}${c.contextKo?`<span dir="auto">${esc(c.contextKo)}</span>`:''}</div>`).join('')}</div></details>` : '';
   const details = [
@@ -8655,10 +8670,10 @@ function card(n, pair, options){
   return `<article class="pd-note" data-id="${esc(n.id)}">
     <div class="pd-top"><b dir="auto">${esc(n.text || n.expression || '')}</b><button type="button" class="pd-star pd-card-btn" title="${options.favorite}" aria-label="${options.favorite}" aria-pressed="${!!n.favorite}"><i aria-hidden="true" class="fa-solid fa-star"></i></button></div>
     <div class="pd-meaning" dir="auto">${esc(n.meaning || n.meaningKo || options.noMeaning)}</div>
-    <div class="pd-note-meta"><span class="pd-note-languages">${esc(language)} → ${esc(meaningLanguage)}</span>${sources.length?`<span class="pd-source">${options.source} · ${esc(sources.join(', '))}</span>`:''}${(n.tags||[]).length?`<div class="pd-tags">${n.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}</div>
+    <div class="pd-note-meta"><span class="pd-note-languages">${esc(language)} → ${esc(meaningLanguage)}</span>${sourceNames?`<span class="pd-source" title="${options.source} · ${sourceNames}">· ${sourceNames}</span>`:''}${(n.tags||[]).length?`<div class="pd-tags">${n.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}</div>
     ${contextHtml}
     ${details.length ? `<details class="pd-study-details"><summary>${options.detail}</summary><pre>${details.join('\n\n')}</pre></details>` : ''}
-    <div class="pd-card-actions"><select class="pd-status" aria-label="${options.statusLabel}">${['new','learning','hard','known'].map(key=>`<option value="${key}"${key===n.status?' selected':''}>${esc(options.labels[key])}</option>`).join('')}</select><div class="pd-card-tools"><button type="button" class="pd-edit pd-card-btn">${options.edit}</button><button type="button" class="pd-copy pd-card-btn" title="${options.copyTitle}">${options.copy}</button><button type="button" class="pd-del pd-card-btn">${options.delete}</button></div></div>
+    <div class="pd-card-actions"><select class="pd-status" aria-label="${options.statusLabel}">${['new','learning','hard','known'].map(key=>`<option value="${key}"${key===n.status?' selected':''}>${esc(notebookStatusOptionLabel(key, options.labels[key]))}</option>`).join('')}</select><div class="pd-card-tools"><button type="button" class="pd-edit pd-card-btn">${options.edit}</button><button type="button" class="pd-copy pd-card-btn" title="${options.copyTitle}">${options.copy}</button><button type="button" class="pd-del pd-card-btn">${options.delete}</button></div></div>
   </article>`;
 }
 function missingFields(n) {
