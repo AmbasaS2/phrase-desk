@@ -172,3 +172,48 @@ test('stale preset or character changes cannot overwrite a new target',()=>{
     assert.deepEqual(f.events,[]);
   }
 });
+
+test('settings information uses local inline disclosures without changing prompt controls', () => {
+  const start = source.indexOf('function promptLibraryHelp(');
+  const end = source.indexOf('function setupInputTranslationPromptLibrary(', start);
+  const help = source.slice(start, end);
+  const elements = new Map();
+  const calls = {};
+  const document = { getElementById: id => elements.get(id) };
+  const run = new Function('document','pdT','esc', help + '; return { promptLibraryHelp, setInlineHelpExpanded, bindInlineSettingsHelp };');
+  const api = run(document, x=>x, x=>x);
+  for (const input of [true,false]) {
+    const markup = api.promptLibraryHelp(input);
+    const id = input ? 'pd-input-prompt-help' : 'pd-output-prompt-help';
+    assert.match(markup.toggle, new RegExp('aria-controls="' + id + '"'));
+    assert.match(markup.toggle, /aria-expanded="false"/);
+    assert.match(markup.content, new RegExp('id="' + id + '"[^>]* hidden'));
+    const panel = { hidden:true };
+    elements.set(id,panel);
+    const attrs = {'aria-controls':id,'aria-expanded':'false'};
+    const button = { getAttribute: key=>attrs[key], setAttribute:(key,value)=>{attrs[key]=value;} };
+    const row = { find(selector) { assert.equal(selector,'.pd-inline-help-toggle'); return { on(event,callback){calls[event]=callback;return this;} }; } };
+    api.bindInlineSettingsHelp(row);
+    calls.click.call(button);
+    assert.equal(panel.hidden,false);
+    assert.equal(attrs['aria-expanded'],'true');
+    calls.click.call(button);
+    assert.equal(panel.hidden,true);
+    calls.click.call(button);
+    let stopped=false;
+    calls.keydown.call(button,{key:'Escape',stopPropagation(){stopped=true;}});
+    assert.equal(panel.hidden,true);
+    assert.equal(stopped,true);
+  }
+  assert.match(css,/\.pd-inline-help-body\s*\{[^}]*position:\s*static !important/);
+  assert.match(css,/\.pd-inline-help-body\[hidden\]\s*\{[^}]*display:\s*none !important/);
+  assert.doesNotMatch(help,/MutationObserver|setTimeout|setInterval|saveSettings|renderMessages/);
+  for (const name of ['setupInputTranslationPromptLibrary','setupTranslationPromptLibrary']) {
+    const start=source.indexOf('function '+name+'()');
+    const end=source.indexOf('\nfunction ',start+10);
+    const section=source.slice(start,end);
+    assert.match(section,/help\.toggle/);
+    assert.match(section,/help\.content,\s*'<div class="pd-preset-selection">'/);
+    assert.match(section,/bindInlineSettingsHelp\(row\)/);
+  }
+});

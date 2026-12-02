@@ -1,5 +1,12 @@
 # Phrase Desk changelog
 
+## 1.6.20 — 2026-12-02 · Compact settings and input-button feedback
+
+- Put the translation engine first, followed by the profile/auto-translation and chat/bilingual-style rows; keep the token limit and language controls below.
+- Use inline information disclosures for engine, token, language and preset help; retain all existing help text, prompt controls and localization.
+- Enlarge the globe and Aa glyphs on pointer hover or touch press without changing the fixed button footprint or busy spinner.
+- Reuse the existing input pointer handlers for touch/pen feedback; Aa never enters the globe's long-press translation path. No new observer, timer, document listener, chat rendering or settings persistence. Rollback baseline: `530b0aa70c8d03752af5b727a452f93b799c1f35` (1.6.19).
+
 ## 1.6.19 — 2026-12-02 · Expand translation settings on page load
 
 - Start basic translation settings expanded on every page load. Manual disclosure toggles affect only the current UI and do not save settings; advanced settings still start collapsed.

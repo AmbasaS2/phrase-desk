@@ -13,7 +13,7 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 ## 📥 Installation and First Steps
 
-**Current version: 1.6.19.**
+**Current version: 1.6.20.**
 
 1. In SillyTavern, open **Extensions → Install extension** (the option may be under extension management).
 2. Paste `https://github.com/AmbasaS2/phrase-desk`, install, and reload the page.
@@ -52,7 +52,7 @@ Translation caches are separate by source/swipe and target language. Changing la
 
 Set the translation method and related options under **Extensions → Phrase Desk**.
 
-**Translation settings** groups the connection, engine, translation mode, token limit, and language controls. It starts expanded on each page load; you can collapse it for the current session. **Advanced settings** starts collapsed and contains the four extra options and all three prompt editors. The cache controls remain outside these groups.
+**Translation settings** groups the connection, engine, translation mode, token limit, and language controls. It starts expanded on each page load; you can collapse it for the current session. **Advanced settings** starts collapsed and contains the four extra options and all three prompt editors. The information icons reveal or hide help text in place. The cache controls remain outside these groups.
 
 <p align="center">
   <a href="assets/readme/guides/basic.webp"><img src="assets/readme/guides/basic.webp" alt="번역 설정 / Translation settings" width="640" /></a>
@@ -386,7 +386,7 @@ It is a good idea to export important Phrase Notebook and study records as a bac
 
 **Extensions → Phrase Desk**에서 번역 방식과 관련 설정을 조절합니다.
 
-**번역 설정**에는 연결 프로필, 번역 엔진, 번역 방식, 토큰 한도와 언어 설정이 모여 있습니다. 새로고침할 때마다 펼쳐진 상태로 시작하며 사용 중에는 접을 수 있습니다. **고급 설정**은 기본적으로 접혀 있고, 네 가지 추가 옵션과 세 프롬프트 편집기를 포함합니다. 캐시 관리 항목은 두 그룹 바깥에 있습니다.
+**번역 설정**에는 연결 프로필, 번역 엔진, 번역 방식, 토큰 한도와 언어 설정이 모여 있습니다. 새로고침할 때마다 펼쳐진 상태로 시작하며 사용 중에는 접을 수 있습니다. **고급 설정**은 기본적으로 접혀 있고, 네 가지 추가 옵션과 세 프롬프트 편집기를 포함합니다. ⓘ를 누르면 안내가 해당 설정 안에서 펼쳐지고 다시 누르면 닫힙니다. 캐시 관리 항목은 두 그룹 바깥에 있습니다.
 
 <p align="center">
   <a href="assets/readme/guides/basic.webp"><img src="assets/readme/guides/basic.webp" alt="번역 설정 / Translation settings" width="640" /></a>

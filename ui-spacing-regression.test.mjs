@@ -42,3 +42,55 @@ assert.match(
 );
 
 console.log('Phrase Desk UI spacing regression checks passed.');
+
+const setup = indexSource.slice(indexSource.indexOf('function setupSettingsPanel()'), indexSource.indexOf('function setupLanguageControls()'));
+assert.match(setup, /translationRow\.removeClass\('pd-two'\)\.insertBefore\(\$\('#pd-profile'\)\.closest\('\.pd-setting-row'\)\)/);
+assert.match(setup, /\.insertAfter\(\$\('#pd-chat-mode'\)\.closest\('\.pd-setting-row'\)\)/);
+for (const field of ['pd-translation-engine', 'pd-chat-max-tokens', 'pd-target-language']) {
+  assert.ok(setup.includes("setupBasicInlineHelp('" + field + "'"));
+}
+assert.match(indexSource, /const first = document\.getElementById\('pd-translation-engine'\)/);
+assert.match(cssSource, /@media \(hover: hover\) and \(pointer: fine\)\s*\{\s*#pd-input-translate:not\(\.busy\):hover,\s*#pd-study-open:not\(\.busy\):hover\s*\{\s*font-size: 14px !important/);
+assert.match(cssSource, /#pd-input-translate:not\(\.busy\)\.pd-input-pressed,\s*#pd-study-open:not\(\.busy\)\.pd-input-pressed\s*\{\s*font-size: 14px !important/);
+
+const start = indexSource.indexOf("  $(document).off('pointerdown.phraseDeskInputRetranslate')");
+const end = indexSource.indexOf("  $(document).off('pointerdown.phraseDeskMessageRetranslate')", start);
+assert.ok(start >= 0 && end > start);
+const handlers = indexSource.slice(start, end);
+const callbacks = {};
+const doc = {};
+const $ = value => {
+  assert.equal(value, doc);
+  return { off(){return this;}, on(names, selector, callback) {
+    assert.equal(selector, '#pd-input-translate,#pd-study-open');
+    for (const name of names.split(' ')) callbacks[name.split('.')[0]] = callback;
+    return this;
+  }};
+};
+$.Event = (type, event) => ({type,...event});
+let timers = 0, pending = null, translated = 0;
+new Function('$','document','setTimeout','clearTimeout','toggleInputTranslation',
+  'let inputLongPressTimer = null, inputLongPressFired = false, inputBusy = false;\n'+handlers)(
+  $,doc,fn=>{timers++;pending=fn;return timers;},()=>{pending=null;},()=>{translated++;});
+function button(id) {
+  const values = new Set();
+  return {id,classList:{add:v=>values.add(v),remove:v=>values.delete(v),contains:v=>values.has(v)}};
+}
+const aa = button('pd-study-open'), globe = button('pd-input-translate');
+const touch = {originalEvent:{pointerType:'touch'}};
+callbacks.pointerdown.call(aa,touch);
+assert.ok(aa.classList.contains('pd-input-pressed'));
+assert.equal(timers,0);
+callbacks.pointercancel.call(aa);
+assert.ok(!aa.classList.contains('pd-input-pressed'));
+callbacks.pointerdown.call(globe,touch);
+assert.ok(globe.classList.contains('pd-input-pressed'));
+assert.equal(timers,1);
+pending();
+assert.equal(translated,1);
+callbacks.pointerup.call(globe);
+assert.ok(!globe.classList.contains('pd-input-pressed'));
+assert.equal(pending,null);
+callbacks.pointerdown.call(aa,{originalEvent:{pointerType:'mouse'}});
+assert.ok(!aa.classList.contains('pd-input-pressed'));
+assert.equal(timers,1);

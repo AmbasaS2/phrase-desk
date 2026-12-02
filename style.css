@@ -47,22 +47,16 @@
 }
 #phrase-desk-settings textarea.text_pole { resize: vertical !important; }
 
-/* Keep translation selectors and their hints together; match existing theme-owned fields. */
-#phrase-desk-settings .pd-translation-controls-row { align-items: start !important; }
-#phrase-desk-settings .pd-translation-controls-row .pd-setting-help {
-  display: block !important;
-  margin: 5px 0 0 !important;
-  padding-bottom: 0 !important;
-  align-self: auto !important;
+/* The engine and token controls occupy their own full-width rows. */
+#phrase-desk-settings .pd-inline-help-heading {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  margin: 0 0 4px !important;
 }
-#phrase-desk-settings .pd-setting-help.pd-language-help {
-  margin: -3px 0 12px !important;
-  padding-bottom: 0 !important;
-}
-@media (max-width: 600px) {
-  #phrase-desk-settings .pd-translation-controls-row {
-    grid-template-columns: minmax(0, 1fr) !important;
-  }
+#phrase-desk-settings .pd-inline-help-heading > label {
+  margin: 0 !important;
 }
 #phrase-desk-settings #pd-chat-max-tokens {
   font-variant-numeric: tabular-nums !important;
@@ -112,7 +106,20 @@
   cursor:pointer !important;
   -webkit-tap-highlight-color:transparent !important;
 }
-.pd-input-btn:hover { background:rgba(128,128,128,.10) !important; opacity:1 !important; }
+/* Enlarge only the glyph; the fixed button footprint and busy spinner stay unchanged. */
+@media (hover: hover) and (pointer: fine) {
+  #pd-input-translate:not(.busy):hover,
+  #pd-study-open:not(.busy):hover {
+    font-size: 14px !important;
+    opacity: 1 !important;
+  }
+}
+#pd-input-translate:not(.busy).pd-input-pressed,
+#pd-study-open:not(.busy).pd-input-pressed {
+  font-size: 14px !important;
+  opacity: 1 !important;
+}
+
 .pd-input-btn.pd-aa { font-weight:400 !important; letter-spacing:-.03em !important; }
 .pd-input-btn.busy { opacity:.42 !important; pointer-events:none !important; }
 
@@ -2005,24 +2012,56 @@ html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur.pd-blur-revealed {
 #phrase-desk-settings .pd-translation-preset-row {
   position: relative;
 }
-#phrase-desk-settings .pd-prompt-help > summary {
-  cursor: pointer;
-  list-style: none;
-  padding: 3px 6px;
+/* The same information control is used beside every settings label. */
+#phrase-desk-settings .pd-inline-help-toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  flex: 0 0 20px !important;
+  width: 20px !important;
+  min-width: 20px !important;
+  height: 20px !important;
+  min-height: 20px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: inherit !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  opacity: .78;
 }
-#phrase-desk-settings .pd-prompt-help > summary::-webkit-details-marker {
-  display: none;
+#phrase-desk-settings .pd-inline-help-toggle:hover,
+#phrase-desk-settings .pd-inline-help-toggle[aria-expanded="true"] {
+  opacity: 1;
 }
-#phrase-desk-settings .pd-prompt-help > p {
-  position: absolute;
-  inset-inline: 0;
-  z-index: 2;
-  margin: 0;
-  padding: 8px;
-  background: var(--SmartThemeBlurTintColor);
-  color: var(--SmartThemeBodyColor);
-  border: 1px solid var(--SmartThemeBorderColor);
-  border-radius: 4px;
+#phrase-desk-settings .pd-inline-help-toggle:focus-visible {
+  outline: 1px solid currentColor !important;
+  outline-offset: 1px;
+}
+#phrase-desk-settings .pd-inline-help-body {
+  display: block !important;
+  position: static !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 4px 0 7px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  opacity: .75 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+#phrase-desk-settings .pd-inline-help-body[hidden] {
+  display: none !important;
 }
 #phrase-desk-settings .pd-translation-preset-row .pd-preset-top-actions {
   display: flex !important;

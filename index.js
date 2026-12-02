@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.19";
+const PD_VERSION = "1.6.20";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -4995,7 +4995,7 @@ function setTextArea(el, value) {
 
 // Group the existing basic translation controls without recreating any fields.
 function setupBasicTranslationSettingsGroup() {
-  const first = document.getElementById('pd-profile')?.closest('.pd-setting-row');
+  const first = document.getElementById('pd-translation-engine')?.closest('.pd-setting-row');
   const last = document.querySelector('#phrase-desk-settings .pd-language-help');
   if (!first || !last || first.parentElement !== last.parentElement || first.closest('.pd-basic-translation-group')) return;
   const rows = [];
@@ -5098,7 +5098,7 @@ function setupAdvancedSettingsGroup() {
     body.hidden = collapsed;
     toggle.setAttribute('aria-expanded', String(!collapsed));
     arrow.className = 'fa-solid ' + (collapsed ? 'fa-chevron-down' : 'fa-chevron-up');
-    if (collapsed) body.querySelectorAll('.pd-prompt-help[open]').forEach(help => { help.open = false; });
+    if (collapsed) body.querySelectorAll('.pd-inline-help-toggle[aria-expanded="true"]').forEach(button => setInlineHelpExpanded(button, false));
   }
   toggle.addEventListener('click', () => setCollapsed(!body.hidden));
   setCollapsed(true);
@@ -5190,16 +5190,48 @@ function openExpandedPrompt(editor, selectorId, title, opener) {
 function promptLibraryHelp(input) {
   const direction = input ? '입력은 학습 언어로 번역해요.' : '출력은 번역 언어로 번역해요.';
   const label = input ? '입력 번역 프롬프트 안내' : '출력 번역 프롬프트 안내';
-  return `<details class="pd-prompt-help"><summary aria-label="${esc(pdT(label))}">ⓘ</summary><p>${esc(pdT('기본 프롬프트는 읽기 전용이에요. 새 프롬프트로 저장하면 표현 지침을 자유롭게 바꿀 수 있고, 목록에서 기본값으로 돌아갈 수 있어요.'))} ${esc(pdT('커스텀은 기본 표현 지침을 대체해 번역의 정확성, 말투, 자연스러움이 달라질 수 있어요.'))} ${esc(pdT(direction))} ${esc(pdT('번역 언어와 필수 형식은 자동으로 보호돼요. 기존 언어 변수는 계속 작동하며 새로 입력할 필요는 없어요.'))}</p></details>`;
+  const id = input ? 'pd-input-prompt-help' : 'pd-output-prompt-help';
+  return {
+    toggle: `<button type="button" class="pd-inline-help-toggle" aria-label="${esc(pdT(label))}" aria-controls="${id}" aria-expanded="false">ⓘ</button>`,
+    content: `<p id="${id}" class="pd-inline-help-body" hidden>${esc(pdT('기본 프롬프트는 읽기 전용이에요. 새 프롬프트로 저장하면 표현 지침을 자유롭게 바꿀 수 있고, 목록에서 기본값으로 돌아갈 수 있어요.'))} ${esc(pdT('커스텀은 기본 표현 지침을 대체해 번역의 정확성, 말투, 자연스러움이 달라질 수 있어요.'))} ${esc(pdT(direction))} ${esc(pdT('번역 언어와 필수 형식은 자동으로 보호돼요. 기존 언어 변수는 계속 작동하며 새로 입력할 필요는 없어요.'))}</p>`,
+  };
 }
 
-function bindPromptLibraryHelp(row) {
-  row.find('.pd-prompt-help').on('keydown', function (event) {
-    if (event.key !== 'Escape' || !this.open) return;
-    this.open = false;
-    this.querySelector('summary')?.focus();
+function setInlineHelpExpanded(button, expanded) {
+  const content = document.getElementById(button.getAttribute('aria-controls'));
+  if (!content) return;
+  content.hidden = !expanded;
+  button.setAttribute('aria-expanded', String(expanded));
+}
+
+function bindInlineSettingsHelp(row) {
+  row.find('.pd-inline-help-toggle').on('click', function () {
+    setInlineHelpExpanded(this, this.getAttribute('aria-expanded') !== 'true');
+  }).on('keydown', function (event) {
+    if (event.key !== 'Escape' || this.getAttribute('aria-expanded') !== 'true') return;
+    setInlineHelpExpanded(this, false);
     event.stopPropagation();
   });
+}
+
+// Bind one existing setting label to its in-flow help text without changing the field.
+function setupBasicInlineHelp(inputId, help, helpId) {
+  const input = document.getElementById(inputId);
+  const label = input?.parentElement?.querySelector('label');
+  if (!label || !help.length) return;
+  const heading = document.createElement('div');
+  heading.className = 'pd-inline-help-heading';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'pd-inline-help-toggle';
+  button.textContent = 'ⓘ';
+  button.setAttribute('aria-label', label.textContent.trim());
+  button.setAttribute('aria-controls', helpId);
+  button.setAttribute('aria-expanded', 'false');
+  help.attr('id', helpId).addClass('pd-inline-help-body').prop('hidden', true);
+  label.before(heading);
+  heading.append(label, button);
+  bindInlineSettingsHelp($(heading));
 }
 
 function setupInputTranslationPromptLibrary() {
@@ -5212,14 +5244,16 @@ function setupInputTranslationPromptLibrary() {
     label(title) + '" aria-label="' + label(title) + '"><i class="fa-solid ' + icon +
     '" aria-hidden="true"></i></button>';
 
+  const help = promptLibraryHelp(true);
   // Match the built-in SillyTavern theme controls: top actions, selector + save/save-as, editor.
   row.html([
-    '<div class="pd-preset-heading"><div class="pd-preset-title"><label for="pd-input-preset-select">', label('입력 번역 프롬프트'), '</label>', promptLibraryHelp(true), '</div>',
+    '<div class="pd-preset-heading"><div class="pd-preset-title"><label for="pd-input-preset-select">', label('입력 번역 프롬프트'), '</label>', help.toggle, '</div>',
     '<div class="pd-preset-top-actions">',
       iconButton('pd-input-preset-export', 'fa-file-export', '프롬프트 내보내기', true),
       iconButton('pd-input-preset-import', 'fa-file-import', '프롬프트 가져오기', true),
       iconButton('pd-input-preset-delete', 'fa-trash', '프롬프트 삭제', true),
     '</div></div>',
+    help.content,
     '<div class="pd-preset-selection">',
       '<select id="pd-input-preset-select" class="margin0"></select>',
       iconButton('pd-input-preset-save', 'fa-floppy-disk', '저장'),
@@ -5233,7 +5267,7 @@ function setupInputTranslationPromptLibrary() {
   ].join(''));
 
   const selector = $('#pd-input-preset-select');
-  bindPromptLibraryHelp(row);
+  bindInlineSettingsHelp(row);
   const editor = $('#pd-input-global-prompt');
   let viewedId = activeInputTranslationPromptId(settings);
   const savedEntry = id => inputTranslationPresets(settings).find(item => item.id === id);
@@ -5445,14 +5479,16 @@ function setupTranslationPromptLibrary() {
     label(title) + '" aria-label="' + label(title) + '"><i class="fa-solid ' + icon +
     '" aria-hidden="true"></i></button>';
 
+  const help = promptLibraryHelp(false);
   // Match the built-in SillyTavern theme controls: top actions, selector + save/save-as, editor.
   row.html([
-    '<div class="pd-preset-heading"><div class="pd-preset-title"><label for="pd-preset-select">', label('출력 번역 프롬프트'), '</label>', promptLibraryHelp(false), '</div>',
+    '<div class="pd-preset-heading"><div class="pd-preset-title"><label for="pd-preset-select">', label('출력 번역 프롬프트'), '</label>', help.toggle, '</div>',
     '<div class="pd-preset-top-actions">',
       iconButton('pd-preset-export', 'fa-file-export', '프롬프트 내보내기', true),
       iconButton('pd-preset-import', 'fa-file-import', '프롬프트 가져오기', true),
       iconButton('pd-preset-delete', 'fa-trash', '프롬프트 삭제', true),
     '</div></div>',
+    help.content,
     '<div class="pd-preset-selection">',
       '<select id="pd-preset-select" class="margin0"></select>',
       iconButton('pd-preset-save', 'fa-floppy-disk', '저장'),
@@ -5466,7 +5502,7 @@ function setupTranslationPromptLibrary() {
   ].join(''));
 
   const selector = $('#pd-preset-select');
-  bindPromptLibraryHelp(row);
+  bindInlineSettingsHelp(row);
   const editor = $('#pd-global-prompt');
   let viewedId = activeTranslationPromptId(settings);
   const savedEntry = id => translationPromptPresets(settings).find(item => item.id === id);
@@ -5704,15 +5740,21 @@ function setupSettingsPanel() {
   ($('#extensions_settings2').length ? $('#extensions_settings2') : $('#extensions_settings')).append(html);
   setupInputTranslationPromptLibrary();
   setupTranslationPromptLibrary();
-  // Keep each translation setting with its own description, using the existing two-column layout.
-  const translationRow = $('#pd-translation-engine').closest('.pd-setting-row').addClass('pd-translation-controls-row');
-  translationRow.children('.pd-setting-help').appendTo(translationRow.children('div').first());
-  translationRow.append($('<div>', { class:'pd-translation-token-field' }).append(
+  // Reorder the existing localized fields once at mount; no additional render hooks.
+  const translationRow = $('#pd-translation-engine').closest('.pd-setting-row');
+  const engineHelp = translationRow.children('.pd-setting-help');
+  engineHelp.appendTo(translationRow.children('div').first());
+  translationRow.removeClass('pd-two').insertBefore($('#pd-profile').closest('.pd-setting-row'));
+  const tokenHelp = $('<div>', { class:'pd-setting-help', text:pdT('모델의 출력 한도를 넘어서면 번역 요청이 실패할 수 있습니다.') });
+  $('<div>', { class:'pd-setting-row pd-translation-token-field' }).append(
     $('<label>', { for:'pd-chat-max-tokens', text:pdT('채팅 번역 최대 출력 토큰') }),
     $('<input>', { id:'pd-chat-max-tokens', class:'text_pole', type:'number', min:256, max:32768, step:1, inputmode:'numeric' }),
-    $('<div>', { class:'pd-setting-help', text:pdT('모델의 출력 한도를 넘어서면 번역 요청이 실패할 수 있습니다.') })
-  ));
-  $('#pd-target-custom').next('.pd-setting-help').addClass('pd-language-help');
+    tokenHelp
+  ).insertAfter($('#pd-chat-mode').closest('.pd-setting-row'));
+  const languageHelp = $('#pd-target-custom').next('.pd-setting-help').addClass('pd-language-help');
+  setupBasicInlineHelp('pd-translation-engine', engineHelp, 'pd-engine-help');
+  setupBasicInlineHelp('pd-chat-max-tokens', tokenHelp, 'pd-token-help');
+  setupBasicInlineHelp('pd-target-language', languageHelp, 'pd-language-help');
   // Character-specific prompts retain their existing automatic save indicator.
   const initialStatus = pdT('자동 저장됨 ✓');
   $('<div>',{ class:'pd-prompt-actions pd-char-prompt-actions' })
@@ -9944,7 +9986,10 @@ function setupDelegates(){
     }
   });
 
-  $(document).off('pointerdown.phraseDeskInputRetranslate').on('pointerdown.phraseDeskInputRetranslate', '#pd-input-translate', function(e){
+  $(document).off('pointerdown.phraseDeskInputRetranslate').on('pointerdown.phraseDeskInputRetranslate', '#pd-input-translate,#pd-study-open', function(e){
+    const pointerType = e.originalEvent?.pointerType || e.pointerType;
+    if (pointerType === 'touch' || pointerType === 'pen') this.classList.add('pd-input-pressed');
+    if (this.id !== 'pd-input-translate') return;
     clearTimeout(inputLongPressTimer);
     inputLongPressFired = false;
     if (inputBusy || this.classList.contains('busy')) return;
@@ -9954,8 +9999,9 @@ function setupDelegates(){
       toggleInputTranslation($.Event('click', { target: btn }), true);
     }, 650);
   });
-  $(document).off('pointerup.phraseDeskInputRetranslate pointercancel.phraseDeskInputRetranslate pointerleave.phraseDeskInputRetranslate').on('pointerup.phraseDeskInputRetranslate pointercancel.phraseDeskInputRetranslate pointerleave.phraseDeskInputRetranslate', '#pd-input-translate', function(){
-    clearTimeout(inputLongPressTimer);
+  $(document).off('pointerup.phraseDeskInputRetranslate pointercancel.phraseDeskInputRetranslate pointerleave.phraseDeskInputRetranslate').on('pointerup.phraseDeskInputRetranslate pointercancel.phraseDeskInputRetranslate pointerleave.phraseDeskInputRetranslate', '#pd-input-translate,#pd-study-open', function(){
+    this.classList.remove('pd-input-pressed');
+    if (this.id === 'pd-input-translate') clearTimeout(inputLongPressTimer);
   });
   $(document).off('pointerdown.phraseDeskMessageRetranslate').on('pointerdown.phraseDeskMessageRetranslate', '.pd-message-translate-btn', function(e){
     clearTimeout(messageLongPressTimer);
