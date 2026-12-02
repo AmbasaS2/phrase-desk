@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.22 — 2026-12-02 · Refine two error and warning messages
+
+- Update the connection-service-unavailable and partial-translation notifications in all five supported locales.
+- Retain the custom-language-name warning, notification conditions and all existing translation behavior.
+- Rollback baseline: `094a2dfa1dc2791780f6e47833f8224dd0c09d29` (1.6.21).
+
 ## 1.6.21 — 2026-12-02 · Refine toast messages
 
 - Update the nine requested translation and correction messages, preserving both automatic-translation notifications and the existing error/warning conditions.

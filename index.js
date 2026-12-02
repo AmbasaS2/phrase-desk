@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.21";
+const PD_VERSION = "1.6.22";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -1333,7 +1333,7 @@ function refreshProfileOptions() {
 }
 function requireProfile() {
   if (!settings.profile) { toast(pdT('연결 프로필을 먼저 선택해주세요.'), 'warn'); return false; }
-  if (!ctx?.ConnectionManagerRequestService?.sendRequest) { toast(pdT('Connection Manager를 찾지 못했습니다.'), 'error'); return false; }
+  if (!ctx?.ConnectionManagerRequestService?.sendRequest) { toast(pdT('연결 프로필을... 못 찾겠어요...'), 'error'); return false; }
   return true;
 }
 function extractAIText(res) {
@@ -7087,7 +7087,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
         rawResult = joinCanonicalAIChunkResponses(aiChunks, received);
         logDebug({ type:'chat-long-split', pieces:aiChunks.length, failedParts, sourceLength:sourceForPrompt.length });
         if (failedParts && !controller?.signal?.aborted) {
-          toast(pdT('긴 메시지의 일부 구간을 번역하지 못했습니다. 받은 번역 결과는 유지합니다.'), 'warn');
+          toast(pdT('긴 메시지의 일부 구간을 번역하지 못했습니다. 받은 번역 결과라도 유지할게요. 죄송합니다...'), 'warn');
         }
       }
     }
