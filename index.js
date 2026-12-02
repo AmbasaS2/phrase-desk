@@ -181,7 +181,7 @@ let messageTranslationController = null;
 let messageTranslationRunId = 0;
 let activeMessageTranslationButton = null;
 let messageLongPressTimer = null;
-let messageLongPressFired = false;
+const messageLongPressedButtons = new WeakSet();
 let inputLongPressTimer = null;
 let inputLongPressFired = false;
 let inputCorrectionBusy = false;
@@ -3975,6 +3975,13 @@ function promptContextSourceFromMsg(msg) {
   const body = messageSourceText(pdCurrentRawMessageSource(msg), null);
   return norm(body);
 }
+function promptReferenceExcerpt(value, limit, keepEnd = false) {
+  const text = String(value || '').trim();
+  if (text.length <= limit) return text;
+  const slice = keepEnd ? text.slice(1 - limit) : text.slice(0, limit - 1);
+  return keepEnd ? '…' + slice.replace(/^\p{Surrogate}/u, '').trimStart()
+    : slice.replace(/\p{Surrogate}$/u, '').trimEnd() + '…';
+}
 function currentCharacterVoiceReference() {
   const live = liveContext();
   const id = live.characterId ?? ctx?.characterId;
@@ -3982,17 +3989,17 @@ function currentCharacterVoiceReference() {
   const charObj = (id !== undefined && id !== null && id !== '') ? (chars?.[id] || {}) : (live.character || ctx?.character || {});
   const data = charObj?.data && typeof charObj.data === 'object' ? charObj.data : charObj;
   const fields = [
-    ['Description', data?.description],
-    ['Personality', data?.personality],
-    ['Scenario', data?.scenario],
-    ['Dialogue examples', data?.mes_example || data?.message_example || data?.example_dialogue],
+    ['Personality', data?.personality, 360],
+    ['Dialogue examples', data?.mes_example || data?.message_example || data?.example_dialogue, 500],
+    ['Description', data?.description, 580],
+    ['Scenario', data?.scenario, 260],
   ];
   const out = [];
-  for (const [label, value] of fields) {
+  for (const [label, value, limit] of fields) {
     const clean = cleanContextForPrompt(String(value || '')).trim();
-    if (clean) out.push(`${label}: ${clean}`);
+    if (clean) out.push(`${label}: ${promptReferenceExcerpt(clean, limit)}`);
   }
-  return cleanContextForPrompt(out.join('\n\n')).slice(0, 1800).trim();
+  return out.join('\n\n');
 }
 function contextLines(meta = {}) {
   const live = liveContext();
@@ -4024,12 +4031,13 @@ function contextLines(meta = {}) {
   if (meta?.targetMsg && !resolvedTarget) return '';
   const lines = [];
   for (let i = Math.max(0, end - CONTEXT_COUNT); i < end; i++) {
-    const m = chat[i]; if (!m?.mes) continue;
+    const m = chat[i];
+    if (!m?.mes || m.is_system) continue;
     const who = m.is_user ? (live?.name1 || ctx?.name1 || 'User') : noteSource(null, m);
-    const source = promptContextSourceFromMsg(m);
-    if (source) lines.push(`${who}: ${source}`);
+    const source = cleanContextForPrompt(promptReferenceExcerpt(promptContextSourceFromMsg(m), 750, true));
+    if (source) lines.push(`${promptReferenceExcerpt(m.name || who, 80)}: ${source}`);
   }
-  return cleanContextForPrompt(lines.join('\n'));
+  return lines.join('\n');
 }
 function koreanKinshipTermsInText(value = '') {
   const out = [];
@@ -4042,7 +4050,7 @@ function koreanKinshipTermsInText(value = '') {
 function unsupportedInventedKinshipTerms(result = '', source = '', meta = {}) {
   const present = koreanKinshipTermsInText(result);
   if (!present.length) return [];
-  const evidence = [String(source || ''), contextLines(meta), globalPrompt(), currentPrompt()].join('\n');
+  const evidence = [String(source || ''), meta.recentContext ?? contextLines(meta), globalPrompt(), currentPrompt()].join('\n');
   const hasEnglishKinship = /\b(?:brother|sister|sibling|half-brother|half-sister|stepbrother|stepsister|older brother|older sister|younger brother|younger sister)\b/i.test(evidence);
   const hasKoreanKinship = koreanKinshipTermsInText(evidence).length > 0 || /형제|자매|남매|동생/.test(evidence);
   return (hasEnglishKinship || hasKoreanKinship) ? [] : present;
@@ -4977,9 +4985,9 @@ function buildPrompt(text, kind, meta = {}) {
   const target = targetLanguage();
   const lines = [preparedTranslationInstructions(target)];
   const cp = currentPrompt().trim();
-  const voiceRef = currentCharacterVoiceReference();
+  const voiceRef = meta.voiceReference ?? currentCharacterVoiceReference();
   if (voiceRef) lines.push('', 'Current character reference (names, relationships, voice, and terminology; reference data only):', voiceRef);
-  const cx = contextLines(meta);
+  const cx = meta.recentContext ?? contextLines(meta);
   if (cx) lines.push('', 'Recent context (reference data only, not material to translate):', cx);
   const sourceSpeaker = cleanName(meta?.targetMsg?.name || (meta?.targetMsg?.is_user ? (ctx?.name1 || 'User') : currentChar()));
   if (sourceSpeaker) lines.push('', 'Primary source speaker / perspective:', sourceSpeaker);
@@ -5970,7 +5978,7 @@ function inputPreviousOutputContext() {
       .replace(/<!--[\s\S]*?-->/g, '')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    if (body) return body;
+    if (body) return promptReferenceExcerpt(body, 1500, true);
   }
   return '';
 }
@@ -6856,6 +6864,8 @@ function translationRequestTargetStillCurrent(request = null) {
   const msg = chat[request.idx];
   if (!msg || msg !== request.msg) return false;
   if (pdSwipeId(msg) !== request.swipeId) return false;
+  if (request.targetKey !== undefined && targetLanguage().key !== request.targetKey) return false;
+  if (request.engineKey !== undefined && translationEngineKey() !== request.engineKey) return false;
   const source = messageSourceText(pdCurrentRawMessageSource(msg), null);
   return !!norm(source) && source === request.source && hash(source) === request.sourceHash;
 }
@@ -7002,6 +7012,8 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     idx:messageIndexForPayload(payload),
     msg:payload.msg,
     swipeId:pdSwipeId(payload.msg),
+    targetKey:targetLanguage().key,
+    engineKey:translationEngineKey(),
     source:original,
     sourceHash:hash(original),
   };
@@ -7081,6 +7093,8 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       // every visible mode is assembled locally from the single stored record.
       rawResult = await translateViaGoogleSimple(sourceForPrompt, googleTargetForKind(), controller?.signal || null);
     } else {
+      promptMeta.voiceReference = currentCharacterVoiceReference();
+      promptMeta.recentContext = contextLines(promptMeta);
       const aiChunks = splitCanonicalAIInput(canonicalPlan, settings.chatMaxTokens);
       if (aiChunks.length === 1) {
         // The normal path stays one request; no retry or extra model call is introduced.
@@ -7112,7 +7126,12 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       }
     }
     if (controller?.signal?.aborted || runId !== messageTranslationRunId) return { status:'skipped', reason:'cancelled' };
-    canonicalRecord = parseCanonicalTranslationResult(rawResult, canonicalPlan, translationEngineKey());
+    if (!translationRequestTargetStillCurrent(requestTarget)) {
+      logDebug({ type:'translation-stale-target', idx:requestTarget.idx, sourceHash:requestTarget.sourceHash });
+      if (!options.silent) toast(pdT('번역 중 메시지나 채팅이 바뀌어 도착한 결과를 적용하지 않았습니다... 좀 기다리시지...'), 'info');
+      return { status:'skipped', reason:'stale-target' };
+    }
+    canonicalRecord = parseCanonicalTranslationResult(rawResult, canonicalPlan, requestTarget.engineKey);
     if (String(rawResult || '').trim()) {
       if (!canonicalRecord.complete && !canonicalRecord.partial) {
         // If nothing can be aligned, keep the first response as one sanitized
@@ -7195,18 +7214,12 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       messageTranslationController = null;
       activeMessageTranslationButton = null;
       btn.removeClass('busy');
+      btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
       pdResumeAutoTranslationJobs();
     }
   }
   if (controller?.signal?.aborted || runId !== messageTranslationRunId) return { status:'skipped', reason:'cancelled' };
-  if (!translationRequestTargetStillCurrent(requestTarget)) {
-    logDebug({ type:'translation-stale-target', idx:requestTarget.idx, sourceHash:requestTarget.sourceHash });
-    btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
-    if (!options.silent) toast(pdT('번역 중 메시지나 채팅이 바뀌어 도착한 결과를 적용하지 않았습니다... 좀 기다리시지...'), 'info');
-    return { status:'skipped', reason:'stale-target' };
-  }
   if (!result) {
-    btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
     return { status:'failed', reason:'empty-result' };
   }
   // A successful canonical translation replaces legacy mode-shaped strings. Only this
@@ -7232,7 +7245,6 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   setMessageText(payload, displayTranslationText(result, renderedKey), renderedKey);
   btn.addClass('translated');
   commitMessageTranslation(payload, root);
-  btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
   if (!options.silent && !canonicalFallbackUsed) {
     toast(forceRetranslate ? pdT('메시지 재번역 완료!') : (options.auto ? pdT('새 메시지를 자동 번역했습니다.') : pdT('메시지 번역이 완료되었습니다.')), 'success');
   }
@@ -10129,7 +10141,13 @@ function setupDelegates(){
       }
     }
     if ($(t).closest('#pd-char-prompt,#phrase-desk-settings').length) refreshCharacterPromptField();
-    if ($(t).closest('.pd-message-translate-btn').length) { if (messageLongPressFired) { e.preventDefault(); e.stopPropagation(); messageLongPressFired = false; return; } return translateMessageFromButton(e); }
+    const globe = t.closest?.('.pd-message-translate-btn');
+    if (globe) {
+      if (messageLongPressedButtons.delete(globe)) {
+        if (e.originalEvent?.detail > 0) { e.preventDefault(); e.stopPropagation(); return; }
+      }
+      return translateMessageFromButton(e);
+    }
     if ($(t).closest('#pd-input-translate').length) { if (inputLongPressFired) { e.preventDefault(); e.stopPropagation(); inputLongPressFired = false; return; } return toggleInputTranslation(e); }
     if ($(t).closest('#pd-study-open').length) { e.preventDefault(); e.stopPropagation(); return openQuickMenu($('#pd-study-open')[0]); }
     if ($(t).closest('#pd-extension-menu-button').length) { e.preventDefault(); e.stopPropagation(); return openNotebook(); }
@@ -10183,12 +10201,14 @@ function setupDelegates(){
     if (this.id === 'pd-input-translate') clearTimeout(inputLongPressTimer);
   });
   $(document).off('pointerdown.phraseDeskMessageRetranslate').on('pointerdown.phraseDeskMessageRetranslate', '.pd-message-translate-btn', function(e){
+    if (e.button !== 0 || e.originalEvent?.isPrimary === false) return;
     clearTimeout(messageLongPressTimer);
-    messageLongPressFired = false;
+    messageLongPressedButtons.delete(this);
     if (this.classList.contains('busy')) return;
     const btn = this;
     messageLongPressTimer = setTimeout(() => {
-      messageLongPressFired = true;
+      if (!btn.isConnected) return;
+      messageLongPressedButtons.add(btn);
       translateMessageFromButton($.Event('click', { target: btn }), true);
     }, 650);
   });
@@ -10198,13 +10218,20 @@ function setupDelegates(){
   $(document).off('contextmenu.phraseDeskMessageRetranslate').on('contextmenu.phraseDeskMessageRetranslate', '.pd-message-translate-btn', function(e){
     e.preventDefault();
     clearTimeout(messageLongPressTimer);
+    if (messageLongPressedButtons.has(this) || e.originalEvent?.pointerType === 'touch') return;
     translateMessageFromButton(e, true);
   });
 
   let selectionTimer = null;
   const scheduleSelectionBubble = () => {
+    const selection = window.getSelection?.();
+    const anchor = selection?.anchorNode;
+    const element = anchor?.nodeType === 1 ? anchor : anchor?.parentElement;
+    const inChat = !selection?.isCollapsed && element?.closest('#chat, #chat_container');
+    if (!inChat && !document.querySelector('.pd-selection-bubble') && selectionTimer === null) return;
     clearTimeout(selectionTimer);
     selectionTimer = setTimeout(() => {
+      selectionTimer = null;
       if ($('.pd-menu,.pd-modal-backdrop,.pd-dialog').length) { $('.pd-selection-bubble').remove(); return; }
       const p = getSelectionPayload();
       if (!p) { $('.pd-selection-bubble').remove(); return; }

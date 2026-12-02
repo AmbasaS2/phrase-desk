@@ -44,6 +44,24 @@ test('input prompt uses dedicated default and target study language; output stay
  assert.ok(output.includes('Phrase Desk mandatory output contract:'));
 });
 
+test('recent context is bounded and keeps the latest address without hiding character voice', () => {
+  const api = loadPhraseDesk({seed:{studyLanguage:'en',targetLanguage:'ko'}});
+  const long = 'Old scenery. '.repeat(350);
+  api.context.characters[0] = {data:{
+    description:long, personality:'Dry but respectful.', mes_example:'“Yes, Captain.”',
+  }};
+  const last = {mes:long + ' “Call me Captain in public.”', name:'Vale', is_user:false};
+  api.context.chat.push({mes:'System-only data',is_system:true}, last);
+  const outputReference = api.contextLines();
+  assert.ok(outputReference.length <= 832);
+  assert.match(outputReference, /Call me Captain in public/);
+  assert.doesNotMatch(outputReference, /System-only data/);
+  assert.ok(api.inputPreviousOutputContext().length <= 1500);
+  assert.match(api.inputPreviousOutputContext(), /Call me Captain in public/);
+  assert.match(api.currentCharacterVoiceReference(), /Dry but respectful[\s\S]*“Yes, Captain\.”/);
+  assert.equal(api.contextLines({targetIndex:1,targetMsg:last}), '');
+});
+
 test('input named prompts persist independently across save, reload, and deletion',()=>{
  const settings={translationPrompt:'KEEP OUTPUT',translationPresets:[{id:'custom-1',name:'Output',text:'KEEP OUTPUT'}],activeTranslationPresetId:'custom-1'};
  migrateInputTranslationPresets(settings,DEFAULT_INPUT_TRANSLATION_PROMPT);
