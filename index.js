@@ -8463,8 +8463,6 @@ async function openNotebook() {
     if (this.classList.contains('pd-star')) {
       note.favorite = !note.favorite;
       this.setAttribute('aria-pressed', String(note.favorite));
-      this.querySelector('i').classList.toggle('fa-solid', note.favorite);
-      this.querySelector('i').classList.toggle('fa-regular', !note.favorite);
       const isFavoriteFilter = $('#pd-note-status-filter').val() === 'starred';
       if (isFavoriteFilter) document.getElementById('pd-search')?.focus();
       saveLearningData();
@@ -8620,7 +8618,7 @@ function card(n, pair, options){
   const language = pair.language.startsWith('custom:') && n.languageName || options.languageLabel(pair.language);
   const meaningLanguage = pair.meaningLanguage.startsWith('custom:') && n.meaningLanguageName || options.languageLabel(pair.meaningLanguage);
   return `<article class="pd-note" data-id="${esc(n.id)}">
-    <div class="pd-top"><b dir="auto">${esc(n.text || n.expression || '')}</b><button type="button" class="pd-star pd-card-btn" title="${options.favorite}" aria-label="${options.favorite}" aria-pressed="${!!n.favorite}"><i aria-hidden="true" class="${n.favorite?'fa-solid':'fa-regular'} fa-star"></i></button></div>
+    <div class="pd-top"><b dir="auto">${esc(n.text || n.expression || '')}</b><button type="button" class="pd-star pd-card-btn" title="${options.favorite}" aria-label="${options.favorite}" aria-pressed="${!!n.favorite}"><i aria-hidden="true" class="fa-solid fa-star"></i></button></div>
     <div class="pd-meaning" dir="auto">${esc(n.meaning || n.meaningKo || options.noMeaning)}</div>
     <div class="pd-note-meta"><span class="pd-note-languages">${esc(language)} → ${esc(meaningLanguage)}</span>${sources.length?`<span class="pd-source">${options.source} · ${esc(sources.join(', '))}</span>`:''}${(n.tags||[]).length?`<div class="pd-tags">${n.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}</div>
     ${contextHtml}

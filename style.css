@@ -2842,7 +2842,11 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   height: 32px;
   font-size: 15px !important;
 }
-.pd-notebook .pd-note .pd-star[aria-pressed="true"] { color: var(--pd-notebook-accent) !important; }
+.pd-notebook .pd-note .pd-star[aria-pressed="true"] i { color: var(--pd-notebook-accent); }
+.pd-notebook .pd-note .pd-star[aria-pressed="false"] i {
+  color: transparent;
+  -webkit-text-stroke: 1px var(--pd-muted);
+}
 .pd-notebook .pd-note .pd-meaning {
   margin: 0 0 6px !important;
   color: var(--pd-ink) !important;
