@@ -13,7 +13,7 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 ## 📥 Installation and First Steps
 
-**Current version: 1.6.26.**
+**Current version: 1.6.27.**
 
 1. In SillyTavern, open **Extensions → Install extension** (the option may be under extension management).
 2. Paste `https://github.com/AmbasaS2/phrase-desk`, install, and reload the page.
@@ -211,7 +211,7 @@ Open the Phrase Notebook from either of these locations:
 
 The `Aa` menu also provides direct access to **Save Expression · Find Repeated Expressions · Quiz · AI Answer Practice · Previous Study Sheets**.
 
-In the notebook, select the three-line button beside search to open the collection and study menu directly below it without moving the list. Filter by status, language, or favorites. The notebook shows up to 50 expressions per page, and search and result counts cover all matching expressions. Open the context on one card or expand all contexts on the current page.
+In the notebook, select the three-line button beside search to open the collection and study menu directly below it without moving the list. Use the status sidebar on wider screens, or the status selector below search on narrow screens. Filter by language or favorites as needed. The notebook shows up to 50 expressions per page, and search and result counts cover all matching expressions. Open the context on one card or expand all contexts on the current page.
 
 **Phrase Desk Settings**
 
@@ -313,7 +313,8 @@ You can retake only the expressions in the wrong-answer notebook. Individual wro
 | **Connection Profile Translation** | Uses the selected profile when translating a message or input. |
 | **Quick Google Translation** | Does not use a Connection Profile or model API for message and input-box translation. |
 | **Input Correction Before Sending** | Uses the selected Connection Profile to correct a sentence in your selected study language. |
-| **Save Expression · Add Vocabulary Directly** | Does not use an API. |
+| **Save Expression · Add Vocabulary Directly** | Does not use a model API. |
+| **Explore Expression** | Uses the selected Connection Profile once to explain the selected expression in context. Saving the result creates no additional model request. |
 | **Save Correction Result** | Creates no additional request when saving. |
 | **AI Vocabulary Editing** | Uses the selected Connection Profile to fill empty fields. |
 | **Find Repeated Expressions** | Uses the selected Connection Profile once to create candidates. |
@@ -358,7 +359,7 @@ It is a good idea to export important Phrase Notebook and study records as a bac
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 1.6.26.**
+**현재 버전: 1.6.27.**
 
 1. SillyTavern의 **확장 프로그램 → 확장 설치** 메뉴를 엽니다. 버전에 따라 확장 관리 메뉴 안에 있을 수 있습니다.
 2. `https://github.com/AmbasaS2/phrase-desk`를 붙여넣어 설치하고 새로고침합니다.
@@ -370,6 +371,8 @@ It is a good idea to export important Phrase Notebook and study records as a bac
 **공부하고 싶을 때:** 원문 표현 드래그 → Aa → 표현 저장 → 표현 노트 → 쪽지 시험 또는 AI 답변 연습. 고급 프롬프트와 자동 번역은 필요할 때 설정하세요.
 
 학습 파일은 표현 노트를 처음 열거나 저장된 표현이 필요한 학습 기능을 처음 사용할 때 불러옵니다.
+
+**동시 저장 주의:** SillyTavern 파일 API에는 기기 간 원자적 조건부 저장 기능이 없습니다. 지원되는 브라우저에서는 같은 출처의 탭 간 저장을 직렬화하고 업로드 직전에 버전을 다시 확인합니다. 브라우저별 복구용 JSON 파일을 서버에 하나 보관하므로, 다른 기기에서 동시에 수정하지 않는 것을 권장합니다. 저장이 덮어써졌다면 `phrase-desk-learning-recovery-<browser-id>.json`을 가져와 복구할 수 있습니다. 브라우저 저장소를 사용할 수 없는 경우 복구 파일은 생성되지 않습니다.
 
 
 ## 🧭 번역에서 학습까지
@@ -553,7 +556,7 @@ HTML이나 사용자 정의 태그가 있는 메시지는 태그와 속성을 �
 
 `Aa` 메뉴에서는 표현 노트 열기 외에도 **표현 저장 · 반복 표현 찾기 · 쪽지 시험 · AI 답변 연습 · 이전 학습지**를 바로 실행할 수 있습니다.
 
-표현 노트 안에서는 검색창 옆 삼선 버튼을 누르면 목록을 밀지 않고 버튼 바로 아래에 수집·학습 메뉴가 열립니다. 상태·언어·즐겨찾기로 걸러 볼 수 있습니다. 한 페이지에 최대 50개씩 표시하고, 검색과 결과 개수는 조건에 맞는 전체 표현을 기준으로 합니다. 문맥은 카드마다 열거나 현재 페이지에서 한꺼번에 펼쳐 볼 수 있습니다.
+표현 노트 안에서는 검색창 옆 삼선 버튼을 누르면 목록을 밀지 않고 버튼 바로 아래에 수집·학습 메뉴가 열립니다. 넓은 화면에서는 왼쪽 상태 목록, 좁은 화면에서는 검색창 아래 상태 선택창을 사용합니다. 언어와 즐겨찾기로도 걸러 볼 수 있습니다. 한 페이지에 최대 50개씩 표시하고, 검색과 결과 개수는 조건에 맞는 전체 표현을 기준으로 합니다. 문맥은 카드마다 열거나 현재 페이지에서 한꺼번에 펼쳐 볼 수 있습니다.
 
 **Phrase Desk 설정**
 
@@ -655,7 +658,8 @@ HTML이나 사용자 정의 태그가 있는 메시지는 태그와 속성을 �
 | **연결 프로필 번역** | 메시지나 입력문을 번역할 때 선택한 연결 프로필을 사용합니다. |
 | **구글 간편 번역** | 메시지와 입력창 번역에 연결 프로필과 모델 API를 사용하지 않습니다. |
 | **보내기 전 입력 교정** | 학습 언어로 작성한 문장을 교정할 때 선택한 연결 프로필을 사용합니다. |
-| **표현 저장 · 어휘 직접 추가** | 사용하지 않습니다. |
+| **표현 저장 · 어휘 직접 추가** | 모델 API를 사용하지 않습니다. |
+| **표현 알아보기** | 선택한 표현의 뜻·뉘앙스·문법을 설명하기 위해 연결 프로필로 한 번 요청합니다. 결과를 저장할 때 추가 요청은 없습니다. |
 | **교정 결과 저장** | 저장할 때 추가 요청을 보내지 않습니다. |
 | **AI 어휘 교정** | 빈 항목을 정리할 때 선택한 연결 프로필을 사용합니다. |
 | **반복 표현 찾기** | 후보를 만들 때 선택한 연결 프로필로 한 번 요청합니다. |
