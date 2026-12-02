@@ -1,5 +1,12 @@
 # Phrase Desk changelog
 
+## 1.6.29 — 2026-12-02 · Remove redundant notebook language labels
+
+- Omit the repeated language pair from expression cards. Retain source character and tags without an unnecessary leading separator or empty metadata row.
+- Preserve stored language metadata, the language filter and Save/Edit controls.
+- Update notebook guide images and add regression assertions.
+- Rollback baseline: `a1f5b0c09d4152a06b7049c2d547b77c19e78be5` (1.6.28).
+
 ## 1.6.28 — 2026-12-02 · Compact notebook recovery
 
 - Reconstruct from the 1.6.24 baseline, selectively retaining notebook actions, lazy learning storage, bounded rendering, translation target protection and context reuse. Keep established translation context and restore the earlier enrichment/practice prompt wording.

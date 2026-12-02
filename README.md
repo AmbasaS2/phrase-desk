@@ -13,7 +13,7 @@ You can use message translation on its own, or turn saved expressions into vocab
 
 ## 📥 Installation and First Steps
 
-**Current version: 1.6.28.**
+**Current version: 1.6.29.**
 
 1. In SillyTavern, open **Extensions → Install extension** (the option may be under extension management).
 2. Paste `https://github.com/AmbasaS2/phrase-desk`, install, and reload the page.
@@ -46,7 +46,7 @@ The interface follows SillyTavern’s UI language automatically. Korean, English
 
 Source languages are detected automatically, including mixed-language passages. Choosing English for study does not stop French or Japanese dialogue from being translated. Japanese and other unspaced-language study phrases use the browser’s word segmentation rather than English whitespace rules. English retains its existing CEFR-oriented examples; other languages use general learning stages without claiming equivalent exam levels.
 
-Existing v1.5.x cards and histories are tagged English → Korean without changing their contents. New cards store their expression language and meaning/explanation language. You can inspect or correct these labels in Save/Edit; changing a label does not translate its text. The notebook has a language filter. Quizzes, AI practice, and enrichment use cards matching the selected study/explanation pair; other cards remain stored. Saved meanings and explanations are never silently rewritten after a setting change.
+Existing v1.5.x cards and histories are tagged English → Korean without changing their contents. New cards store their expression language and meaning/explanation language. You can inspect or correct these labels in Save/Edit; changing a label does not translate its text. The notebook has a language filter; cards do not repeat the language pair. Quizzes, AI practice, and enrichment use cards matching the selected study/explanation pair; other cards remain stored. Saved meanings and explanations are never silently rewritten after a setting change.
 
 Translation caches are separate by source/swipe and target language. Changing languages does not automatically send a paid request. A matching saved translation can be restored; if none exists, the original is shown until you translate it. Changing the literary prompt also leaves existing cached translations intact; long-press `🌐` to request a fresh translation.
 
@@ -359,7 +359,7 @@ It is a good idea to export important Phrase Notebook and study records as a bac
 
 ## 📥 설치 및 처음 사용하기
 
-**현재 버전: 1.6.28.**
+**현재 버전: 1.6.29.**
 
 1. SillyTavern의 **확장 프로그램 → 확장 설치** 메뉴를 엽니다. 버전에 따라 확장 관리 메뉴 안에 있을 수 있습니다.
 2. `https://github.com/AmbasaS2/phrase-desk`를 붙여넣어 설치하고 새로고침합니다.
@@ -391,7 +391,7 @@ It is a good idea to export important Phrase Notebook and study records as a bac
 
 채팅의 원문 언어는 자동으로 판별합니다. 영어를 공부하도록 설정해도 프랑스어·일본어 대사를 번역합니다. 일본어처럼 띄어쓰기가 없는 언어의 표현은 브라우저의 단어 분할 기능으로 처리합니다. 영어의 기존 CEFR 예시는 유지하고, 다른 언어에는 특정 시험 등급과 같다고 주장하지 않는 일반 학습 단계를 사용합니다.
 
-기존 v1.5.x 노트와 기록은 내용 변경 없이 영어 → 한국어로 표시합니다. 새 노트에는 표현 언어와 뜻·해설 언어를 각각 저장하며, 저장·수정 창에서 확인하거나 고칠 수 있습니다. 언어 표시만 바꿔도 내용이 자동 번역되지는 않습니다. 노트에는 언어 필터가 있으며, 시험·AI 답변 연습·어휘 교정에는 현재 선택한 학습/해설 언어쌍의 노트만 사용합니다. 다른 노트는 삭제되지 않고, 설정을 바꿨다고 기존 뜻과 해설을 몰래 다시 쓰지 않습니다.
+기존 v1.5.x 노트와 기록에는 내용 변경 없이 영어·한국어 언어 정보를 지정합니다. 새 노트에는 표현 언어와 뜻·해설 언어를 각각 저장하며, 저장·수정 창에서 확인하거나 고칠 수 있습니다. 언어 표시만 바꿔도 내용이 자동 번역되지는 않습니다. 카드마다 언어쌍을 반복 표시하지 않으며, 노트의 언어 필터는 그대로 제공됩니다. 시험·AI 답변 연습·어휘 교정에는 현재 선택한 학습/해설 언어쌍의 노트만 사용합니다. 다른 노트는 삭제되지 않고, 설정을 바꿨다고 기존 뜻과 해설을 몰래 다시 쓰지 않습니다.
 
 번역 캐시는 원문·스와이프뿐 아니라 번역 언어도 구분합니다. 언어를 변경해도 자동으로 유료 요청을 보내지 않습니다. 해당 언어의 캐시가 있으면 복원하고, 없으면 직접 번역하기 전까지 원문을 표시합니다. 프롬프트 변경도 기존 번역을 지우지 않으며, 새 지침으로 다시 번역하려면 `🌐`을 길게 누릅니다.
 

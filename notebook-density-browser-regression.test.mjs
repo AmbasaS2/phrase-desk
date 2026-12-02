@@ -19,7 +19,7 @@ test('mobile notebook keeps full note content, compact disclosures and an unobst
   };
   const meaning = 'A deliberately long saved definition. '.repeat(7).trim();
   const fixture = `
-    const settings = {fontSize:13,notebook:[{id:'note-1',text:'questioning',meaning:${JSON.stringify(meaning)},language:'en',meaningLanguage:'ko',status:'new',source:'Example',context:'The complete saved context.',explanation:'The complete study explanation.'}]};
+    const settings = {fontSize:13,notebook:[{id:'note-1',text:'questioning',meaning:${JSON.stringify(meaning)},language:'en',meaningLanguage:'ko',status:'new',source:'Example',tags:['example-tag'],context:'The complete saved context.',explanation:'The complete study explanation.'}]};
     const pdT=s=>s, pdUi=(s,...v)=>String.raw({raw:s},...v), esc=s=>String(s??''), norm=s=>String(s??'').trim();
     const getUiLocale=()=>'ko',languageName=s=>s,noteLanguages=n=>({language:n.language,meaningLanguage:n.meaningLanguage});
     const normalizeNoteContexts=n=>n.context?[{context:n.context,source:n.source}]:[];
@@ -55,6 +55,14 @@ test('mobile notebook keeps full note content, compact disclosures and an unobst
     assert.equal(result.sameRow,true);
     assert.ok(result.overflow<=1);
     assert.equal(await page.locator('.pd-note .pd-meaning').textContent(),meaning);
+    assert.equal(await page.locator('.pd-note-languages').count(),0);
+    assert.equal(await page.locator('.pd-note .pd-source').textContent(),'Example');
+    assert.equal(await page.locator('.pd-note .pd-tags').textContent(),'example-tag');
+    assert.equal(await page.locator('#pd-note-language-filter option[value="en"]').count(),1);
+    await page.locator('#pd-note-language-filter').selectOption('en');
+    assert.equal(await page.locator('.pd-note').count(),1);
+    await page.locator('#pd-note-language-filter').selectOption('all');
+
     await page.locator('.pd-note-context summary').click();
     assert.equal(await page.locator('.pd-note-context .pd-context div').textContent(),'The complete saved context.');
     await page.locator('.pd-note-context summary').click();

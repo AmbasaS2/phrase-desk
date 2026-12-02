@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.28";
+const PD_VERSION = "1.6.29";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -8631,7 +8631,7 @@ function renderNotebook({ updateCountsOnly = false, resetPage = false, pageDelta
   const toggle = document.getElementById('pd-context-toggle');
   const expanded = toggle.dataset.expanded === 'true';
   const cardOptions = {
-    expanded, labels, languageLabel, statusLabel:esc(pdT('학습 상태')),
+    expanded, labels, statusLabel:esc(pdT('학습 상태')),
     favorite:esc(labels.starred), edit:esc(pdT('수정')), copy:esc(pdT('복사')), copyTitle:esc(pdT('뜻과 문맥까지 복사')),
     delete:esc(pdT('삭제')), context:esc(pdT('문맥 보기')), detail:esc(pdT('더 알아보기')), source:esc(pdT('출처 캐릭터')),
     noMeaning:pdT('뜻을 입력해주세요.'),
@@ -8639,13 +8639,13 @@ function renderNotebook({ updateCountsOnly = false, resetPage = false, pageDelta
   const empty = settings.notebook.length ? pdT('해당하는 표현이 없습니다.') : pdT('아직 저장된 표현이 없습니다.');
   const start = (page - 1) * NOTEBOOK_PAGE_SIZE;
   listElement.innerHTML = visible.length
-    ? visible.slice(start, start + NOTEBOOK_PAGE_SIZE).map(({ note, pair }) => card(note, pair, cardOptions)).join('')
+    ? visible.slice(start, start + NOTEBOOK_PAGE_SIZE).map(({ note }) => card(note, cardOptions)).join('')
     : `<div class="pd-empty">${esc(empty)}</div>`;
   if (resetPage || page !== previousPage) listElement.scrollTop = 0;
   toggle.hidden = !listElement.querySelector('.pd-note-context');
   updateNotebookContextToggle(toggle, expanded);
 }
-function card(n, pair, options){
+function card(n, options){
   const sources = Array.from(new Set([n.source,...(n.sources||[])].filter(Boolean)));
   const sourceNames = esc(sources.join(', '));
   const contexts = normalizeNoteContexts({ ...n });
@@ -8657,12 +8657,10 @@ function card(n, pair, options){
     n.vocabulary ? `${esc(pdT('단어'))}\n${esc(n.vocabulary)}` : '',
     n.memo ? `${esc(pdT('메모'))}\n${esc(n.memo)}` : '',
   ].filter(Boolean);
-  const language = pair.language.startsWith('custom:') && n.languageName || options.languageLabel(pair.language);
-  const meaningLanguage = pair.meaningLanguage.startsWith('custom:') && n.meaningLanguageName || options.languageLabel(pair.meaningLanguage);
   return `<article class="pd-note" data-id="${esc(n.id)}">
     <div class="pd-top"><b dir="auto">${esc(n.text || n.expression || '')}</b><button type="button" class="pd-star pd-card-btn" title="${options.favorite}" aria-label="${options.favorite}" aria-pressed="${!!n.favorite}"><i aria-hidden="true" class="fa-solid fa-star"></i></button></div>
     <div class="pd-meaning" dir="auto">${esc(n.meaning || n.meaningKo || options.noMeaning)}</div>
-    <div class="pd-note-meta"><span class="pd-note-languages">${esc(language)} → ${esc(meaningLanguage)}</span>${sourceNames?`<span class="pd-source" title="${options.source} · ${sourceNames}">· ${sourceNames}</span>`:''}${(n.tags||[]).length?`<div class="pd-tags">${n.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}</div>
+    ${sourceNames || (n.tags||[]).length ? `<div class="pd-note-meta">${sourceNames?`<span class="pd-source" title="${options.source} · ${sourceNames}">${sourceNames}</span>`:''}${(n.tags||[]).length?`<div class="pd-tags">${n.tags.map(t=>`<span>${esc(t)}</span>`).join('')}</div>`:''}</div>` : ''}
     ${contexts.length || details.length ? `<div class="pd-note-disclosures">${contextHtml}${details.length ? `<details class="pd-study-details"><summary>${options.detail}</summary><pre>${details.join('\n\n')}</pre></details>` : ''}</div>` : ''}
     <div class="pd-card-actions"><select class="pd-status" aria-label="${options.statusLabel}">${['new','learning','hard','known'].map(key=>`<option value="${key}"${key===n.status?' selected':''}>${esc(notebookStatusOptionLabel(key, options.labels[key]))}</option>`).join('')}</select><div class="pd-card-tools"><button type="button" class="pd-edit pd-card-btn">${options.edit}</button><button type="button" class="pd-copy pd-card-btn" title="${options.copyTitle}">${options.copy}</button><button type="button" class="pd-del pd-card-btn">${options.delete}</button></div></div>
   </article>`;
