@@ -211,7 +211,7 @@ Open the Phrase Notebook from either of these locations:
 
 The `Aa` menu also provides direct access to **Save Expression · Find Repeated Expressions · Quiz · AI Answer Practice · Previous Study Sheets**.
 
-In the notebook, open the menu beside search for collection and study tools. Filter by status, language, or favorites. The notebook shows up to 50 expressions per page, and search and result counts cover all matching expressions. Open the context on one card or expand all contexts on the current page.
+In the notebook, select the three-line button beside search to open the collection and study menu directly below it without moving the list. Filter by status, language, or favorites. The notebook shows up to 50 expressions per page, and search and result counts cover all matching expressions. Open the context on one card or expand all contexts on the current page.
 
 **Phrase Desk Settings**
 
@@ -553,7 +553,7 @@ HTML이나 사용자 정의 태그가 있는 메시지는 태그와 속성을 �
 
 `Aa` 메뉴에서는 표현 노트 열기 외에도 **표현 저장 · 반복 표현 찾기 · 쪽지 시험 · AI 답변 연습 · 이전 학습지**를 바로 실행할 수 있습니다.
 
-표현 노트 안에서는 검색창 옆 메뉴를 눌러 수집과 학습 기능을 엽니다. 상태·언어·즐겨찾기로 걸러 볼 수 있습니다. 한 페이지에 최대 50개씩 표시하고, 검색과 결과 개수는 조건에 맞는 전체 표현을 기준으로 합니다. 문맥은 카드마다 열거나 현재 페이지에서 한꺼번에 펼쳐 볼 수 있습니다.
+표현 노트 안에서는 검색창 옆 삼선 버튼을 누르면 목록을 밀지 않고 버튼 바로 아래에 수집·학습 메뉴가 열립니다. 상태·언어·즐겨찾기로 걸러 볼 수 있습니다. 한 페이지에 최대 50개씩 표시하고, 검색과 결과 개수는 조건에 맞는 전체 표현을 기준으로 합니다. 문맥은 카드마다 열거나 현재 페이지에서 한꺼번에 펼쳐 볼 수 있습니다.
 
 **Phrase Desk 설정**
 

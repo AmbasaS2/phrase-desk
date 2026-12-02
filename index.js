@@ -3975,13 +3975,6 @@ function promptContextSourceFromMsg(msg) {
   const body = messageSourceText(pdCurrentRawMessageSource(msg), null);
   return norm(body);
 }
-function promptReferenceExcerpt(value, limit, keepEnd = false) {
-  const text = String(value || '').trim();
-  if (text.length <= limit) return text;
-  const slice = keepEnd ? text.slice(1 - limit) : text.slice(0, limit - 1);
-  return keepEnd ? '…' + slice.replace(/^\p{Surrogate}/u, '').trimStart()
-    : slice.replace(/\p{Surrogate}$/u, '').trimEnd() + '…';
-}
 function currentCharacterVoiceReference() {
   const live = liveContext();
   const id = live.characterId ?? ctx?.characterId;
@@ -3989,17 +3982,17 @@ function currentCharacterVoiceReference() {
   const charObj = (id !== undefined && id !== null && id !== '') ? (chars?.[id] || {}) : (live.character || ctx?.character || {});
   const data = charObj?.data && typeof charObj.data === 'object' ? charObj.data : charObj;
   const fields = [
-    ['Personality', data?.personality, 360],
-    ['Dialogue examples', data?.mes_example || data?.message_example || data?.example_dialogue, 500],
-    ['Description', data?.description, 580],
-    ['Scenario', data?.scenario, 260],
+    ['Description', data?.description],
+    ['Personality', data?.personality],
+    ['Scenario', data?.scenario],
+    ['Dialogue examples', data?.mes_example || data?.message_example || data?.example_dialogue],
   ];
   const out = [];
-  for (const [label, value, limit] of fields) {
+  for (const [label, value] of fields) {
     const clean = cleanContextForPrompt(String(value || '')).trim();
-    if (clean) out.push(`${label}: ${promptReferenceExcerpt(clean, limit)}`);
+    if (clean) out.push(`${label}: ${clean}`);
   }
-  return out.join('\n\n');
+  return cleanContextForPrompt(out.join('\n\n')).slice(0, 1800).trim();
 }
 function contextLines(meta = {}) {
   const live = liveContext();
@@ -4031,13 +4024,12 @@ function contextLines(meta = {}) {
   if (meta?.targetMsg && !resolvedTarget) return '';
   const lines = [];
   for (let i = Math.max(0, end - CONTEXT_COUNT); i < end; i++) {
-    const m = chat[i];
-    if (!m?.mes || m.is_system) continue;
+    const m = chat[i]; if (!m?.mes) continue;
     const who = m.is_user ? (live?.name1 || ctx?.name1 || 'User') : noteSource(null, m);
-    const source = cleanContextForPrompt(promptReferenceExcerpt(promptContextSourceFromMsg(m), 750, true));
-    if (source) lines.push(`${promptReferenceExcerpt(m.name || who, 80)}: ${source}`);
+    const source = promptContextSourceFromMsg(m);
+    if (source) lines.push(`${who}: ${source}`);
   }
-  return lines.join('\n');
+  return cleanContextForPrompt(lines.join('\n'));
 }
 function koreanKinshipTermsInText(value = '') {
   const out = [];
@@ -5978,7 +5970,7 @@ function inputPreviousOutputContext() {
       .replace(/<!--[\s\S]*?-->/g, '')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    if (body) return promptReferenceExcerpt(body, 1500, true);
+    if (body) return body;
   }
   return '';
 }
