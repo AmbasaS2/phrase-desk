@@ -1,5 +1,14 @@
 # Phrase Desk changelog
 
+## 1.6.25 — 2026-12-02 · Notebook and roleplay translation quality
+
+- Add a themed notebook toolbar, anchored collection and study menu, status counts, language filters, and collapsible note contexts.
+- Read the learning file when a study action first needs it. Reuse one notebook event handler per event type and avoid rebuilding the list for favorite or status changes that leave the active results in place.
+- Limit roleplay references to recent excerpts and keep character voice examples available alongside long descriptions. Keep the existing built-in prompt wording and user presets.
+- Reject late translation results for a changed language, engine, message, or swipe. Keep the saved translation visible when a fresh request fails or is cancelled.
+- Clarify the expression explanation and answer practice prompts. Accept common tag and alternative formats when completing missing vocabulary fields.
+- Rollback commit `a19c36cb3152aad5ef90e1b4ce2ad823a53939d5` (1.6.24).
+
 ## 1.6.24 — 2026-12-02 · Align information controls and language fields
 
 - Show basic settings help immediately after its heading and before the control. Both language selectors share the same grid row in either disclosure state; keep the custom language fields inside the basic settings section.
