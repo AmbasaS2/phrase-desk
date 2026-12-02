@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.20";
+const PD_VERSION = "1.6.21";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -6034,7 +6034,7 @@ async function toggleInputTranslation(e, forceRetranslate = false) {
   inputTranslationController = controller;
   inputBusy = true;
   $('#pd-input-translate').addClass('busy').attr('title', pdT('번역 중 · 눌러서 중지'));
-  toast(forceRetranslate ? pdT('입력문을 다시 번역하는 중입니다.') : pdT('입력문을 학습 언어로 번역하는 중입니다.'), 'info');
+  toast(forceRetranslate ? pdT('입력문을 다시 번역하는 중입니다.') : pdT('입력문을 번역하는 중입니다.'), 'info');
   let result = '';
   try {
     result = await translateInputToEnglish(trimmed, controller?.signal || null);
@@ -6139,7 +6139,7 @@ function saveInputCorrectionNote(original = '', suggested = '', notes = '') {
     tags:['input-correction'],
     source:'input correction',
   });
-  if (note) toast(pdT('교정 표현을 노트에 저장했습니다.'), 'success');
+  if (note) toast(pdT('교정 표현을 노트에 저장했습니다. 파이팅!'), 'success');
   else toast(pdT('저장할 표현이 없습니다.'), 'warn');
   return note;
 }
@@ -6173,7 +6173,7 @@ async function launchInputCorrection(text = readComposerText()) {
     }
     const parsed = parseInputCorrectionResult(raw, original);
     if (!parsed.suggested || norm(parsed.suggested) === norm(original)) {
-      toast(pdT('교정할 부분이 거의 없습니다. 그대로 보내도 괜찮습니다.'), 'success');
+      toast(pdT('교정할 부분이 거의 없습니다. 천재.'), 'success');
       showInputCorrectionModal(original, { suggested: original, notes: pdT('크게 고칠 부분을 찾지 못했습니다.') }, work);
     } else {
       showInputCorrectionModal(original, parsed, work);
@@ -7038,7 +7038,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   messageTranslationController = controller;
   activeMessageTranslationButton = btn;
   messageBusy = true;
-  if (!options.silent) toast(forceRetranslate ? pdT('채팅 메시지를 재번역하는 중입니다.') : (options.auto ? pdT('새 메시지를 자동 번역하는 중입니다.') : pdT('채팅 메시지를 번역하는 중입니다.')), 'info', { timeOut: 2400 });
+  if (!options.silent) toast(forceRetranslate ? pdT('재번역하는 중...') : (options.auto ? pdT('새 메시지를 자동 번역하는 중입니다.') : pdT('메시지를 번역하는 중입니다.')), 'info', { timeOut: 2400 });
   btn.addClass('busy');
   btn.attr('title', pdT('번역 중 · 눌러서 중지'));
   let result = '';
@@ -7182,7 +7182,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   if (!translationRequestTargetStillCurrent(requestTarget)) {
     logDebug({ type:'translation-stale-target', idx:requestTarget.idx, sourceHash:requestTarget.sourceHash });
     btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
-    if (!options.silent) toast(pdT('번역 중 메시지나 채팅이 바뀌어 도착한 결과를 적용하지 않았습니다.'), 'info');
+    if (!options.silent) toast(pdT('번역 중 메시지나 채팅이 바뀌어 도착한 결과를 적용하지 않았습니다... 좀 기다리시지...'), 'info');
     return { status:'skipped', reason:'stale-target' };
   }
   if (!result) {
@@ -7214,7 +7214,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   commitMessageTranslation(payload, root);
   btn.attr('title', pdT('이 메시지 번역 / 길게 눌러 재번역'));
   if (!options.silent && !canonicalFallbackUsed) {
-    toast(forceRetranslate ? pdT('채팅 메시지를 다시 번역했습니다.') : (options.auto ? pdT('새 메시지를 자동 번역했습니다.') : pdT('채팅 메시지 번역이 완료되었습니다.')), 'success');
+    toast(forceRetranslate ? pdT('메시지 재번역 완료!') : (options.auto ? pdT('새 메시지를 자동 번역했습니다.') : pdT('메시지 번역이 완료되었습니다.')), 'success');
   }
   return { status:'processed', reason:'translated' };
 }
@@ -7439,7 +7439,7 @@ async function translateRenderedChatFromSlash(namedArgs = {}, unnamedArgs = '') 
   const force = isSlashTruthy(namedArgs?.force) || isSlashTruthy(namedArgs?.retranslate) || isSlashTruthy(namedArgs?.refresh);
   const renderedPayloads = renderedChatMessagePayloads();
   if (!renderedPayloads.length) {
-    toast(pdT('현재 화면에서 번역할 채팅 메시지를 찾지 못했습니다.'), 'warn');
+    toast(pdT('현재 화면에서 번역할 메시지를 찾지 못했습니다.'), 'warn');
     return 'Phrase Desk: no rendered chat messages found.';
   }
   const scope = pdCaptureChatWork();
@@ -7447,7 +7447,7 @@ async function translateRenderedChatFromSlash(namedArgs = {}, unnamedArgs = '') 
   const jobs = payloads.map(payload => ({ payload, work:pdCaptureMessageWork(payload) }));
   const skipped = renderedPayloads.length - payloads.length;
   if (!payloads.length) {
-    toast(skipped ? pdUi`이미 모든 메세지가 번역되어 있습니다. (메세지 ${skipped}개)` : pdT('현재 화면에서 번역할 채팅 메시지를 찾지 못했습니다.'), 'warn');
+    toast(skipped ? pdUi`이미 모든 메세지가 번역되어 있습니다. (메세지 ${skipped}개)` : pdT('현재 화면에서 번역할 메시지를 찾지 못했습니다.'), 'warn');
     return 'Phrase Desk: no untranslated rendered chat messages found.';
   }
   chatTranslateBusy = true;
@@ -8850,18 +8850,16 @@ function openManageModal(){
     document.documentElement.style.setProperty('--pd-user-font-size', `${v}px`);
     saveSettings(true);
     renderNotebook();
-    toast(pdT('앱 글씨 크기를 저장했습니다.'),'success');
   });
   $('#pd-repeat-difficulty').val(settings.repeatDifficulty || 'normal').on('change',function(){
     settings.repeatDifficulty=this.value;
     $('#pd-repeat-difficulty-help').replaceWith(repeatDifficultyHelpHtml(this.value));
     saveSettings(true);
-    toast(pdT('수집할 표현 수준을 저장했습니다.'),'success');
   });
   const updateQuizStageHelp = () => $('#pd-quiz-stage-help').text(quizStageHelp($('#pd-quiz-difficulty').val() || settings.quizDifficulty));
-  $('#pd-quiz-difficulty').val(settings.quizDifficulty || 'normal').on('change',function(){ settings.quizDifficulty=this.value; updateQuizStageHelp(); saveSettings(true); toast(pdT('쪽지 시험 단계를 저장했습니다.'),'success'); });
+  $('#pd-quiz-difficulty').val(settings.quizDifficulty || 'normal').on('change',function(){ settings.quizDifficulty=this.value; updateQuizStageHelp(); saveSettings(true); });
   updateQuizStageHelp();
-  $('#pd-quiz-count').val(String(settings.quizCount || 10)).on('change',function(){ settings.quizCount=Number(this.value)||10; saveSettings(true); toast(pdT('쪽지 시험 개수를 저장했습니다.'),'success'); });
+  $('#pd-quiz-count').val(String(settings.quizCount || 10)).on('change',function(){ settings.quizCount=Number(this.value)||10; saveSettings(true); });
   $('#pd-export').on('click',()=>{const blob=new Blob([JSON.stringify({notebook:settings.notebook,quizHistory:settings.quizHistory,practiceHistory:settings.practiceHistory,hiddenWrongNotes:settings.hiddenWrongNotes,recentPracticeNoteIds:settings.recentPracticeNoteIds},null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='phrase-desk-notes.json'; a.click(); URL.revokeObjectURL(a.href); toast(pdT('내보내기를 시작했습니다.'),'success');});
   $('#pd-import').on('click',()=>$('#pd-import-file').trigger('click'));
   $('#pd-reset-all').on('click', resetLearningData);

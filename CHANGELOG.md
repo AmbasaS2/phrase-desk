@@ -1,5 +1,12 @@
 # Phrase Desk changelog
 
+## 1.6.21 — 2026-12-02 · Refine toast messages
+
+- Update the nine requested translation and correction messages, preserving both automatic-translation notifications and the existing error/warning conditions.
+- Stop showing success notifications for the four automatically saved learning settings (font size, collection level, quiz level and quiz count). The original save calls remain unchanged.
+- Update the corresponding keys in all five UI locale catalogs. No changes to translation, rendering, storage or observer behavior.
+- Rollback baseline: `84669b50bad3475a1f1bc4438050e380220fd3ed` (1.6.20).
+
 ## 1.6.20 — 2026-12-02 · Compact settings and input-button feedback
 
 - Put the translation engine first, followed by the profile/auto-translation and chat/bilingual-style rows; keep the token limit and language controls below.

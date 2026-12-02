@@ -74,3 +74,32 @@ test('SillyTavern locale selects localized messages and current settings HTML wi
     }
   } finally { globalThis.fetch = savedFetch; }
 });
+
+test('requested toast wording remains localized and only automatic settings success notices are removed', () => {
+  const requested = [
+  "입력문을 번역하는 중입니다.",
+  "교정할 부분이 거의 없습니다. 천재.",
+  "교정 표현을 노트에 저장했습니다. 파이팅!",
+  "메시지를 번역하는 중입니다.",
+  "재번역하는 중...",
+  "메시지 번역이 완료되었습니다.",
+  "메시지 재번역 완료!",
+  "번역 중 메시지나 채팅이 바뀌어 도착한 결과를 적용하지 않았습니다... 좀 기다리시지...",
+  "현재 화면에서 번역할 메시지를 찾지 못했습니다."
+];
+  for (const message of requested) {
+    assert.ok(source.includes("pdT('" + message + "')"), message);
+    assert.equal(catalogs.ko[pdTranslationKey(message)], message);
+    for (const lang of locales) assert.ok(Object.hasOwn(catalogs[lang], pdTranslationKey(message)), lang + ': ' + message);
+  }
+  for (const message of ['새 메시지를 자동 번역하는 중입니다.', '새 메시지를 자동 번역했습니다.']) {
+    assert.ok(source.includes("pdT('" + message + "')"), message);
+    for (const lang of locales) assert.ok(Object.hasOwn(catalogs[lang], pdTranslationKey(message)), lang + ': ' + message);
+  }
+  for (const message of ["앱 글씨 크기를 저장했습니다.","수집할 표현 수준을 저장했습니다.","쪽지 시험 단계를 저장했습니다.","쪽지 시험 개수를 저장했습니다."]) {
+    assert.ok(!source.includes("pdT('" + message + "')"), message);
+  }
+  for (const key of ['fontSize', 'repeatDifficulty', 'quizDifficulty', 'quizCount']) {
+    assert.match(source, new RegExp('settings\\.' + key + '\\s*='));
+  }
+});
