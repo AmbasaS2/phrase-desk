@@ -345,7 +345,7 @@ Saving an expression does not call the model API.
 Explore expression sends one request to the AI in your selected connection profile for the contextual meaning, nuance, and grammar.<br />
 Review the explanation and edit what you want to keep. Saving it does not send another model request.
 
-The `Aa` next to the composer is a separate quick menu.
+Tap the `Aa` next to the composer to temporarily show the originals of translated messages currently loaded on screen. Tap again to restore their previous translations without another API request. Hold `Aa` to open the quick menu.
 
 **Quick menu**
 
@@ -904,7 +904,7 @@ RP에서 마음에 드는 표현을 모아 나만의 표현 노트를 만들어 
 
 표현 알아보기는 연결 프로필의 AI에 한 번 요청해 문맥에 맞는 뜻, 뉘앙스, 문법을 설명받습니다.<br />해설을 확인한 뒤 저장할 내용을 수정할 수 있고, 저장할 때 추가 모델 요청은 없습니다.
 
-입력창 옆 `Aa`는 별도의 빠른 메뉴입니다.
+입력창 옆 `Aa`를 짧게 누르면 현재 화면에 불러온 번역 메시지를 원문으로 잠시 볼 수 있습니다. 다시 누르면 추가 API 요청 없이 이전 번역 표시가 복원됩니다. 길게 누르면 빠른 메뉴가 열립니다.
 
 
 **빠른 메뉴**
