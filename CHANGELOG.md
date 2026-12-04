@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.30 — 2026-12-04 · Aa original preview
+
+- Tap composer Aa to preview originals of currently loaded translated messages; tap again to restore the previous display. Hold for the existing quick menu.
+- No translation requests, chat saves, new observers or recurring timers for the preview. Compact the quick menu width.
+
 ## 1.6.29 — 2026-12-02 · Remove redundant notebook language labels
 
 - Omit the repeated language pair from expression cards. Retain source character and tags without an unnecessary leading separator or empty metadata row.
