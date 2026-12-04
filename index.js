@@ -10175,9 +10175,9 @@ function pdCancelOriginalEditRestore(session = pdOriginalEditRestore) {
 // MESSAGE_UPDATED. Reconcile just that message through the existing hook.
 function pdRememberEditDisplay(work) {
   if (!pdMessageWorkCurrent(work)) return;
-  if (!pdEditedMessageDisplays.has(work.msg) && pdButtonHasSavedTranslation(work.msg) && pdOwnsDisplay(work.msg.extra)) {
+  if (pdButtonHasSavedTranslation(work.msg) && pdOwnsDisplay(work.msg.extra)) {
     pdEditedMessageDisplays.set(work.msg, work);
-  }
+  } else pdEditedMessageDisplays.delete(work.msg);
 }
 function pdRestoreDisplayAfterEdit(payload, cleared) {
   const { msg, mes, idx } = payload;
@@ -10216,8 +10216,10 @@ function pdRestoreDisplayAfterEdit(payload, cleared) {
       return 'restored';
     } catch (e) { logDebug({ type:'edit-display-restore-error', idx, error:e?.message || String(e) }); }
   }
-  el.innerHTML = renderMessageHtml(msg.extra.display_text, { ...payload, source:noteSource(mes, msg) });
-  return 'restored';
+  try {
+    el.innerHTML = renderMessageHtml(msg.extra.display_text, { ...payload, source:noteSource(mes, msg) });
+    return 'restored';
+  } catch (e) { logDebug({ type:'edit-display-fallback-error', idx, error:e?.message || String(e) }); return ''; }
 }
 function fillOpenEditFieldWithOriginal(field, target, work = null) {
   if (!field?.isConnected || !field.matches?.(PD_EDIT_FIELD_SELECTOR)) return false;
@@ -10269,7 +10271,6 @@ function restoreOriginalBeforeEdit(target) {
   pdCancelOriginalEditRestore();
   const work = pdCaptureMessageWork(pdButtonPayloadForMountedMessage(mes));
   if (!work) return;
-  pdRememberEditDisplay(work);
   const extra = work.msg.extra;
   if (!extra?.phraseDesk && !extra?.phraseDeskOriginal) return;
   const session = { work, mes, timers:[] };
