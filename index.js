@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.30";
+const PD_VERSION = "1.6.31";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -4766,6 +4766,7 @@ function pdCancelDelayedChatWork() {
   for (const job of pdAutoTranslationJobs.values()) clearTimeout(job.timer);
   pdAutoTranslationJobs.clear();
   pdCancelOriginalEditRestore();
+  pdEditedMessageDisplays = new WeakMap();
   translationStabilizationGeneration++;
   if (chatTranslateBusy) chatTranslateCancelRequested = true;
   cancelMessageTranslationSilently();
@@ -10096,7 +10097,7 @@ function setupMessageRenderHooks() {
         }
         const work = pdCaptureMessageWork(target);
         if (!pdMessageWorkCurrent(work)) return;
-        if (pdOriginalPreviews.size) pdRestoreOriginalPreview(target.idx);
+        if (key !== 'MESSAGE_UPDATED' && pdOriginalPreviews.size) pdRestoreOriginalPreview(target.idx);
         const mes = pdMountedMessageForWork(work);
         const payload = { ...target, mes };
         if (key === 'MESSAGE_SWIPED') {
@@ -10110,11 +10111,15 @@ function setupMessageRenderHooks() {
             clearTimeout(pendingAuto.timer);
             pdAutoTranslationJobs.delete(target.idx);
           }
-          clearPhraseDeskTranslationAfterMessageUpdate(payload, args);
+          const cleared = clearPhraseDeskTranslationAfterMessageUpdate(payload, args);
+          const editDisplay = pdRestoreDisplayAfterEdit(payload, cleared);
+          if (editDisplay === 'editing') return;
+          if (!editDisplay && pdOriginalPreviews.size) pdRestoreOriginalPreview(target.idx);
           if (mes) {
             const btn = $(mes).find('.pd-message-translate-btn').first();
             if (btn.length) {
-              if (payload.msg.extra?.phraseDesk) applyPersistedMessageTranslation(payload, btn);
+              if (editDisplay === 'preview') btn.removeClass('translated busy');
+              else if (payload.msg.extra?.phraseDesk) applyPersistedMessageTranslation(payload, btn);
               else btn.removeClass('translated busy');
             }
           }
@@ -10158,11 +10163,61 @@ function originalTextForEditTarget(target) {
   return { payload, state, root:data?.root, original };
 }
 let pdOriginalEditRestore = null;
+let pdEditedMessageDisplays = new WeakMap();
 const PD_EDIT_FIELD_SELECTOR = '#curEditTextarea, textarea.edit_textarea, textarea.mes_edit_textarea, input.edit_textarea';
 function pdCancelOriginalEditRestore(session = pdOriginalEditRestore) {
   if (!session) return;
   for (const timer of session.timers) clearTimeout(timer);
   if (pdOriginalEditRestore === session) pdOriginalEditRestore = null;
+}
+// Remember only edited messages with a currently owned translation. ST's
+// edit cancel/done redraws msg.mes, not extra.display_text, then emits
+// MESSAGE_UPDATED. Reconcile just that message through the existing hook.
+function pdRememberEditDisplay(work) {
+  if (!pdMessageWorkCurrent(work)) return;
+  if (!pdEditedMessageDisplays.has(work.msg) && pdButtonHasSavedTranslation(work.msg) && pdOwnsDisplay(work.msg.extra)) {
+    pdEditedMessageDisplays.set(work.msg, work);
+  }
+}
+function pdRestoreDisplayAfterEdit(payload, cleared) {
+  const { msg, mes, idx } = payload;
+  const edit = pdEditedMessageDisplays.get(msg);
+  if (!edit) return '';
+  const el = mes?.querySelector('.mes_text');
+  if (el?.querySelector(PD_EDIT_FIELD_SELECTOR)) return 'editing';
+  pdEditedMessageDisplays.delete(msg);
+  if (cleared || !el || edit.idx !== idx || !pdMessageWorkCurrent(edit, false) ||
+      !pdButtonHasSavedTranslation(msg) || !pdOwnsDisplay(msg.extra)) return '';
+
+  const preview = pdOriginalPreviews.get(idx);
+  if (preview && preview.work.msg === msg && pdMessageWorkCurrent(preview.work) &&
+      preview.mes === mes && preview.el === el && preview.display === msg.extra.display_text) {
+    // The native editor has rendered the original again. Keep Aa's saved
+    // translated nodes, but adopt the new original body as the preview.
+    preview.first = el.firstChild;
+    preview.last = el.lastChild;
+    preview.count = el.childNodes.length;
+    return 'preview';
+  }
+  if (preview) {
+    pdOriginalPreviews.delete(idx);
+    pdRefreshOriginalPreviewButton();
+  }
+  // Do not change or save the cache: the owned display already exists.
+  // Prefer ST's single-message renderer, including its media/code controls.
+  const live = liveContext();
+  const owner = typeof live?.updateMessageBlock === 'function' ? live
+    : typeof ctx?.updateMessageBlock === 'function' ? ctx : window;
+  if (typeof owner?.updateMessageBlock === 'function') {
+    try {
+      pdDisplayMutationDepth++;
+      try { owner.updateMessageBlock(idx, msg); }
+      finally { pdDisplayMutationDepth--; }
+      return 'restored';
+    } catch (e) { logDebug({ type:'edit-display-restore-error', idx, error:e?.message || String(e) }); }
+  }
+  el.innerHTML = renderMessageHtml(msg.extra.display_text, { ...payload, source:noteSource(mes, msg) });
+  return 'restored';
 }
 function fillOpenEditFieldWithOriginal(field, target, work = null) {
   if (!field?.isConnected || !field.matches?.(PD_EDIT_FIELD_SELECTOR)) return false;
@@ -10174,6 +10229,7 @@ function fillOpenEditFieldWithOriginal(field, target, work = null) {
   }
   if (!pdMessageWorkCurrent(work) || pdMountedMessageForWork(work) !== mes) return false;
   if (field.__pdOriginalEditFilled) return true;
+  pdRememberEditDisplay(work);
   const extra = work.msg.extra;
   // Ordinary ST editing already opens msg.mes. Do not create Phrase Desk
   // backup fields or dispatch artificial input events for untouched messages.
@@ -10213,7 +10269,7 @@ function restoreOriginalBeforeEdit(target) {
   pdCancelOriginalEditRestore();
   const work = pdCaptureMessageWork(pdButtonPayloadForMountedMessage(mes));
   if (!work) return;
-  if (pdOriginalPreviews.size) pdRestoreOriginalPreview(work.idx);
+  pdRememberEditDisplay(work);
   const extra = work.msg.extra;
   if (!extra?.phraseDesk && !extra?.phraseDeskOriginal) return;
   const session = { work, mes, timers:[] };
