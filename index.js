@@ -4713,7 +4713,7 @@ function pdRunBilingualDecoration(job) {
   const mes = pdMountedMessageForWork(job);
   const el = mes?.querySelector('.mes_text');
   if (!el?.isConnected) return;
-  const preview = pdOriginalPreviews.get(job.idx);
+  const preview = pdOriginalPreviews.size ? pdOriginalPreviews.get(job.idx) : null;
   if (preview?.el === el && pdOriginalPreviewBodyMatches(preview)) {
     preview.decorationKind = job.kind;
     return;
@@ -4758,6 +4758,7 @@ function scheduleBilingualDomDecoration(payload, kind = settings.chatMode || 'fu
 }
 function pdCancelDelayedChatWork() {
   pdRestoreAllOriginalPreviews();
+  clearTimeout(inputLongPressTimer);
   pdChatWorkGeneration++;
   if (pdBilingualDecorationFrame) cancelAnimationFrame(pdBilingualDecorationFrame);
   pdBilingualDecorationFrame = 0;
@@ -7065,7 +7066,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     return { status:'failed', reason:'missing-payload' };
   }
   if (!pdMessageWorkCurrent(pdCaptureMessageWork(payload))) return { status:'skipped', reason:'stale-target' };
-  pdRestoreOriginalPreview(payload.idx);
+  if (pdOriginalPreviews.size) pdRestoreOriginalPreview(payload.idx);
   const kind = settings.chatMode || 'full';
   const tKey = translationCacheKey(kind);
   const btn = payload.mes ? $(payload.mes).find('.pd-message-translate-btn').first() : $();
@@ -7893,7 +7894,7 @@ function openQuickMenu(anchor) {
   const p = getSelectionPayload();
   const rect = anchor?.getBoundingClientRect?.() || {left: window.innerWidth-250, top: window.innerHeight-120, bottom: window.innerHeight-80};
   const menu = $(pdUi`<div class="pd-menu"><button data-act="open">Phrase Desk 열기</button><button data-act="save" ${p?'':'disabled'}>표현 저장</button><button data-act="repeat">반복 표현 찾기 (최근 10개)</button><button data-act="quiz">쪽지 시험</button><button data-act="practice">AI 답변 연습</button><button data-act="history">이전 학습지</button></div>`).appendTo('body');
-  const w = 226, h = 238;
+  const w = Math.min(190, window.innerWidth - 20), h = 238;
   menu.css({ left: Math.min(window.innerWidth - w - 10, Math.max(10, rect.left - w + rect.width)), top: Math.min(window.innerHeight - h - 10, Math.max(10, rect.top - h - 8)) });
   menu.find('[data-act="open"]').on('click',()=>{ $('.pd-menu').remove(); openNotebook(); });
   menu.find('[data-act="save"]').on('click',()=>{ $('.pd-menu').remove(); if (p) openSaveModal(p); });
@@ -10095,7 +10096,7 @@ function setupMessageRenderHooks() {
         }
         const work = pdCaptureMessageWork(target);
         if (!pdMessageWorkCurrent(work)) return;
-        pdRestoreOriginalPreview(target.idx);
+        if (pdOriginalPreviews.size) pdRestoreOriginalPreview(target.idx);
         const mes = pdMountedMessageForWork(work);
         const payload = { ...target, mes };
         if (key === 'MESSAGE_SWIPED') {
@@ -10212,6 +10213,7 @@ function restoreOriginalBeforeEdit(target) {
   pdCancelOriginalEditRestore();
   const work = pdCaptureMessageWork(pdButtonPayloadForMountedMessage(mes));
   if (!work) return;
+  if (pdOriginalPreviews.size) pdRestoreOriginalPreview(work.idx);
   const extra = work.msg.extra;
   if (!extra?.phraseDesk && !extra?.phraseDeskOriginal) return;
   const session = { work, mes, timers:[] };
@@ -10339,8 +10341,8 @@ function setupDelegates(){
 
   $(document).off('pointerdown.phraseDeskInputRetranslate').on('pointerdown.phraseDeskInputRetranslate', '#pd-input-translate,#pd-study-open', function(e){
     const pointerType = e.originalEvent?.pointerType || e.pointerType;
-    if (pointerType === 'touch' || pointerType === 'pen') this.classList.add('pd-input-pressed');
     if (e.button !== 0 || e.originalEvent?.isPrimary === false) return;
+    if (pointerType === 'touch' || pointerType === 'pen') this.classList.add('pd-input-pressed');
     clearTimeout(inputLongPressTimer);
     if (this.id === 'pd-study-open') {
       pdStudyLongPressedButtons.delete(this);
