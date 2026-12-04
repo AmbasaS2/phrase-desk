@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.29";
+const PD_VERSION = "1.6.30";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -184,6 +184,8 @@ let messageLongPressTimer = null;
 const messageLongPressedButtons = new WeakSet();
 let inputLongPressTimer = null;
 let inputLongPressFired = false;
+const pdStudyLongPressedButtons = new WeakSet();
+const pdOriginalPreviews = new Map();
 let inputCorrectionBusy = false;
 let inputCorrectionBypassUntil = 0;
 let inputCorrectionController = null;
@@ -4636,11 +4638,86 @@ function pdBilingualRenderState(job) {
 function pdSameBilingualRenderState(a, b) {
   return !!a && a.length === b.length && a.every((value,index) => value === b[index]);
 }
+// Aa is a temporary display-only snapshot of translated, mounted message bodies.
+// Keep the existing translated nodes (including blur/notes and their state), not a
+// second copy of the cache. Never touch chat data, settings, or the translation API.
+function pdRefreshOriginalPreviewButton() {
+  document.getElementById('pd-study-open')?.setAttribute('aria-pressed', String(pdOriginalPreviews.size > 0));
+}
+function pdOriginalPreviewBodyMatches(preview) {
+  const el = preview.el;
+  return el.firstChild === preview.first && el.lastChild === preview.last && el.childNodes.length === preview.count;
+}
+function pdRestoreOriginalPreview(idx, refreshButton = true) {
+  const preview = pdOriginalPreviews.get(idx);
+  if (!preview) return false;
+  pdOriginalPreviews.delete(idx);
+  const { work, mes, el, display, translated } = preview;
+  const current = pdMessageWorkCurrent(work) && mes.isConnected && mes.querySelector('.mes_text') === el;
+  const unchanged = current && work.msg.extra?.display_text === display && pdOriginalPreviewBodyMatches(preview);
+  // A native edit/swipe/rerender wins over the temporary snapshot.
+  if (unchanged) {
+    el.replaceChildren(translated);
+    if (preview.decorationKind !== undefined) scheduleBilingualDomDecoration({ mes, msg:work.msg, idx }, preview.decorationKind);
+  }
+  if (current) {
+    const globe = mes.querySelector('.pd-message-translate-btn');
+    if (globe && !globe.classList.contains('busy')) globe.classList.toggle('translated', pdButtonHasSavedTranslation(work.msg));
+  }
+  if (refreshButton) pdRefreshOriginalPreviewButton();
+  return unchanged;
+}
+function pdRestoreAllOriginalPreviews() {
+  if (!pdOriginalPreviews.size) return;
+  for (const idx of pdOriginalPreviews.keys()) pdRestoreOriginalPreview(idx, false);
+  pdRefreshOriginalPreviewButton();
+}
+function pdToggleOriginalPreviews() {
+  if (pdOriginalPreviews.size) {
+    pdRestoreAllOriginalPreviews();
+    return;
+  }
+  const scope = pdCaptureChatWork();
+  const chatEl = document.getElementById('chat') || document.getElementById('chat_container');
+  if (!chatEl || !Array.isArray(scope.chat)) return;
+  // A single pass, only when Aa is clicked. Ignore unloaded history, unowned
+  // displays, in-progress translations and bodies currently being edited.
+  for (const mes of chatEl.querySelectorAll('.mes')) {
+    const raw = mes.getAttribute('mesid') ?? mes.getAttribute('data-mesid');
+    if (!/^\d+$/.test(String(raw ?? ''))) continue;
+    const idx = Number(raw);
+    const msg = scope.chat[idx];
+    if (!msg || pdOriginalPreviews.has(idx) || !pdButtonHasSavedTranslation(msg) || !pdOwnsDisplay(msg.extra)) continue;
+    const globe = mes.querySelector('.pd-message-translate-btn');
+    const el = mes.querySelector('.mes_text');
+    if (!el || !el.childNodes.length || el.querySelector(PD_EDIT_FIELD_SELECTOR) || globe?.classList.contains('busy')) continue;
+    try {
+      const source = pdCurrentRawMessageSource(msg);
+      if (!source || !pdChatWorkCurrent(scope)) continue;
+      const work = { scope, idx, msg, swipe:pdSwipeId(msg), source:pdMessageWorkSource(msg) };
+      const display = msg.extra.display_text;
+      const template = document.createElement('template');
+      template.innerHTML = renderMessageHtml(source, { mes, msg, idx, source:noteSource(mes, msg) });
+      const translated = document.createDocumentFragment();
+      while (el.firstChild) translated.append(el.firstChild);
+      el.append(template.content);
+      pdOriginalPreviews.set(idx, { work, mes, el, display, translated, first:el.firstChild, last:el.lastChild, count:el.childNodes.length });
+      globe?.classList.remove('translated');
+    } catch (e) { logDebug({ type:'original-preview-error', idx, error:e?.message || String(e) }); }
+  }
+  pdRefreshOriginalPreviewButton();
+}
+
 function pdRunBilingualDecoration(job) {
   if (!pdMessageWorkCurrent(job)) return;
   const mes = pdMountedMessageForWork(job);
   const el = mes?.querySelector('.mes_text');
   if (!el?.isConnected) return;
+  const preview = pdOriginalPreviews.get(job.idx);
+  if (preview?.el === el && pdOriginalPreviewBodyMatches(preview)) {
+    preview.decorationKind = job.kind;
+    return;
+  }
   const { record, kind, signature } = pdBilingualRenderState(job);
   const old = pdBilingualDecorationState.get(el);
   // ST replaces the body children synchronously, even when it keeps .mes_text.
@@ -4680,6 +4757,7 @@ function scheduleBilingualDomDecoration(payload, kind = settings.chatMode || 'fu
   pdScheduleBilingualFrame();
 }
 function pdCancelDelayedChatWork() {
+  pdRestoreAllOriginalPreviews();
   pdChatWorkGeneration++;
   if (pdBilingualDecorationFrame) cancelAnimationFrame(pdBilingualDecorationFrame);
   pdBilingualDecorationFrame = 0;
@@ -4835,6 +4913,7 @@ function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource =
 
 function reapplyVisiblePhraseDeskTranslations(syncCanonicalMode = false) {
   try {
+    pdRestoreAllOriginalPreviews();
     const preferredKey = translationCacheKey(settings.chatMode || 'full');
     if (syncCanonicalMode) synchronizeStoredCanonicalViews(preferredKey);
     $('#chat .mes, #chat_container .mes').each(function(){
@@ -5899,7 +5978,11 @@ function injectInputButtons() {
   let translate = $('#pd-input-translate').first();
   let study = $('#pd-study-open').first();
   if (!translate.length) translate = $(pdT('<button id="pd-input-translate" class="pd-input-btn pd-input-inline interactable" type="button" title="입력 번역 / 원문 토글">🌐</button>'));
-  if (!study.length) study = $(pdT('<button id="pd-study-open" class="pd-input-btn pd-input-inline pd-aa interactable" type="button" title="Phrase Desk 빠른 메뉴">Aa</button>'));
+  if (!study.length) {
+    study = $(pdT('<button id="pd-study-open" class="pd-input-btn pd-input-inline pd-aa interactable" type="button" title="Phrase Desk 빠른 메뉴">Aa</button>'));
+    const label = pdT('전체 원문 / 번역 보기 · 길게 눌러 빠른 메뉴');
+    study.attr({ draggable:'false', title:label, 'aria-label':label, 'aria-pressed':String(pdOriginalPreviews.size > 0) });
+  }
   translate.removeClass('pd-input-floating').addClass('pd-input-inline');
   study.removeClass('pd-input-floating').addClass('pd-input-inline');
 
@@ -6982,6 +7065,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     return { status:'failed', reason:'missing-payload' };
   }
   if (!pdMessageWorkCurrent(pdCaptureMessageWork(payload))) return { status:'skipped', reason:'stale-target' };
+  pdRestoreOriginalPreview(payload.idx);
   const kind = settings.chatMode || 'full';
   const tKey = translationCacheKey(kind);
   const btn = payload.mes ? $(payload.mes).find('.pd-message-translate-btn').first() : $();
@@ -7616,6 +7700,11 @@ async function translateMessageFromButton(e, forceRetranslate = false) {
     return;
   }
   if (messageBusy || chatTranslateBusy) return;
+  if (pdOriginalPreviews.size) {
+    const mes = btn[0]?.closest('.mes');
+    const raw = mes?.getAttribute('mesid') ?? mes?.getAttribute('data-mesid');
+    if (/^\d+$/.test(String(raw ?? '')) && pdRestoreOriginalPreview(Number(raw)) && !forceRetranslate) return;
+  }
   const payload = messagePayloadFromButtonDirect(btn[0] || e.target) || messagePayloadFromTarget(btn[0] || e.target);
   return translateMessagePayload(payload, forceRetranslate, { auto:false, silent:false });
 }
@@ -10006,6 +10095,7 @@ function setupMessageRenderHooks() {
         }
         const work = pdCaptureMessageWork(target);
         if (!pdMessageWorkCurrent(work)) return;
+        pdRestoreOriginalPreview(target.idx);
         const mes = pdMountedMessageForWork(work);
         const payload = { ...target, mes };
         if (key === 'MESSAGE_SWIPED') {
@@ -10207,7 +10297,13 @@ function setupDelegates(){
       return translateMessageFromButton(e);
     }
     if ($(t).closest('#pd-input-translate').length) { if (inputLongPressFired) { e.preventDefault(); e.stopPropagation(); inputLongPressFired = false; return; } return toggleInputTranslation(e); }
-    if ($(t).closest('#pd-study-open').length) { e.preventDefault(); e.stopPropagation(); return openQuickMenu($('#pd-study-open')[0]); }
+    const study = t.closest?.('#pd-study-open');
+    if (study) {
+      e.preventDefault(); e.stopPropagation();
+      if (pdStudyLongPressedButtons.delete(study) && e.originalEvent?.detail > 0) return;
+      $('.pd-menu').remove();
+      return pdToggleOriginalPreviews();
+    }
     if ($(t).closest('#pd-extension-menu-button').length) { e.preventDefault(); e.stopPropagation(); return openNotebook(); }
     if ($('.pd-menu').length && !$(t).closest('.pd-menu,#pd-study-open,.pd-selection-bubble').length) $('.pd-menu').remove();
     if ($('.pd-popover').length && !$(t).closest('.pd-popover,.pd-modal-backdrop,.pd-dialog,.pd-modal,.pd-menu,.pd-selection-bubble,#pd-study-open,#pd-input-translate,.pd-message-translate-btn,#pd-extension-menu-button,#extensionsMenu,#extensions_settings,#extensions_settings2,.inline-drawer,.drawer-content').length && $(t).closest('#chat, #chat_container, #send_form, .mes').length) {
@@ -10244,8 +10340,18 @@ function setupDelegates(){
   $(document).off('pointerdown.phraseDeskInputRetranslate').on('pointerdown.phraseDeskInputRetranslate', '#pd-input-translate,#pd-study-open', function(e){
     const pointerType = e.originalEvent?.pointerType || e.pointerType;
     if (pointerType === 'touch' || pointerType === 'pen') this.classList.add('pd-input-pressed');
-    if (this.id !== 'pd-input-translate') return;
+    if (e.button !== 0 || e.originalEvent?.isPrimary === false) return;
     clearTimeout(inputLongPressTimer);
+    if (this.id === 'pd-study-open') {
+      pdStudyLongPressedButtons.delete(this);
+      const btn = this;
+      inputLongPressTimer = setTimeout(() => {
+        if (!btn.isConnected) return;
+        pdStudyLongPressedButtons.add(btn);
+        openQuickMenu(btn);
+      }, 650);
+      return;
+    }
     inputLongPressFired = false;
     if (inputBusy || this.classList.contains('busy')) return;
     const btn = this;
@@ -10256,7 +10362,7 @@ function setupDelegates(){
   });
   $(document).off('pointerup.phraseDeskInputRetranslate pointercancel.phraseDeskInputRetranslate pointerleave.phraseDeskInputRetranslate').on('pointerup.phraseDeskInputRetranslate pointercancel.phraseDeskInputRetranslate pointerleave.phraseDeskInputRetranslate', '#pd-input-translate,#pd-study-open', function(){
     this.classList.remove('pd-input-pressed');
-    if (this.id === 'pd-input-translate') clearTimeout(inputLongPressTimer);
+    clearTimeout(inputLongPressTimer);
   });
   $(document).off('pointerdown.phraseDeskMessageRetranslate').on('pointerdown.phraseDeskMessageRetranslate', '.pd-message-translate-btn', function(e){
     if (e.button !== 0 || e.originalEvent?.isPrimary === false) return;
@@ -10273,8 +10379,16 @@ function setupDelegates(){
   $(document).off('pointerup.phraseDeskMessageRetranslate pointercancel.phraseDeskMessageRetranslate pointerleave.phraseDeskMessageRetranslate').on('pointerup.phraseDeskMessageRetranslate pointercancel.phraseDeskMessageRetranslate pointerleave.phraseDeskMessageRetranslate', '.pd-message-translate-btn', function(){
     clearTimeout(messageLongPressTimer);
   });
-  $(document).off('contextmenu.phraseDeskMessageRetranslate').on('contextmenu.phraseDeskMessageRetranslate', '.pd-message-translate-btn', function(e){
+  $(document).off('contextmenu.phraseDeskMessageRetranslate').on('contextmenu.phraseDeskMessageRetranslate', '.pd-message-translate-btn,#pd-study-open', function(e){
     e.preventDefault();
+    if (this.id === 'pd-study-open') {
+      clearTimeout(inputLongPressTimer);
+      if (!pdStudyLongPressedButtons.has(this)) {
+        pdStudyLongPressedButtons.add(this);
+        openQuickMenu(this);
+      }
+      return;
+    }
     clearTimeout(messageLongPressTimer);
     if (messageLongPressedButtons.has(this) || e.originalEvent?.pointerType === 'touch') return;
     translateMessageFromButton(e, true);
