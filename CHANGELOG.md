@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.31 — 2026-12-04 · Preserve translation display after editing
+
+- Restore the existing translation when the native editor closes without changing the source. If Aa original preview is active, keep it until the next Aa tap.
+- Reuse the existing message-update and edit-focus paths; do not add observers, timers, API requests or translation-cache writes for this fix.
+
 ## 1.6.30 — 2026-12-04 · Aa original preview
 
 - Tap composer Aa to preview originals of currently loaded translated messages; tap again to restore the previous display. Hold for the existing quick menu.
