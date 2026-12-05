@@ -4,6 +4,7 @@
 
 - Restore the existing translation when the native editor closes without changing the source. If Aa original preview is active, keep it until the next Aa tap.
 - Reuse the existing message-update and edit-focus paths; do not add observers, timers, API requests or translation-cache writes for this fix.
+- Preserve the current reading position (or bottom position) on either Aa display swap; retain the existing message nodes, preview state and version 1.6.31. No additional observers, timers, requests or saves.
 
 ## 1.6.30 — 2026-12-04 · Aa original preview
 
