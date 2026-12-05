@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.31";
+const PD_VERSION = "1.6.32";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -3465,13 +3465,34 @@ function renderCanonicalRange(record = null, start = 0, end = null) {
   return out;
 }
 
+// Normalize translated prose at projection time, without changing canonical offsets,
+// saved records, original text, or literal code/tag markup.
+function normalizeTranslatedDoubleQuotes(value = '') {
+  const text = String(value || '');
+  if (!/[“”]/.test(text)) return text;
+  const mask = sourceStructureMask(text);
+  let crlfOffset = 0;
+  return text.replace(/\r\n|[“”]/g, (match, index) => {
+    if (match === '\r\n') {
+      crlfOffset++;
+      return match;
+    }
+    return mask[index - crlfOffset] ? match : '"';
+  });
+}
+
+function renderCanonicalTranslatedRange(record = null, start = 0, end = null) {
+  return normalizeTranslatedDoubleQuotes(renderCanonicalRange(record, start, end));
+}
+
 function renderCanonicalPartialDialogue(record = null) {
   const fallback = String(record?.fallbackKorean || record?.plainKorean || '');
-  if (!fallback || record?.partial !== true) return fallback;
+  const displayedFallback = normalizeTranslatedDoubleQuotes(fallback);
+  if (!fallback || record?.partial !== true) return displayedFallback;
   const plan = createCanonicalTranslationPlan(String(record?.source || ''));
-  if (!canonicalPartialFallbackValid(record, plan)) return fallback;
+  if (!canonicalPartialFallbackValid(record, plan)) return displayedFallback;
   const anchors = Array.isArray(record?.fallbackAnchors) ? record.fallbackAnchors : [];
-  if (!anchors.length) return fallback;
+  if (!anchors.length) return displayedFallback;
   const anchorById = new Map(anchors.map(anchor => [String(anchor?.id || ''), anchor]));
   const recoveredIds = new Set((Array.isArray(record?.units) ? record.units : []).map(unit => String(unit?.id || '')));
   const outputQuotes = orderedQuotationSpans(fallback);
@@ -3511,18 +3532,18 @@ function renderCanonicalPartialDialogue(record = null) {
     const { span, index } = candidates[0];
     const source = String(record?.source || '');
     const sourceBody = source.slice(Number(quote.bodyStart), Number(quote.bodyEnd));
-    const koreanBody = renderCanonicalRange(record, Number(quote.bodyStart), Number(quote.bodyEnd)).trim();
+    const koreanBody = renderCanonicalTranslatedRange(record, Number(quote.bodyStart), Number(quote.bodyEnd)).trim();
     if (!sourceBody || !koreanBody) continue;
     const separator = /\s$/.test(sourceBody) ? '' : ' ';
     replacements.push({
       start:span.start,
       end:span.end,
-      text:`${quote.open}${sourceBody}${separator}[${koreanBody}]${quote.close}`,
+      text:`${normalizeTranslatedDoubleQuotes(quote.open)}${sourceBody}${separator}[${koreanBody}]${normalizeTranslatedDoubleQuotes(quote.close)}`,
     });
     usedOutputQuotes.add(index);
   }
 
-  let out = fallback;
+  let out = displayedFallback;
   for (const replacement of replacements.sort((a, b) => b.start - a.start || b.end - a.end)) {
     out = out.slice(0, replacement.start) + replacement.text + out.slice(replacement.end);
   }
@@ -3530,26 +3551,26 @@ function renderCanonicalPartialDialogue(record = null) {
 }
 
 function renderCanonicalDialogue(record = null) {
-  if (!canonicalRecordAligned(record)) return String(record?.plainKorean || '');
+  if (!canonicalRecordAligned(record)) return normalizeTranslatedDoubleQuotes(record?.plainKorean);
   const source = String(record.source || '');
   const quotes = Array.isArray(record?.groups?.quote) ? record.groups.quote.slice().sort((a, b) => a.start - b.start) : [];
   let out = '';
   let cursor = 0;
   for (const quote of quotes) {
     if (quote.start < cursor || quote.end > source.length) continue;
-    out += renderCanonicalRange(record, cursor, quote.start);
+    out += renderCanonicalTranslatedRange(record, cursor, quote.start);
     if (!canonicalGroupFullyRecovered(record, quote, 'quote')) {
       out += source.slice(quote.start, quote.end);
       cursor = quote.end;
       continue;
     }
     const sourceBody = source.slice(quote.bodyStart, quote.bodyEnd);
-    const ko = renderCanonicalRange(record, quote.bodyStart, quote.bodyEnd).trim();
+    const ko = renderCanonicalTranslatedRange(record, quote.bodyStart, quote.bodyEnd).trim();
     const separator = /\s$/.test(sourceBody) ? '' : ' ';
-    out += `${quote.open}${sourceBody}${separator}[${ko}]${quote.close}`;
+    out += `${normalizeTranslatedDoubleQuotes(quote.open)}${sourceBody}${separator}[${ko}]${normalizeTranslatedDoubleQuotes(quote.close)}`;
     cursor = quote.end;
   }
-  out += renderCanonicalRange(record, cursor, source.length);
+  out += renderCanonicalTranslatedRange(record, cursor, source.length);
   return out;
 }
 
@@ -3574,7 +3595,7 @@ function canonicalGroupFullyRecovered(record = null, group = null, groupKind = '
 function renderCanonicalGroupPair(record = null, group = null, below = false) {
   const source = String(record?.source || '');
   const raw = source.slice(group.start, group.end);
-  const ko = renderCanonicalRange(record, group.start, group.end).trim();
+  const ko = renderCanonicalTranslatedRange(record, group.start, group.end).trim();
   const leading = raw.match(/^\s*/)?.[0] || '';
   const trailing = raw.match(/\s*$/)?.[0] || '';
   const coreEnd = trailing.length ? raw.length - trailing.length : raw.length;
@@ -3585,9 +3606,9 @@ function renderCanonicalGroupPair(record = null, group = null, below = false) {
   const quote = canonicalGroupExactQuote(record, group);
   if (!below && quote) {
     const body = source.slice(quote.bodyStart, quote.bodyEnd);
-    const translatedBody = renderCanonicalRange(record, quote.bodyStart, quote.bodyEnd).trim();
+    const translatedBody = renderCanonicalTranslatedRange(record, quote.bodyStart, quote.bodyEnd).trim();
     const separator = /\s$/.test(body) ? '' : ' ';
-    return `${leading}${quote.open}${body}${separator}[${translatedBody}]${quote.close}${trailing}`;
+    return `${leading}${normalizeTranslatedDoubleQuotes(quote.open)}${body}${separator}[${translatedBody}]${normalizeTranslatedDoubleQuotes(quote.close)}${trailing}`;
   }
   return below ? `${leading}${core}\n[${ko}]${trailing}` : `${leading}${core} [${ko}]${trailing}`;
 }
@@ -3595,12 +3616,12 @@ function renderCanonicalGroupPair(record = null, group = null, below = false) {
 function renderCanonicalGrouped(record = null, groupKind = 'paragraph', below = true) {
   if (!canonicalRecordAligned(record)) {
     const source = String(record?.source || '').trimEnd();
-    const ko = String(record?.plainKorean || '').trim();
+    const ko = normalizeTranslatedDoubleQuotes(record?.plainKorean).trim();
     return below ? `${source}\n[${ko}]` : `${source} [${ko}]`;
   }
   const source = String(record.source || '');
   const groups = Array.isArray(record?.groups?.[groupKind]) ? record.groups[groupKind] : [];
-  if (!groups.length) return renderCanonicalRange(record, 0, source.length);
+  if (!groups.length) return renderCanonicalTranslatedRange(record, 0, source.length);
   let out = '';
   let cursor = 0;
   for (const group of groups) {
@@ -3653,7 +3674,7 @@ function renderCanonicalTranslation(record = null, key = translationCacheKey(set
   if (record?.partial === true && String(record?.fallbackKorean || '').trim()) {
     return spec.kind === 'dialogue'
       ? renderCanonicalPartialDialogue(record)
-      : String(record.fallbackKorean || record.plainKorean || '');
+      : normalizeTranslatedDoubleQuotes(record.fallbackKorean || record.plainKorean || '');
   }
   const aligned = canonicalRecordAligned(record);
   // Fresh and cached aligned records have already passed per-unit token checks.
@@ -3662,15 +3683,15 @@ function renderCanonicalTranslation(record = null, key = translationCacheKey(set
   const fallbackPlan = aligned ? null : createCanonicalTranslationPlan(String(record?.source || ''));
   const finish = value => aligned
     ? String(value || '')
-    : sanitizeCanonicalFallback(String(value || ''), fallbackPlan);
+    : normalizeTranslatedDoubleQuotes(sanitizeCanonicalFallback(String(value || ''), fallbackPlan));
   if (!aligned) return finish(record.plainKorean || '');
   if (!Array.isArray(record.units) || !record.units.length) return finish(record.source || record.plainKorean || '');
-  if (spec.kind === 'ko') return finish(renderCanonicalRange(record, 0, record.source.length));
+  if (spec.kind === 'ko') return finish(renderCanonicalTranslatedRange(record, 0, record.source.length));
   if (spec.kind === 'dialogue') return finish(renderCanonicalDialogue(record));
   if (spec.style === 'separate') {
     // The lower section already contains the exact full source. Keep structural status/info
     // blocks there once instead of duplicating them in the Korean section above.
-    const korean = renderCanonicalWithoutInfo(record).trim();
+    const korean = normalizeTranslatedDoubleQuotes(renderCanonicalWithoutInfo(record)).trim();
     return finish([korean, '---', String(record.source || '').trimEnd()].filter(Boolean).join('\n\n'));
   }
   if (spec.style === 'by_paragraph') return finish(renderCanonicalGrouped(record, 'paragraph', true));
@@ -4316,7 +4337,7 @@ function bilingualVisibleKey(value = '') {
 function bilingualTranslationCandidates(record = null) {
   const candidates = new Set();
   if (!record) return candidates;
-  const add = value => { const key = bilingualVisibleKey(value); if (key) candidates.add(key); };
+  const add = value => { const key = bilingualVisibleKey(normalizeTranslatedDoubleQuotes(value)); if (key) candidates.add(key); };
   for (const unit of record.units || []) add(unit.ko);
   if (canonicalRecordAligned(record)) {
     for (const kind of ['sentence','line','paragraph']) {
@@ -6139,7 +6160,7 @@ function buildInputTranslationPrompt(text = '', strict = false) {
 }
 
 function normalizeInputEnglishResult(raw = '', original = '') {
-  return cleanTranslationArtifacts(String(raw || ''), original, { detectFailure:false }).replace(/\r\n/g, '\n').trim();
+  return normalizeTranslatedDoubleQuotes(cleanTranslationArtifacts(String(raw || ''), original, { detectFailure:false }).replace(/\r\n/g, '\n').trim());
 }
 
 function inputEnglishResultIssues(result = '') {
