@@ -2,6 +2,7 @@
 
 ## 1.6.31 — 2026-12-04 · Preserve translation display after editing
 
+- Round the composer globe and Aa hover/press backgrounds to 6px (2026-12-05), without changing button dimensions, hover colors, glyph scaling, touch handling or JavaScript. Keep version 1.6.31.
 - Restore the existing translation when the native editor closes without changing the source. If Aa original preview is active, keep it until the next Aa tap.
 - Reuse the existing message-update and edit-focus paths; do not add observers, timers, API requests or translation-cache writes for this fix.
 - Preserve the current reading position (or bottom position) on either Aa display swap; retain the existing message nodes, preview state and version 1.6.31. No additional observers, timers, requests or saves.
