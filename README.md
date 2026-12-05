@@ -147,6 +147,7 @@ With **Full bilingual**, you can also choose how the original and translation ar
 - The full original separately after the translation
 
 > Dialogue bilingual mode uses quotation marks in the original.<br />
+> Translated text uses straight double quotation marks (`"`) in place of curly double quotation marks; the stored original remains unchanged.<br />
 > Phrase Desk aligns the original and translation as accurately as possible.<br />
 > If an accurate match is not possible, it may display a cleaned-up translation instead.
 
@@ -721,7 +722,7 @@ https://github.com/AmbasaS2/phrase-desk
 - 문단마다
 - 번역문 뒤에 원문을 통째로 분리
 
-대사만 원문과 번역 병기는 원문에 있는 따옴표를 기준으로 합니다.<br />원문과 번역을 최대한 정확하게 맞춰 표시합니다.<br />정확하게 맞추기 어렵다면 받은 번역을 정리해서 번역문으로 표시할 수 있습니다.
+대사만 원문과 번역 병기는 원문에 있는 따옴표를 기준으로 합니다.<br />번역문에서는 굽은 큰따옴표를 직선 큰따옴표(`"`)로 표시하며 저장된 원문은 그대로 유지합니다.<br />원문과 번역을 최대한 정확하게 맞춰 표시합니다.<br />정확하게 맞추기 어렵다면 받은 번역을 정리해서 번역문으로 표시할 수 있습니다.
 
 ---
 

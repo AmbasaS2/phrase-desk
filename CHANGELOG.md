@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.32 — 2026-12-06 · Straight translation quotation marks
+
+- Display curly double quotation marks as straight double quotes in translated chat prose and composer translation, with either translation engine. Preserve original text, canonical records, single quotes, and literal code/tag markup.
+- No new API requests, observers, timers, or cache migration. Rollback baseline: `de03ecf88d8713361721207d5b6f82a45015c40b` (1.6.31).
+
 ## 1.6.31 — 2026-12-04 · Preserve translation display after editing
 
 - Round the composer globe and Aa hover/press backgrounds to 6px (2026-12-05), without changing button dimensions, hover colors, glyph scaling, touch handling or JavaScript. Keep version 1.6.31.
