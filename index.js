@@ -4672,40 +4672,99 @@ function pdRestoreAllOriginalPreviews() {
   for (const idx of pdOriginalPreviews.keys()) pdRestoreOriginalPreview(idx, false);
   pdRefreshOriginalPreviewButton();
 }
-function pdToggleOriginalPreviews() {
-  if (pdOriginalPreviews.size) {
-    pdRestoreAllOriginalPreviews();
-    return;
+// Keep the reader on the same mounted message during an explicit Aa swap.
+// The browser can clamp scrollTop while text nodes are detached, so restore
+// from a message-relative anchor, not the intermediate pixel scroll position.
+function pdWithAaScrollPosition(chatEl, messages, scope, update) {
+  if (!chatEl?.isConnected || !chatEl.clientHeight) return update();
+  const oldTop = chatEl.scrollTop;
+  const atBottom = chatEl.scrollHeight - chatEl.clientHeight - oldTop <= 5;
+  const viewportTop = chatEl.getBoundingClientRect().top + chatEl.clientTop;
+  const viewportBottom = viewportTop + chatEl.clientHeight;
+  let anchor = null, offset = 0;
+  if (!atBottom) {
+    for (const mes of messages) {
+      const rect = mes.getBoundingClientRect();
+      if (rect.height > 0 && rect.bottom > viewportTop && rect.top < viewportBottom) {
+        anchor = mes;
+        offset = rect.top - viewportTop;
+        break;
+      }
+    }
   }
+  // Avoid browser anchoring or smooth scrolling fighting the one explicit
+  // correction. Preserve the host/theme's inline properties exactly.
+  const style = chatEl.style;
+  const properties = ['overflow-anchor', 'scroll-behavior'].map(name =>
+    [name, style.getPropertyValue(name), style.getPropertyPriority(name)]);
+  style.setProperty('overflow-anchor', 'none', 'important');
+  style.setProperty('scroll-behavior', 'auto', 'important');
+  try {
+    return update();
+  } finally {
+    try {
+      if (chatEl.isConnected && pdChatWorkCurrent(scope)) {
+        let target = oldTop;
+        if (atBottom) target = chatEl.scrollHeight - chatEl.clientHeight;
+        else if (anchor?.isConnected && chatEl.contains(anchor)) {
+          const rect = anchor.getBoundingClientRect();
+          if (rect.height > 0) {
+            const top = chatEl.getBoundingClientRect().top + chatEl.clientTop;
+            // If a long message shrank, keep its last visible part in view.
+            const keptOffset = Math.max(offset, 1 - rect.height);
+            target = chatEl.scrollTop + rect.top - top - keptOffset;
+          }
+        }
+        chatEl.scrollTop = target;
+      }
+    } finally {
+      for (const [name, value, priority] of properties) {
+        if (value) style.setProperty(name, value, priority);
+        else style.removeProperty(name);
+      }
+    }
+  }
+}
+function pdToggleOriginalPreviews() {
   const scope = pdCaptureChatWork();
   const chatEl = document.getElementById('chat') || document.getElementById('chat_container');
-  if (!chatEl || !Array.isArray(scope.chat)) return;
-  // A single pass, only when Aa is clicked. Ignore unloaded history, unowned
-  // displays, in-progress translations and bodies currently being edited.
-  for (const mes of chatEl.querySelectorAll('.mes')) {
-    const raw = mes.getAttribute('mesid') ?? mes.getAttribute('data-mesid');
-    if (!/^\d+$/.test(String(raw ?? ''))) continue;
-    const idx = Number(raw);
-    const msg = scope.chat[idx];
-    if (!msg || pdOriginalPreviews.has(idx) || !pdButtonHasSavedTranslation(msg) || !pdOwnsDisplay(msg.extra)) continue;
-    const globe = mes.querySelector('.pd-message-translate-btn');
-    const el = mes.querySelector('.mes_text');
-    if (!el || !el.childNodes.length || el.querySelector(PD_EDIT_FIELD_SELECTOR) || globe?.classList.contains('busy')) continue;
-    try {
-      const source = pdCurrentRawMessageSource(msg);
-      if (!source || !pdChatWorkCurrent(scope)) continue;
-      const work = { scope, idx, msg, swipe:pdSwipeId(msg), source:pdMessageWorkSource(msg) };
-      const display = msg.extra.display_text;
-      const template = document.createElement('template');
-      template.innerHTML = renderMessageHtml(source, { mes, msg, idx, source:noteSource(mes, msg) });
-      const translated = document.createDocumentFragment();
-      while (el.firstChild) translated.append(el.firstChild);
-      el.append(template.content);
-      pdOriginalPreviews.set(idx, { work, mes, el, display, translated, first:el.firstChild, last:el.lastChild, count:el.childNodes.length });
-      globe?.classList.remove('translated');
-    } catch (e) { logDebug({ type:'original-preview-error', idx, error:e?.message || String(e) }); }
+  if (!chatEl || !Array.isArray(scope.chat)) {
+    if (pdOriginalPreviews.size) pdRestoreAllOriginalPreviews();
+    return;
   }
-  pdRefreshOriginalPreviewButton();
+  const messages = chatEl.querySelectorAll('.mes');
+  pdWithAaScrollPosition(chatEl, messages, scope, () => {
+    if (pdOriginalPreviews.size) {
+      pdRestoreAllOriginalPreviews();
+      return;
+    }
+    // A single pass, only when Aa is clicked. Ignore unloaded history, unowned
+    // displays, in-progress translations and bodies currently being edited.
+    for (const mes of messages) {
+      const raw = mes.getAttribute('mesid') ?? mes.getAttribute('data-mesid');
+      if (!/^\d+$/.test(String(raw ?? ''))) continue;
+      const idx = Number(raw);
+      const msg = scope.chat[idx];
+      if (!msg || pdOriginalPreviews.has(idx) || !pdButtonHasSavedTranslation(msg) || !pdOwnsDisplay(msg.extra)) continue;
+      const globe = mes.querySelector('.pd-message-translate-btn');
+      const el = mes.querySelector('.mes_text');
+      if (!el || !el.childNodes.length || el.querySelector(PD_EDIT_FIELD_SELECTOR) || globe?.classList.contains('busy')) continue;
+      try {
+        const source = pdCurrentRawMessageSource(msg);
+        if (!source || !pdChatWorkCurrent(scope)) continue;
+        const work = { scope, idx, msg, swipe:pdSwipeId(msg), source:pdMessageWorkSource(msg) };
+        const display = msg.extra.display_text;
+        const template = document.createElement('template');
+        template.innerHTML = renderMessageHtml(source, { mes, msg, idx, source:noteSource(mes, msg) });
+        const translated = document.createDocumentFragment();
+        while (el.firstChild) translated.append(el.firstChild);
+        el.append(template.content);
+        pdOriginalPreviews.set(idx, { work, mes, el, display, translated, first:el.firstChild, last:el.lastChild, count:el.childNodes.length });
+        globe?.classList.remove('translated');
+      } catch (e) { logDebug({ type:'original-preview-error', idx, error:e?.message || String(e) }); }
+    }
+    pdRefreshOriginalPreviewButton();
+  });
 }
 
 function pdRunBilingualDecoration(job) {
