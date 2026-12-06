@@ -4807,58 +4807,120 @@ function pdRestoreAllOriginalPreviews() {
   for (const idx of pdOriginalPreviews.keys()) pdRestoreOriginalPreview(idx, false);
   pdRefreshOriginalPreviewButton();
 }
-// Keep the reader on the same mounted message during an explicit Aa swap.
-// The browser can clamp scrollTop while text nodes are detached, so restore
-// from a message-relative anchor, not the intermediate pixel scroll position.
-function pdWithAaScrollPosition(chatEl, messages, scope, update) {
-  if (!chatEl?.isConnected || !chatEl.clientHeight) return update();
-  const oldTop = chatEl.scrollTop;
-  const atBottom = chatEl.scrollHeight - chatEl.clientHeight - oldTop <= 5;
-  const viewportTop = chatEl.getBoundingClientRect().top + chatEl.clientTop;
-  const viewportBottom = viewportTop + chatEl.clientHeight;
-  let anchor = null, offset = 0;
-  if (!atBottom) {
-    for (const mes of messages) {
-      const rect = mes.getBoundingClientRect();
-      if (rect.height > 0 && rect.bottom > viewportTop && rect.top < viewportBottom) {
-        anchor = mes;
-        offset = rect.top - viewportTop;
-        break;
+// Capture only the visible message's readable blocks during an explicit Aa swap.
+// Retain the paragraph position when the rendered structures agree; otherwise
+// preserve relative body progress. No observer or ongoing scroll listener.
+let pdAaScrollRevision = 0;
+function pdAaReadableBlocks(body) {
+  const selector = 'p,li,blockquote,pre,h1,h2,h3,h4,h5,h6,dd,dt,div,section,article,figure,table,details';
+  const nodes = Array.from(body.querySelectorAll(selector)).filter(el =>
+    !el.closest('.pd-bilingual-notes,script,style,textarea,button'));
+  const containers = new Set(nodes.map(el => el.parentElement?.closest(selector)));
+  return nodes.filter(el => !containers.has(el)).map(el => ({
+    kind:el.tagName, rect:el.getBoundingClientRect()
+  })).filter(block => block.rect.height > 0);
+}
+function pdAaCaptureReadingAnchor(chatEl, messages) {
+  const top = chatEl.getBoundingClientRect().top + chatEl.clientTop;
+  const bottom = top + chatEl.clientHeight;
+  for (const mes of messages) {
+    const rect = mes.getBoundingClientRect();
+    if (rect.height <= 0 || rect.bottom <= top || rect.top >= bottom) continue;
+    const anchor = { mes, offset:rect.top - top };
+    const body = mes.querySelector('.mes_text');
+    const bodyRect = body?.getBoundingClientRect();
+    if (!bodyRect || bodyRect.height <= 0 || top < bodyRect.top) return anchor;
+    if (top >= bodyRect.bottom) {
+      anchor.bottomOffset = rect.bottom - top;
+      return anchor;
+    }
+    anchor.bodyFraction = (top - bodyRect.top) / bodyRect.height;
+    const blocks = pdAaReadableBlocks(body);
+    const index = blocks.findIndex(({ rect:r }) => r.bottom > top && r.top <= top + 24);
+    if (index >= 0) {
+      const r = blocks[index].rect;
+      anchor.block = {
+        index, kinds:blocks.map(b => b.kind).join(','),
+        fraction:Math.max(0, (top - r.top) / r.height),
+        gap:Math.max(0, r.top - top)
+      };
+    }
+    return anchor;
+  }
+  return null;
+}
+function pdAaReadingTarget(chatEl, anchor, oldTop, atBottom) {
+  if (atBottom) return chatEl.scrollHeight - chatEl.clientHeight;
+  if (!anchor?.mes?.isConnected || !chatEl.contains(anchor.mes)) return oldTop;
+  const rect = anchor.mes.getBoundingClientRect();
+  if (rect.height <= 0) return oldTop;
+  const top = chatEl.getBoundingClientRect().top + chatEl.clientTop;
+  let point = rect.top - Math.max(anchor.offset, 1 - rect.height);
+  if (anchor.bottomOffset !== undefined) {
+    point = rect.bottom - Math.min(anchor.bottomOffset, rect.height);
+  } else if (anchor.bodyFraction !== undefined) {
+    const body = anchor.mes.querySelector('.mes_text');
+    const bodyRect = body?.getBoundingClientRect();
+    if (bodyRect?.height > 0) {
+      point = bodyRect.top + anchor.bodyFraction * bodyRect.height;
+      if (anchor.block) {
+        const blocks = pdAaReadableBlocks(body);
+        // A changed paragraph structure has no reliable ordinal correspondence.
+        // Fall back to the relative body position rather than guessing a match.
+        if (blocks.map(b => b.kind).join(',') === anchor.block.kinds) {
+          const r = blocks[anchor.block.index].rect;
+          point = r.top + anchor.block.fraction * r.height - anchor.block.gap;
+        }
       }
     }
   }
-  // Avoid browser anchoring or smooth scrolling fighting the one explicit
-  // correction. Preserve the host/theme's inline properties exactly.
+  return chatEl.scrollTop + point - top;
+}
+function pdAaWithoutNativeScrollAdjustment(chatEl, callback) {
   const style = chatEl.style;
   const properties = ['overflow-anchor', 'scroll-behavior'].map(name =>
     [name, style.getPropertyValue(name), style.getPropertyPriority(name)]);
   style.setProperty('overflow-anchor', 'none', 'important');
   style.setProperty('scroll-behavior', 'auto', 'important');
   try {
-    return update();
+    return callback();
   } finally {
-    try {
-      if (chatEl.isConnected && pdChatWorkCurrent(scope)) {
-        let target = oldTop;
-        if (atBottom) target = chatEl.scrollHeight - chatEl.clientHeight;
-        else if (anchor?.isConnected && chatEl.contains(anchor)) {
-          const rect = anchor.getBoundingClientRect();
-          if (rect.height > 0) {
-            const top = chatEl.getBoundingClientRect().top + chatEl.clientTop;
-            // If a long message shrank, keep its last visible part in view.
-            const keptOffset = Math.max(offset, 1 - rect.height);
-            target = chatEl.scrollTop + rect.top - top - keptOffset;
-          }
-        }
-        chatEl.scrollTop = target;
-      }
-    } finally {
-      for (const [name, value, priority] of properties) {
-        if (value) style.setProperty(name, value, priority);
-        else style.removeProperty(name);
-      }
+    for (const [name, value, priority] of properties) {
+      if (value) style.setProperty(name, value, priority);
+      else style.removeProperty(name);
     }
   }
+}
+function pdWithAaScrollPosition(chatEl, messages, scope, update) {
+  const revision = ++pdAaScrollRevision;
+  if (!chatEl?.isConnected || !chatEl.clientHeight) return update();
+  const oldTop = chatEl.scrollTop;
+  const atBottom = chatEl.scrollHeight - chatEl.clientHeight - oldTop <= 5;
+  const anchor = atBottom ? null : pdAaCaptureReadingAnchor(chatEl, messages);
+  const current = () => chatEl.isConnected && pdChatWorkCurrent(scope);
+  const restore = () => {
+    chatEl.scrollTop = pdAaReadingTarget(chatEl, anchor, oldTop, atBottom);
+  };
+  return pdAaWithoutNativeScrollAdjustment(chatEl, () => {
+    try {
+      return update();
+    } finally {
+      if (current()) {
+        restore();
+        // Existing bilingual decoration may alter heights in the next frame.
+        // Correct once only if it is pending, and never fight another click,
+        // a chat change, or a reader who has already moved.
+        if (pdBilingualDecorationJobs.size) {
+          const restoredTop = chatEl.scrollTop;
+          requestAnimationFrame(() => {
+            if (revision !== pdAaScrollRevision || !current() ||
+                Math.abs(chatEl.scrollTop - restoredTop) > 2) return;
+            pdAaWithoutNativeScrollAdjustment(chatEl, restore);
+          });
+        }
+      }
+    }
+  });
 }
 function pdToggleOriginalPreviews() {
   const scope = pdCaptureChatWork();
