@@ -25,3 +25,5 @@ jobs:
           export PHRASE_DESK_TEST_CHROME="$chrome"
           export PHRASE_DESK_TEST_JQUERY="$PWD/node_modules/jquery/dist/jquery.min.js"
           node --test message-observer-browser-regression.test.mjs message-button-hydration-regression.test.mjs
+
+# Re-run with corrected DOM fixture.
