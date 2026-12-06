@@ -148,6 +148,7 @@ With **Full bilingual**, you can also choose how the original and translation ar
 
 > Dialogue bilingual mode uses quotation marks in the original.<br />
 > Translated text uses straight double quotation marks (`"`) in place of curly double quotation marks; the stored original remains unchanged.<br />
+> Explicit bracketed fields in custom information panels keep their source labels and delimiters while readable values are translated.<br />
 > Phrase Desk aligns the original and translation as accurately as possible.<br />
 > If an accurate match is not possible, it may display a cleaned-up translation instead.
 
