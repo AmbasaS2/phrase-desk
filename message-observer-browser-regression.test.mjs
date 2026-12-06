@@ -72,6 +72,10 @@ const settle = async () => {
         meta.replaceWith(replacement);
         await settle();
         assert(replacement.querySelectorAll('.pd-message-translate-btn').length === 1, 'replacement metadata did not hydrate');
+        const replacementBaseline = delivered;
+        meta.querySelector('.tokenCounterDisplay').textContent = 'removed metadata';
+        await settle();
+        assert(delivered === replacementBaseline, 'old metadata still observed within the same chat');
         const second = mes.cloneNode(true);
         second.setAttribute('mesid', '1');
         second.querySelector('.pd-message-translate-btn').remove();
@@ -79,6 +83,13 @@ const settle = async () => {
         root.append(second);
         await settle();
         assert(second.querySelectorAll('.pd-message-translate-btn').length === 1, 'new message did not hydrate');
+        second.remove();
+        await settle();
+        const removedBaseline = delivered;
+        second.querySelector('.tokenCounterDisplay').textContent = 'detached message';
+        await settle();
+        assert(delivered === removedBaseline, 'deleted message still observed within the same chat');
+        assert(replacement.querySelectorAll('.pd-message-translate-btn').length === 1, 'remaining message lost its button');
         root.replaceChildren();
         ctx.chat = [];
         setupMessageButtonObserver({ reset: true });
