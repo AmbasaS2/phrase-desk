@@ -24,7 +24,8 @@ function fixture(count = 30, styleCost = 0) {
     nodeType: 1,
     isConnected: true,
     matches: () => false,
-    contains: node => node === chatElement || messages.includes(node),
+    contains: node => node === chatElement || messages.some(message =>
+      node === message || node === message.metadata?.meta || node === message.metadata?.label),
     querySelectorAll: selector => selector === '.mes' ? messages : [],
   };
   const document = { getElementById: id => id === 'chat' ? chatElement : null };
