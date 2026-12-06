@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.34 — 2026-12-06 · Translate character names in info panels
+
+- Translate names in nested multiline info values according to the selected translation prompt, while retaining their colon separators, outer field labels, and kaomoji.
+- Keep 1.6.33 and older stored records valid. No additional observers, events, renders, timers or translation requests.
+
 ## 1.6.33 — 2026-12-06 · Preserve custom information fields
 
 - Preserve explicit bracketed field labels, delimiters, date/time values and named multiline entries in custom info panels; translate readable values using the existing canonical assembler.

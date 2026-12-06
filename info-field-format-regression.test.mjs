@@ -17,15 +17,15 @@ const source = [
 const english = [
   'Rural B-road, countryside outskirts en route to rugby camp',
   'Clear night sky with a cool breeze carrying the scent of crushed grass and distant rain',
-  'grudging surrender to cheap beer',
-  'finally in his element',
-  'quiet decompression',
-  'drinking in resigned dignity',
+  'Ajax', 'grudging surrender to cheap beer',
+  'Cole', 'finally in his element',
+  'Claude', 'quiet decompression',
+  'Vincent', 'drinking in resigned dignity',
 ];
-const korean = ['럭비 캠프로 향하는 시골 외곽의 B-로드','짓눌린 풀 냄새가 섞인 맑은 밤하늘','싸구려 맥주에 마지못해 굴복함','드디어 제 세상이 옴','조용한 긴장 해소','체념 섞인 품위로 마시는 중'];
+const korean = ['럭비 캠프로 향하는 시골 외곽의 B-로드','짓눌린 풀 냄새가 섞인 맑은 밤하늘','아작스','싸구려 맥주에 마지못해 굴복함','콜','드디어 제 세상이 옴','클로드','조용한 긴장 해소','빈센트','체념 섞인 품위로 마시는 중'];
 const expected = english.reduce((text, value, i) => text.replace(value, korean[i]), source);
 
-test('explicit info field labels, brackets, date/time, named mood entries and faces are source literals', () => {
+test('explicit field labels, brackets, date/time and faces are literal but character names are translated', () => {
   const {plan,output,record} = cannedCanonical(api,source,korean);
   assert.deepEqual(Array.from(plan.items, item => item.sourceText), english);
   assert.equal(record.complete,true);
@@ -34,8 +34,7 @@ test('explicit info field labels, brackets, date/time, named mood entries and fa
   const damaged = output.replace('Date:','날짜:').replace('Day:','요일:').replace('Tue','화')
     .replace('Time:','시간:').replace('Location:','장소:').replace('Weather:','날씨:')
     .replace(plan.items[0].closeMarker + ']',plan.items[0].closeMarker)
-    .replace('Mood:','분위기:').replace('Ajax:','아작스:').replace('Cole:','콜:')
-    .replace('Claude:','클로드:').replace('Vincent:','빈센트:');
+    .replace('Mood:','분위기:');
   for (const engine of ['profile','google']) {
     const fixed = api.parseCanonicalTranslationResult(damaged,plan,engine);
     assert.equal(fixed.complete,true);
@@ -105,4 +104,32 @@ test('the actual inner-thoughts plus info-panel layout survives all chat display
   const separate = api.renderCanonicalTranslation(record,'full:separate');
   assert.ok(separate.endsWith(original));
   assert.equal(separate.split('<infoblock>').length,2);
+});
+
+test('1.6.33 saved records with protected character names remain valid', () => {
+  const oldPlan = api.createCanonicalTranslationPlan(source,true);
+  let output = oldPlan.promptSource;
+  for (const item of oldPlan.items) {
+    const translated = korean[english.indexOf(item.sourceText)];
+    assert.ok(translated);
+    output = output.replace(item.openMarker + item.promptText + item.closeMarker,
+      item.openMarker + translated + item.closeMarker);
+  }
+  const record = api.parseCanonicalTranslationResult(output,oldPlan,'profile');
+  assert.equal(record.complete,true);
+  assert.equal(record.infoFieldProtection,true);
+  assert.ok(api.canonicalRecordValid(record,source,'profile'));
+  assert.match(api.renderCanonicalTranslation(record,'ko'),/Ajax: \(￣ヘ￣\) 싸구려/);
+});
+
+test('new records allow user prompt name spelling and unchanged proper names', () => {
+  const names = korean.slice();
+  names[2] = '에이잭스';
+  names[4] = 'Cole';
+  const {record} = cannedCanonical(api,source,names);
+  assert.equal(record.complete,true);
+  assert.ok(api.canonicalRecordValid(record,source,'profile'));
+  const visible = api.renderCanonicalTranslation(record,'ko');
+  assert.match(visible,/에이잭스: \(￣ヘ￣\)/);
+  assert.match(visible,/Cole: \(◕‿◕\)♪/);
 });
