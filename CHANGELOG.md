@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.33 — 2026-12-06 · Preserve custom information fields
+
+- Preserve explicit bracketed field labels, delimiters, date/time values and named multiline entries in custom info panels; translate readable values using the existing canonical assembler.
+- Restore recognizable damaged field shells between valid translation markers without discarding unrelated prose. Keep previously saved records compatible; retranslate an already broken message to apply the fix.
+- No new observers, event handlers, timers, renders, or translation requests. Rollback baseline: `8716923f7554ad52f4d313aaa26272d4ea5b0b9a`.
+
 ## 1.6.32 — 2026-12-06 · Straight translation quotation marks
 
 - Display curly double quotation marks as straight double quotes in translated chat prose and composer translation, with either translation engine. Preserve original text, canonical records, single quotes, and literal code/tag markup.

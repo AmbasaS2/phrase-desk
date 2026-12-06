@@ -1942,7 +1942,105 @@ function canonicalMarkerFamilyForSource(value = '') {
   }
 }
 
-function canonicalInfoRanges(value = '') {
+// Protect only explicit, bracketed fields in custom information containers.
+function canonicalStructuredInfoFields(source = '') {
+  const blocks = [];
+  const ranges = [];
+  if (!source.includes('[') || !source.includes('<')) return { blocks, ranges };
+  const containers = canonicalHtmlStructureRanges(source);
+  const known = /^(?:infoblock|info_panel|status_box|memo)$/i;
+  const custom = /[-_]|(?:info|status|state|scene|metadata)/i;
+  const raw = /^(?:pre|code|script|style|textarea)$/i;
+  let coveredUntil = -1;
+  for (const block of containers) {
+    if (block.literal || block.start < coveredUntil || raw.test(block.tag)
+      || (!known.test(block.tag) && !custom.test(block.tag))) continue;
+    if (containers.some(parent => parent.start < block.start && parent.end >= block.end && raw.test(parent.tag))) continue;
+    const start = source.indexOf('>', block.start) + 1;
+    const end = source.lastIndexOf('</', block.end - 1);
+    if (start <= block.start || end < start) continue;
+    const body = source.slice(start, end);
+    const rows = [];
+    let pending = -1;
+    for (const line of body.matchAll(/[^\n]+/g)) {
+      if (/^[ \t]*\[[ \t]*[\p{L}][\p{L}\p{N}_ .'-]{0,47}[ \t]*:/u.test(line[0])) pending = line.index;
+      if (pending < 0) continue;
+      const close = /\][ \t]*$/.exec(line[0]);
+      if (!close) continue;
+      rows.push({ start:start + pending, end:start + line.index + close.index + 1 });
+      pending = -1;
+    }
+    if (rows.length < (known.test(block.tag) ? 1 : 2)) continue;
+    blocks.push({ start:block.start, end:block.end });
+    coveredUntil = block.end;
+    const add = (from, to, kind) => {
+      if (to > from) ranges.push({ start:from, end:to, kind });
+    };
+    for (const row of rows) {
+      const value = source.slice(row.start, row.end);
+      const labels = [...value.matchAll(/(?:^[ \t]*\[|\|)[ \t]*([\p{L}][\p{L}\p{N}_ .'-]{0,47})[ \t]*:[ \t]*/gu)];
+      add(row.end - 1, row.end, 'close');
+      for (let i = 0; i < labels.length; i++) {
+        const label = labels[i];
+        const from = row.start + label.index;
+        const valueStart = from + label[0].length;
+        const valueEnd = i + 1 < labels.length ? row.start + labels[i + 1].index : row.end - 1;
+        add(from, valueStart, 'field');
+        const contents = source.slice(valueStart, valueEnd);
+        const trimmed = contents.trim();
+        const offset = valueStart + contents.indexOf(trimmed);
+        const weekday = /^(?:day|weekday)$/i.test(label[1].trim())
+          && /^(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\.?$/i.test(trimmed);
+        if (weekday || /^(?:\d{4}[./-]\d{1,2}[./-]\d{1,2}|\d{1,2}:\d{2}(?::\d{2})?)$/.test(trimmed)) {
+          add(offset, offset + trimmed.length, weekday ? 'weekday' : 'literal');
+          continue;
+        }
+        // A multiline list of named entries (e.g. Mood) has its own labels.
+        // Require the same shape on every nonempty line; ordinary prose stays translatable.
+        const lines = [...contents.matchAll(/[^\n]+/g)].filter(line => line[0].trim());
+        const names = lines.map(line => /^[ \t]*[\p{L}][\p{L}\p{N}_ .'-]{0,47}:[ \t]*/u.exec(line[0]));
+        if (lines.length < 2 || names.some(name => !name)) continue;
+        for (let j = 0; j < lines.length; j++) {
+          const name = names[j][0];
+          const at = valueStart + lines[j].index;
+          add(at, at + name.length, 'name');
+          const face = /^\(([^()\r\n]{1,18})\)[♪♫]?[ \t]*/u.exec(lines[j][0].slice(name.length));
+          if (face && /[\p{P}\p{S}]/u.test(face[1]) && !/[\p{L}]{3,}/u.test(face[1])) {
+            add(at + name.length, at + name.length + face[0].length, 'literal');
+          }
+        }
+      }
+    }
+  }
+  return { blocks, ranges:ranges.sort((a, b) => a.start - b.start || a.end - b.end) };
+}
+
+// In a changed gap between proven translation markers, accept only the same
+// source shell (possibly localized labels or missing brackets), not spilled prose.
+function canonicalInfoGapMatches(gap = '', plan = null, start = 0, end = 0) {
+  const ranges = (plan?.infoFieldRanges || []).filter(range => range.start >= start && range.end <= end);
+  if (!ranges.length || ranges.length > 24 || end - start > 1500 || gap.length > 2000) return false;
+  if (!ranges.some(range => range.kind === 'field' || range.kind === 'name')) return false;
+  const escape = text => text.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g, '\\$&');
+  const label = String.raw`[\p{L}][\p{L}\p{N}_ .'-]{0,47}[ \t]*[:：][ \t]*`;
+  let pattern = '^';
+  let cursor = start;
+  for (const range of ranges) {
+    if (range.start < cursor) return false;
+    pattern += escape(plan.source.slice(cursor, range.start));
+    const original = plan.source.slice(range.start, range.end);
+    if (range.kind === 'field') {
+      pattern += (original.trimStart().startsWith('[') ? '[ \\t]*\\[?[ \\t]*' : '\\|[ \\t]*') + label;
+    } else if (range.kind === 'name') pattern += '[ \\t]*' + label;
+    else if (range.kind === 'close') pattern += '\\]?';
+    else if (range.kind === 'weekday') pattern += '[\\p{L}.]{1,12}';
+    else pattern += escape(original);
+    cursor = range.end;
+  }
+  return new RegExp(pattern + escape(plan.source.slice(cursor, end)) + '$', 'u').test(gap);
+}
+
+function canonicalInfoRanges(value = '', structuredBlocks = []) {
   const source = String(value || '').replace(/\r\n/g, '\n');
   const ranges = [];
   const add = (start, end) => {
@@ -1950,6 +2048,7 @@ function canonicalInfoRanges(value = '') {
     const to = Math.min(source.length, Math.max(from, Number(end) || 0));
     if (to > from) ranges.push({ start:from, end:to });
   };
+  for (const block of structuredBlocks) add(block.start, block.end);
   let match;
   const tagged = /<(infoblock|info_panel|status_box|memo)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
   while ((match = tagged.exec(source))) add(match.index, match.index + match[0].length);
@@ -2285,7 +2384,7 @@ function cleanCanonicalUnexpectedMarkdownDelimiters(actual = '', expected = '') 
   return canonicalMarkdownDelimiterSequenceMatches(cleaned, expected) ? cleaned : received;
 }
 
-function canonicalLiteralMask(value = '', infoRanges = [], preciseLinkTails = false) {
+function canonicalLiteralMask(value = '', infoRanges = [], preciseLinkTails = false, infoFieldRanges = []) {
   const source = String(value || '').replace(/\r\n/g, '\n');
   const mask = sourceStructureMask(source);
   const mark = (start, end, blocked = true) => {
@@ -2356,7 +2455,8 @@ function canonicalLiteralMask(value = '', infoRanges = [], preciseLinkTails = fa
     }
   }
 
-  // Info ranges are metadata only; their readable bodies are intentionally not masked.
+  // Keep the explicit field shell out of translation units; values remain readable.
+  for (const range of infoFieldRanges) mark(range.start, range.end, true);
   void infoRanges;
   return mask;
 }
@@ -2486,13 +2586,14 @@ function canonicalRangeCoveredByInfo(record = null, range = null) {
   return !source.slice(cursor, range.end).trim();
 }
 
-function createCanonicalTranslationPlan(value = '') {
+function createCanonicalTranslationPlan(value = '', protectInfoFields = true) {
   const source = String(value || '').replace(/\r\n/g, '\n');
   const family = canonicalMarkerFamilyForSource(source);
-  const infoRanges = canonicalInfoRanges(source);
+  const structured = protectInfoFields ? canonicalStructuredInfoFields(source) : { blocks:[], ranges:[] };
+  const infoRanges = canonicalInfoRanges(source, structured.blocks);
   const dialoguePlan = createDialogueAssemblyPlan(source);
   if (!dialoguePlan.supported) {
-    return { source, promptSource:source, family, items:[], groups:{}, infoRanges, supported:false };
+    return { source, promptSource:source, family, items:[], groups:{}, infoRanges, infoFieldProtection:protectInfoFields, infoFieldRanges:structured.ranges, supported:false };
   }
 
   const quoteMask = dialogueAssemblyProtectedMask(source);
@@ -2511,7 +2612,7 @@ function createCanonicalTranslationPlan(value = '') {
       open:span.open,
       close:span.close,
     }));
-  const literalMask = canonicalLiteralMask(source, infoRanges);
+  const literalMask = canonicalLiteralMask(source, infoRanges, false, structured.ranges);
   const formatMarkers = canonicalMarkdownFormatMarkers(source);
   const sentenceProtection = canonicalSentenceProtectionRanges(source, quotes, infoRanges);
   const groups = {
@@ -2573,7 +2674,7 @@ function createCanonicalTranslationPlan(value = '') {
     cursor = item.end;
   }
   promptSource += source.slice(cursor);
-  return { source, promptSource, family, items, groups, infoRanges, supported:true };
+  return { source, promptSource, family, items, groups, infoRanges, infoFieldProtection:protectInfoFields, infoFieldRanges:structured.ranges, supported:true };
 }
 
 function canonicalLooseFamilyMarkerPattern(plan = null, flags = 'gi', exactId = true) {
@@ -2910,6 +3011,7 @@ function canonicalUnalignedFallbackRecord(value = '', plan = null, engine = '', 
   return {
     ...(seed && typeof seed === 'object' && !Array.isArray(seed) ? seed : {}),
     schema:1,
+    infoFieldProtection:plan?.infoFieldProtection === true,
     source,
     sourceHash:hash(source),
     engine:String(engine || seed?.engine || 'profile'),
@@ -2943,7 +3045,9 @@ function canonicalHasTextOutsideUnits(received, plan, placements) {
       const prefix = expected && gap.endsWith(expected) ? gap.slice(0, -expected.length) : gap;
       const responseLabel = rawCursor === 0
         && /^\s*(?:translation|translated text|korean translation|번역(?:문| 결과)?)\s*[:：]\s*$/i.test(prefix);
-      if (!responseLabel) changedGaps.push({ start:visible.length, end:visible.length + gap.length });
+      if (!responseLabel && !canonicalInfoGapMatches(gap, plan, sourceCursor, sourceEnd)) {
+        changedGaps.push({ start:visible.length, end:visible.length + gap.length });
+      }
     }
     visible += gap;
   };
@@ -3224,6 +3328,7 @@ function parseCanonicalTranslationResult(value = '', plan = null, engine = trans
   const fallback = sanitizeCanonicalFallback(received, plan);
   const base = {
     schema:1,
+    infoFieldProtection:plan?.infoFieldProtection === true,
     source:String(plan?.source || ''),
     sourceHash:hash(String(plan?.source || '')),
     engine:String(engine || 'profile'),
@@ -3371,7 +3476,7 @@ function canonicalRecordValid(record = null, original = '', engine = '') {
   if (record.complete && partial) return false;
   if (!record.complete && !partial) {
     if (record.units && (!Array.isArray(record.units) || record.units.length !== 0)) return false;
-    const fallbackPlan = createCanonicalTranslationPlan(source);
+    const fallbackPlan = createCanonicalTranslationPlan(source, record.infoFieldProtection === true);
     return sanitizeCanonicalFallback(record.plainKorean, fallbackPlan) === record.plainKorean
       && canonicalUnexpectedInternalFormatTokenCount(record.plainKorean, source) === 0;
   }
@@ -3379,7 +3484,8 @@ function canonicalRecordValid(record = null, original = '', engine = '') {
 
   // Every aligned persisted record must still match the deterministic plan for its exact
   // source. Partial records may contain an exact ordered subset, never guessed coordinates.
-  const plan = createCanonicalTranslationPlan(source);
+  // Records saved before field protection keep their original deterministic plan.
+  const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection === true);
   const expected = Array.isArray(plan?.items) ? plan.items : [];
   if (!plan?.supported) return false;
   if (record.complete && expected.length !== record.units.length) return false;
@@ -3680,7 +3786,7 @@ function renderCanonicalTranslation(record = null, key = translationCacheKey(set
   // Fresh and cached aligned records have already passed per-unit token checks.
   // Do not count-clean their final projections: bilingual/separate modes may
   // intentionally reproduce a trusted source literal more than once.
-  const fallbackPlan = aligned ? null : createCanonicalTranslationPlan(String(record?.source || ''));
+  const fallbackPlan = aligned ? null : createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection === true);
   const finish = value => aligned
     ? String(value || '')
     : normalizeTranslatedDoubleQuotes(sanitizeCanonicalFallback(String(value || ''), fallbackPlan));
