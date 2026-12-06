@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.34";
+const PD_VERSION = "1.6.36";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -7001,8 +7001,22 @@ function setupMessageButtonObserver({ reset = false } = {}) {
   // One observer, narrow targets: chat/message structure plus the metadata
   // wrapper where ST displays the message ID, timer and token count. Neither
   // characterData nor childList mutations inside .mes_text are subscribed to.
-  const structureTargets = new WeakSet();
-  const metadataTargets = new WeakSet();
+  const structureTargets = new Set();
+  const metadataTargets = new Set();
+  // MutationObserver cannot unobserve one node. Rebind only surviving targets
+  // when an observed branch actually leaves this chat, without a full rehydrate.
+  const pruneDetachedTargets = () => {
+    let changed = false;
+    for (const targets of [structureTargets, metadataTargets]) {
+      for (const node of targets) {
+        if (!chatEl.contains(node)) { targets.delete(node); changed = true; }
+      }
+    }
+    if (!changed) return;
+    observer.disconnect();
+    for (const node of structureTargets) observer.observe(node, { childList: true });
+    for (const node of metadataTargets) observer.observe(node, { childList: true, characterData: true, subtree: true });
+  };
   const observeStructure = node => {
     if (!node || structureTargets.has(node) || metadataTargets.has(node)) return;
     observer.observe(node, { childList: true });
@@ -7026,8 +7040,21 @@ function setupMessageButtonObserver({ reset = false } = {}) {
     const affected = new Set();
     const mounted = new Set();
     const scopes = new Set();
+    let removedObservedBranch = false;
     for (const mutation of mutations) {
       const target = mutation.target?.nodeType === 1 ? mutation.target : mutation.target?.parentElement;
+      if (!target || !chatEl.contains(target) || target.closest?.('.pd-message-translate-btn')) continue;
+      // Ordinary body edits and metadata text changes do not require a rebind.
+      if (!removedObservedBranch && (structureTargets.has(target) || metadataTargets.has(target))) {
+        for (const node of mutation.removedNodes || []) {
+          if (node?.nodeType !== 1 || chatEl.contains(node)) continue;
+          if (structureTargets.has(node) || metadataTargets.has(node)
+              || node.querySelector?.('.mes, .mesAvatarWrapper')) {
+            removedObservedBranch = true;
+            break;
+          }
+        }
+      }
       // Streamed body text cannot change the metadata anchors for the button.
       if (target?.closest?.('.mes_text')) continue;
       const owner = target?.closest?.('.mes');
@@ -7063,6 +7090,7 @@ function setupMessageButtonObserver({ reset = false } = {}) {
         }
       }
     }
+    if (removedObservedBranch) pruneDetachedTargets();
     for (const mes of mounted) pdGlobalState.decorateMountedMessage?.(mes);
     for (const mes of affected) {
       observeMetadata(mes);
@@ -10341,8 +10369,9 @@ function setupMessageRenderHooks() {
           if (document.querySelector('#pd-correction-send-original')) closeModals();
           refreshCharacterPromptField(true);
           // Release old metadata targets even when ST reuses the same chat DOM.
+          pdButtonHydrationNodes.clear();
+          pdButtonHydrationScopes.clear();
           setupMessageButtonObserver({ reset: true });
-          queueMessageButtonHydration(document.getElementById('chat') || document);
           return;
         }
         setupMessageButtonObserver();
