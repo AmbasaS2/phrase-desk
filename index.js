@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.33";
+const PD_VERSION = "1.6.34";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -1943,7 +1943,7 @@ function canonicalMarkerFamilyForSource(value = '') {
 }
 
 // Protect only explicit, bracketed fields in custom information containers.
-function canonicalStructuredInfoFields(source = '', htmlRanges = null) {
+function canonicalStructuredInfoFields(source = '', htmlRanges = null, translateNames = true) {
   const blocks = [];
   const ranges = [];
   if (!source.includes('[') || !source.includes('<')) return { blocks, ranges };
@@ -1999,12 +1999,16 @@ function canonicalStructuredInfoFields(source = '', htmlRanges = null) {
         // A multiline list of named entries (e.g. Mood) has its own labels.
         // Require the same shape on every nonempty line; ordinary prose stays translatable.
         const lines = [...contents.matchAll(/[^\n]+/g)].filter(line => line[0].trim());
-        const names = lines.map(line => /^[ \t]*[\p{L}][\p{L}\p{N}_ .'-]{0,47}:[ \t]*/u.exec(line[0]));
+        const names = lines.map(line => /^([ \t]*)([\p{L}][\p{L}\p{N}_ .'-]{0,47}?)([ \t]*:[ \t]*)/u.exec(line[0]));
         if (lines.length < 2 || names.some(name => !name)) continue;
         for (let j = 0; j < lines.length; j++) {
           const name = names[j][0];
           const at = valueStart + lines[j].index;
-          add(at, at + name.length, 'name');
+          // Character names are values, not field identifiers. Keep only their separator literal.
+          if (translateNames) {
+            const parts = names[j];
+            add(at + parts[1].length + parts[2].length, at + name.length, 'name-separator');
+          } else add(at, at + name.length, 'name');
           const face = /^\(([^()\r\n]{1,18})\)[♪♫]?[ \t]*/u.exec(lines[j][0].slice(name.length));
           if (face && /[\p{P}\p{S}]/u.test(face[1]) && !/[\p{L}]{3,}/u.test(face[1])) {
             add(at + name.length, at + name.length + face[0].length, 'literal');
@@ -2587,12 +2591,13 @@ function canonicalRangeCoveredByInfo(record = null, range = null) {
   return !source.slice(cursor, range.end).trim();
 }
 
-function createCanonicalTranslationPlan(value = '', protectInfoFields = true) {
+function createCanonicalTranslationPlan(value = '', protectInfoFields = 2) {
   const source = String(value || '').replace(/\r\n/g, '\n');
   const family = canonicalMarkerFamilyForSource(source);
   // Reuse the existing HTML structure scan for fields, literal masking and sentence boundaries.
   const htmlStructure = canonicalHtmlStructureRanges(source);
-  const structured = protectInfoFields ? canonicalStructuredInfoFields(source, htmlStructure) : { blocks:[], ranges:[] };
+  // true retains the 1.6.33 plan for saved translations; 2 also translates nested names.
+  const structured = protectInfoFields ? canonicalStructuredInfoFields(source, htmlStructure, protectInfoFields === 2) : { blocks:[], ranges:[] };
   const infoRanges = canonicalInfoRanges(source, structured.blocks);
   const dialoguePlan = createDialogueAssemblyPlan(source);
   if (!dialoguePlan.supported) {
@@ -3014,7 +3019,7 @@ function canonicalUnalignedFallbackRecord(value = '', plan = null, engine = '', 
   return {
     ...(seed && typeof seed === 'object' && !Array.isArray(seed) ? seed : {}),
     schema:1,
-    infoFieldProtection:plan?.infoFieldProtection === true,
+    infoFieldProtection:plan?.infoFieldProtection || false,
     source,
     sourceHash:hash(source),
     engine:String(engine || seed?.engine || 'profile'),
@@ -3331,7 +3336,7 @@ function parseCanonicalTranslationResult(value = '', plan = null, engine = trans
   const fallback = sanitizeCanonicalFallback(received, plan);
   const base = {
     schema:1,
-    infoFieldProtection:plan?.infoFieldProtection === true,
+    infoFieldProtection:plan?.infoFieldProtection || false,
     source:String(plan?.source || ''),
     sourceHash:hash(String(plan?.source || '')),
     engine:String(engine || 'profile'),
@@ -3479,7 +3484,7 @@ function canonicalRecordValid(record = null, original = '', engine = '') {
   if (record.complete && partial) return false;
   if (!record.complete && !partial) {
     if (record.units && (!Array.isArray(record.units) || record.units.length !== 0)) return false;
-    const fallbackPlan = createCanonicalTranslationPlan(source, record.infoFieldProtection === true);
+    const fallbackPlan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false);
     return sanitizeCanonicalFallback(record.plainKorean, fallbackPlan) === record.plainKorean
       && canonicalUnexpectedInternalFormatTokenCount(record.plainKorean, source) === 0;
   }
@@ -3488,7 +3493,7 @@ function canonicalRecordValid(record = null, original = '', engine = '') {
   // Every aligned persisted record must still match the deterministic plan for its exact
   // source. Partial records may contain an exact ordered subset, never guessed coordinates.
   // Records saved before field protection keep their original deterministic plan.
-  const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection === true);
+  const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false);
   const expected = Array.isArray(plan?.items) ? plan.items : [];
   if (!plan?.supported) return false;
   if (record.complete && expected.length !== record.units.length) return false;
@@ -3598,7 +3603,7 @@ function renderCanonicalPartialDialogue(record = null) {
   const fallback = String(record?.fallbackKorean || record?.plainKorean || '');
   const displayedFallback = normalizeTranslatedDoubleQuotes(fallback);
   if (!fallback || record?.partial !== true) return displayedFallback;
-  const plan = createCanonicalTranslationPlan(String(record?.source || ''));
+  const plan = createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection || false);
   if (!canonicalPartialFallbackValid(record, plan)) return displayedFallback;
   const anchors = Array.isArray(record?.fallbackAnchors) ? record.fallbackAnchors : [];
   if (!anchors.length) return displayedFallback;
@@ -3789,7 +3794,7 @@ function renderCanonicalTranslation(record = null, key = translationCacheKey(set
   // Fresh and cached aligned records have already passed per-unit token checks.
   // Do not count-clean their final projections: bilingual/separate modes may
   // intentionally reproduce a trusted source literal more than once.
-  const fallbackPlan = aligned ? null : createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection === true);
+  const fallbackPlan = aligned ? null : createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection || false);
   const finish = value => aligned
     ? String(value || '')
     : normalizeTranslatedDoubleQuotes(sanitizeCanonicalFallback(String(value || ''), fallbackPlan));
@@ -3977,7 +3982,7 @@ function chatTranslationQualityNeedsFallback(quality = null, record = null) {
 }
 function canonicalQualityNeedsRepresentationFallback(quality = null, record = null, plan = null) {
   if (!chatTranslationQualityNeedsFallback(quality, record)) return false;
-  const canonicalPlan = plan || createCanonicalTranslationPlan(String(record?.source || ''));
+  const canonicalPlan = plan || createCanonicalTranslationPlan(String(record?.source || ''), record?.infoFieldProtection || false);
   // Complete records have already passed structural and gap-text validation.
   // Quality warnings about harmless wrappers remain diagnostic.
   if (record?.complete === true
@@ -5179,7 +5184,7 @@ function canonicalRecordForState(state = null, preferredKey = '') {
   if (!record) return null;
   const source = String(state?.original || record?.source || '').replace(/\r\n/g, '\n');
   if (canonicalRecordValid(record, source)) {
-    const plan = createCanonicalTranslationPlan(source);
+    const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false);
     const quality = analyzeChatTranslationQuality(record, plan, String(record?.plainKorean || ''));
     if (!canonicalQualityNeedsRepresentationFallback(quality, record, plan)) return record;
     return canonicalUnalignedFallbackRecord(record.plainKorean, plan, record.engine, record);
