@@ -74,3 +74,35 @@ test('previously saved aligned records remain valid without a cache migration', 
   delete record.infoFieldProtection;
   assert.ok(api.canonicalRecordValid(record,original,'profile'));
 });
+
+test('the actual inner-thoughts plus info-panel layout survives all chat display modes', () => {
+  const inner = '<Inner_Info><small>\n💭 Unnamed Cricket: *near the cooler* "they opened a cold box and now they\'re sitting still. finally. this is the most peaceful moment of the entire night."\n</small></Inner_Info>\n\n';
+  const original = inner + source;
+  const plan = api.createCanonicalTranslationPlan(original);
+  let response = plan.promptSource;
+  const pairs = [
+    ['Unnamed Cricket','이름 없는 귀뚜라미'],
+    ['near the cooler','쿨러 근처에서'],
+    ["they opened a cold box and now they're sitting still.",'저들이 차가운 상자를 열더니 이제 가만히 앉아 있네.'],
+    ['finally.','드디어.'],
+    ['this is the most peaceful moment of the entire night.','이번 밤 통틀어 가장 평화로운 순간이야.'],
+    ...english.map((text,i) => [text,korean[i]]),
+  ];
+  for (const item of plan.items) {
+    let text = item.promptText;
+    for (const [from,to] of pairs) text = text.replace(from,to);
+    response = response.replace(item.openMarker + item.promptText + item.closeMarker,item.openMarker + text + item.closeMarker);
+  }
+  const record = api.parseCanonicalTranslationResult(response,plan,'profile');
+  assert.equal(record.complete,true);
+  assert.ok(api.canonicalRecordValid(record,original,'profile'));
+  for (const mode of ['ko','dialogue','full:side_sentence','full:below_sentence','full:by_line','full:by_paragraph']) {
+    const visible = api.renderCanonicalTranslation(record,mode);
+    assert.ok(visible.includes(expected),mode);
+    assert.equal(visible.split('<infoblock>').length,2,mode);
+    assert.doesNotMatch(visible,/\[\[\/?PDU-|PD_FMT_/);
+  }
+  const separate = api.renderCanonicalTranslation(record,'full:separate');
+  assert.ok(separate.endsWith(original));
+  assert.equal(separate.split('<infoblock>').length,2);
+});

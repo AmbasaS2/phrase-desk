@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.32";
+const PD_VERSION = "1.6.33";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -1943,19 +1943,20 @@ function canonicalMarkerFamilyForSource(value = '') {
 }
 
 // Protect only explicit, bracketed fields in custom information containers.
-function canonicalStructuredInfoFields(source = '') {
+function canonicalStructuredInfoFields(source = '', htmlRanges = null) {
   const blocks = [];
   const ranges = [];
   if (!source.includes('[') || !source.includes('<')) return { blocks, ranges };
-  const containers = canonicalHtmlStructureRanges(source);
+  const containers = htmlRanges || canonicalHtmlStructureRanges(source);
   const known = /^(?:infoblock|info_panel|status_box|memo)$/i;
   const custom = /[-_]|(?:info|status|state|scene|metadata)/i;
   const raw = /^(?:pre|code|script|style|textarea)$/i;
   let coveredUntil = -1;
+  let rawUntil = -1;
   for (const block of containers) {
-    if (block.literal || block.start < coveredUntil || raw.test(block.tag)
+    if (raw.test(block.tag)) { rawUntil = Math.max(rawUntil, block.end); continue; }
+    if (block.literal || block.start < coveredUntil || block.start < rawUntil
       || (!known.test(block.tag) && !custom.test(block.tag))) continue;
-    if (containers.some(parent => parent.start < block.start && parent.end >= block.end && raw.test(parent.tag))) continue;
     const start = source.indexOf('>', block.start) + 1;
     const end = source.lastIndexOf('</', block.end - 1);
     if (start <= block.start || end < start) continue;
@@ -2384,7 +2385,7 @@ function cleanCanonicalUnexpectedMarkdownDelimiters(actual = '', expected = '') 
   return canonicalMarkdownDelimiterSequenceMatches(cleaned, expected) ? cleaned : received;
 }
 
-function canonicalLiteralMask(value = '', infoRanges = [], preciseLinkTails = false, infoFieldRanges = []) {
+function canonicalLiteralMask(value = '', infoRanges = [], preciseLinkTails = false, infoFieldRanges = [], htmlStructure = null) {
   const source = String(value || '').replace(/\r\n/g, '\n');
   const mask = sourceStructureMask(source);
   const mark = (start, end, blocked = true) => {
@@ -2406,7 +2407,7 @@ function canonicalLiteralMask(value = '', infoRanges = [], preciseLinkTails = fa
   }
 
   // Executable/raw tag bodies are literals. Info-like wrappers keep only their tags literal.
-  const htmlRanges = canonicalHtmlStructureRanges(source);
+  const htmlRanges = htmlStructure || canonicalHtmlStructureRanges(source);
   for (const range of htmlRanges) {
     if (range.literal || ['pre', 'code', 'script', 'style', 'textarea'].includes(range.tag)) {
       mark(range.start, range.end, true);
@@ -2461,7 +2462,7 @@ function canonicalLiteralMask(value = '', infoRanges = [], preciseLinkTails = fa
   return mask;
 }
 
-function canonicalSentenceProtectionRanges(value = '', quotes = [], infoRanges = []) {
+function canonicalSentenceProtectionRanges(value = '', quotes = [], infoRanges = [], htmlStructure = null) {
   const source = String(value || '').replace(/\r\n/g, '\n');
   const ranges = [];
   const add = (start, end, atomicEnd = false) => {
@@ -2470,7 +2471,7 @@ function canonicalSentenceProtectionRanges(value = '', quotes = [], infoRanges =
     if (to > from) ranges.push({ start:from, end:to, atomicEnd:!!atomicEnd });
   };
   for (const range of [...quotes, ...infoRanges]) add(range.start, range.end, true);
-  for (const range of canonicalHtmlStructureRanges(source)) {
+  for (const range of htmlStructure || canonicalHtmlStructureRanges(source)) {
     const raw = source.slice(range.start, range.end);
     const visible = raw.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<[^>]*>/g, '').trim();
     const endsSentence = range.literal || /[.!?。！？]["'”’」』)]*$/.test(visible);
@@ -2589,7 +2590,9 @@ function canonicalRangeCoveredByInfo(record = null, range = null) {
 function createCanonicalTranslationPlan(value = '', protectInfoFields = true) {
   const source = String(value || '').replace(/\r\n/g, '\n');
   const family = canonicalMarkerFamilyForSource(source);
-  const structured = protectInfoFields ? canonicalStructuredInfoFields(source) : { blocks:[], ranges:[] };
+  // Reuse the existing HTML structure scan for fields, literal masking and sentence boundaries.
+  const htmlStructure = canonicalHtmlStructureRanges(source);
+  const structured = protectInfoFields ? canonicalStructuredInfoFields(source, htmlStructure) : { blocks:[], ranges:[] };
   const infoRanges = canonicalInfoRanges(source, structured.blocks);
   const dialoguePlan = createDialogueAssemblyPlan(source);
   if (!dialoguePlan.supported) {
@@ -2612,9 +2615,9 @@ function createCanonicalTranslationPlan(value = '', protectInfoFields = true) {
       open:span.open,
       close:span.close,
     }));
-  const literalMask = canonicalLiteralMask(source, infoRanges, false, structured.ranges);
+  const literalMask = canonicalLiteralMask(source, infoRanges, false, structured.ranges, htmlStructure);
   const formatMarkers = canonicalMarkdownFormatMarkers(source);
-  const sentenceProtection = canonicalSentenceProtectionRanges(source, quotes, infoRanges);
+  const sentenceProtection = canonicalSentenceProtectionRanges(source, quotes, infoRanges, htmlStructure);
   const groups = {
     sentence:canonicalGroupRanges(source, 'sentence', sentenceProtection),
     line:canonicalGroupRanges(source, 'line'),
