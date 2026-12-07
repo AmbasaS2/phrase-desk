@@ -78,6 +78,8 @@ Blur, notes, input correction, the composer Aa button, and the three prompts are
 Uses your selected connection and model.<br />
 It can take recent context, character voice, and translation prompts into account, so it works well for RP translation.
 
+When the reference budget is full, it distributes character information across description, personality, scenario, and dialogue examples, and prioritizes the latest user message and recent replies. The total reference limits and translation instructions stay the same.
+
 Pros: You can get a more natural, idiomatic translation.<br />
 Cons: Translation takes time. And money.
 
@@ -660,6 +662,8 @@ https://github.com/AmbasaS2/phrase-desk
 **연결 프로필**
 
 선택한 연결과 모델을 사용합니다.<br />최근 문맥, 캐릭터 말투와 번역 프롬프트를 참고할 수 있어 RP 번역에 적합합니다.
+
+참고 자료가 길면 캐릭터 설명, 성격, 상황, 대화 예시에 분량을 배분하고 최근 사용자 메시지와 최신 대화를 우선 참고합니다. 기존 참고 자료의 총분량 제한과 번역 지침은 유지합니다.
 
 장점: 의역된 번역문을 받을 수 있다.<br />단점: 번역에 시간이 들고 돈도 들고.
 

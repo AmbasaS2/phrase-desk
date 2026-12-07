@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.36";
+const PD_VERSION = "1.6.37";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -4112,6 +4112,16 @@ function promptContextSourceFromMsg(msg) {
   const body = messageSourceText(pdCurrentRawMessageSource(msg), null);
   return norm(body);
 }
+function clipReferenceText(value, budget) {
+  const text = String(value || '').trim();
+  if (budget <= 0) return '';
+  if (text.length <= budget) return text;
+  if (budget < 16) return text.slice(0, budget).trimEnd();
+  const gap = ' […] ';
+  const head = Math.ceil((budget - gap.length) * 0.55);
+  const tail = budget - gap.length - head;
+  return text.slice(0, head).trimEnd() + gap + text.slice(-tail).trimStart();
+}
 function currentCharacterVoiceReference() {
   const live = liveContext();
   const id = live.characterId ?? ctx?.characterId;
@@ -4119,17 +4129,40 @@ function currentCharacterVoiceReference() {
   const charObj = (id !== undefined && id !== null && id !== '') ? (chars?.[id] || {}) : (live.character || ctx?.character || {});
   const data = charObj?.data && typeof charObj.data === 'object' ? charObj.data : charObj;
   const fields = [
-    ['Description', data?.description],
-    ['Personality', data?.personality],
-    ['Scenario', data?.scenario],
-    ['Dialogue examples', data?.mes_example || data?.message_example || data?.example_dialogue],
-  ];
-  const out = [];
-  for (const [label, value] of fields) {
-    const clean = cleanContextForPrompt(String(value || '')).trim();
-    if (clean) out.push(`${label}: ${clean}`);
+    ['Description', data?.description, 40],
+    ['Personality', data?.personality, 16],
+    ['Scenario', data?.scenario, 22],
+    ['Dialogue examples', data?.mes_example || data?.message_example || data?.example_dialogue, 22],
+  ].map(([label, value, weight]) => ({
+    label, value, body:cleanContextForPrompt(String(value || '')).trim(), weight,
+  })).filter(field => field.body);
+  const limit = 1800;
+  const joined = fields.map(field => field.label + ': ' + field.body).join('\n\n');
+  const original = cleanContextForPrompt(joined).slice(0, limit).trim();
+  if (joined.length <= limit || fields.length <= 1) return original;
+  // For clipped dialogue examples and other structured fields, the tail
+  // must come from the actual field, not an already truncated prefix.
+  for (const field of fields) {
+    if (field.label !== 'Description' && String(field.value || '').length > 2400) {
+      field.body = cleanContextForPrompt(String(field.value || ''), Infinity);
+    }
   }
-  return cleanContextForPrompt(out.join('\n\n')).slice(0, 1800).trim();
+
+  // Redistribute only when a long field would crowd out the others.
+  const budget = limit - fields.reduce((sum, field) => sum + field.label.length + 2, 0) - 2 * (fields.length - 1);
+  const weight = fields.reduce((sum, field) => sum + field.weight, 0);
+  const caps = fields.map(field => Math.min(field.body.length, Math.floor(budget * field.weight / weight)));
+  let remaining = budget - caps.reduce((sum, cap) => sum + cap, 0);
+  for (const label of ['Scenario', 'Dialogue examples', 'Personality', 'Description']) {
+    const i = fields.findIndex(field => field.label === label);
+    if (i < 0) continue;
+    const extra = Math.min(remaining, fields[i].body.length - caps[i]);
+    caps[i] += extra;
+    remaining -= extra;
+  }
+  return fields.map((field, i) => field.label + ': ' + (field.label === 'Description'
+    ? field.body.slice(0, caps[i]).trimEnd()
+    : clipReferenceText(field.body, caps[i]))).join('\n\n');
 }
 function contextLines(meta = {}) {
   const live = liveContext();
@@ -4159,14 +4192,42 @@ function contextLines(meta = {}) {
   // When a target was supplied but cannot be located, omit context rather than accidentally
   // feeding the target's displayed translation back as its own reference.
   if (meta?.targetMsg && !resolvedTarget) return '';
-  const lines = [];
+  const rows = [];
   for (let i = Math.max(0, end - CONTEXT_COUNT); i < end; i++) {
     const m = chat[i]; if (!m?.mes) continue;
     const who = m.is_user ? (live?.name1 || ctx?.name1 || 'User') : noteSource(null, m);
     const source = promptContextSourceFromMsg(m);
-    if (source) lines.push(`${who}: ${source}`);
+    if (source) rows.push({ i, who, body:source, user:!!m.is_user });
   }
-  return cleanContextForPrompt(lines.join('\n'));
+  const joined = rows.map(row => row.who + ': ' + row.body).join('\n');
+  const limit = 2400;
+  if (joined.length <= limit) return cleanContextForPrompt(joined);
+  if (cleanContextForPrompt(joined, Infinity).length <= limit) return cleanContextForPrompt(joined);
+  // Strip reference-only format markers before choosing a slice. The
+  // default sanitizer and its limits remain unchanged for other callers.
+  for (const row of rows) row.body = cleanContextForPrompt(row.body, Infinity);
+
+  // Keep the latest user message whole if it fits the existing total budget.
+  // Otherwise retain the legacy result rather than truncate a different span.
+  const latestUser = [...rows].reverse().find(row => row.user && row.body);
+  if (latestUser && latestUser.who.length + 2 + latestUser.body.length > limit) return cleanContextForPrompt(joined);
+  const chosen = new Map();
+  let remaining = limit;
+  const take = row => {
+    if (!row || chosen.has(row.i)) return;
+    const label = row.who + ': ';
+    const separator = chosen.size ? 1 : 0;
+    const available = remaining - separator - label.length;
+    if (available < 1) return;
+    const body = clipReferenceText(row.body, available);
+    if (!body) return;
+    const line = label + body;
+    chosen.set(row.i, line);
+    remaining -= line.length + separator;
+  };
+  take(latestUser);
+  for (let i = rows.length - 1; i >= 0; i--) take(rows[i]);
+  return cleanContextForPrompt([...chosen].sort((a, b) => a[0] - b[0]).map(([, line]) => line).join('\n'));
 }
 function koreanKinshipTermsInText(value = '') {
   const out = [];
