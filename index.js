@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.40";
+const PD_VERSION = "1.6.41";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -8245,14 +8245,47 @@ function selectionRect() {
     return r;
   } catch { return null; }
 }
+function selectionBubblePosition(viewport, chat, composer, selection) {
+  const size = 44, margin = 12, nativeMenuClearance = 88;
+  const left = Math.max(viewport.left, chat?.left ?? viewport.left);
+  const right = Math.min(viewport.left + viewport.width, chat?.right ?? viewport.left + viewport.width);
+  const top = Math.max(viewport.top, chat?.top ?? viewport.top);
+  let bottom = Math.min(viewport.top + viewport.height, chat?.bottom ?? viewport.top + viewport.height);
+  if (composer && composer.bottom > composer.top && composer.top > top
+    && composer.left < right && composer.right > left) bottom = Math.min(bottom, composer.top);
+  if (right - left < size + 2 * margin || bottom - top < size + 2 * margin) return null;
+  const x = right - margin - size;
+  const bottomY = bottom - margin - size;
+  const topY = top + margin;
+  // Native text-action menus can appear on either side of the selection.
+  // Keep the default corner unless the upper corner has clearly more clearance.
+  const useTop = selection && selection.bottom >= bottomY - nativeMenuClearance
+    && selection.top >= topY + size + nativeMenuClearance;
+  return { left:x, top:useTop ? topY : bottomY };
+}
 function showSelectionBubble(payload) {
-  $('.pd-selection-bubble').remove();
   const r = selectionRect();
-  if (!r) return;
-  const x = Math.min(window.innerWidth - 38, Math.max(10, r.left + r.width/2 - 15));
-  const y = Math.max(10, r.top - 34);
-  const b = $(`<button class="pd-selection-bubble" type="button">Aa</button>`).css({ left:x, top:y }).appendTo('body');
-  b.data('payload', payload);
+  const chat = payload?.mes?.closest('#chat') || payload?.mes?.closest('#chat_container');
+  const composer = document.getElementById('send_form_container') || document.getElementById('form_sheld') || document.getElementById('send_form');
+  const pos = r && selectionBubblePosition(visibleViewportBox(), chat?.getBoundingClientRect(), composer?.getBoundingClientRect(), r);
+  if (!pos) { $('.pd-selection-bubble').remove(); return; }
+  let b = $('.pd-selection-bubble').first();
+  if (!b.length) {
+    b = $('<button class="pd-selection-bubble" type="button">Aa</button>')
+      .attr('aria-label', pdT('표현 작업')).appendTo('body');
+  }
+  b.css(pos).data('payload', payload);
+}
+function selectionActionMenuPosition(viewport, rect, width, height) {
+  const margin = 8, gap = 6;
+  const right = viewport.left + viewport.width;
+  const bottom = viewport.top + viewport.height;
+  const left = Math.max(viewport.left + margin, Math.min(right - width - margin, rect.right - width));
+  const above = rect.top - height - gap;
+  const below = rect.bottom + gap;
+  const preferred = above >= viewport.top + margin ? above : below;
+  const top = Math.max(viewport.top + margin, Math.min(bottom - height - margin, preferred));
+  return { left, top };
 }
 function selectionPayloadStillCurrent(payload = {}) {
   return !!payload?.mes?.isConnected && !!norm(payload?.text || '')
@@ -8265,12 +8298,10 @@ function openSelectionActionMenu(anchor, payload) {
   if (!rect) return;
   const menu = $(`<div class="pd-menu pd-selection-menu" role="menu" aria-label="${esc(pdT('표현 작업'))}"><button type="button" data-act="save">${esc(pdT('표현 저장'))}</button><button type="button" data-act="explain">${esc(pdT('표현 알아보기'))}</button></div>`).appendTo('body');
   const width = menu.outerWidth() || 216, height = menu.outerHeight() || 80;
-  const vw = window.visualViewport?.width || window.innerWidth || 360;
-  const vh = window.visualViewport?.height || window.innerHeight || 640;
-  const left = Math.max(8, Math.min(vw - width - 8, rect.left + rect.width/2 - width/2));
-  const below = rect.bottom + 6;
-  const top = below + height <= vh - 8 ? below : Math.max(8, rect.top - height - 6);
-  menu.css({ left, top });
+  menu.css(selectionActionMenuPosition(visibleViewportBox(), rect, width, height));
+  // The saved payload, not the live selection, drives both actions. Close the
+  // native selection menu only after opening our menu; ordinary copying is untouched.
+  window.getSelection?.()?.removeAllRanges?.();
   menu.find('[data-act="save"]').on('click', () => {
     menu.remove();
     if (selectionPayloadStillCurrent(payload)) openSaveModal(payload);
