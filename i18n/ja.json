@@ -374,5 +374,6 @@
   "phraseDesk.649c8dd3": "フレーズノートのページ",
   "phraseDesk.36bf499": "前のページ",
   "phraseDesk.b1363c31": "次のページ",
-  "phraseDesk.dc252e53": "{page} / {pages} ページ"
+  "phraseDesk.dc252e53": "{page} / {pages} ページ",
+  "phraseDesk.1b05d6d9": "翻訳結果に原文にない異常な繰り返しが発生しました。現在の表示を維持します。接続プロファイルを変更して再翻訳してください。"
 }

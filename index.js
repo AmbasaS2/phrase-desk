@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.37";
+const PD_VERSION = "1.6.38";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -2310,8 +2310,11 @@ function restoreCanonicalPlanFormatTokens(value = '', plan = null) {
   let out = String(value || '');
   for (const item of Array.isArray(plan?.items) ? plan.items : []) {
     const entries = Array.isArray(item?.formatTokens) ? item.formatTokens : [];
-    for (let index = 0; index < entries.length; index += 2) {
-      const pair = entries.slice(index, index + 2).filter(entry => String(entry?.token || ''));
+    const pairs = item.nestedTerminalEmphasis && entries.length === 4
+      ? [[entries[0], entries[3]], [entries[1], entries[2]]]
+      : Array.from({ length:Math.ceil(entries.length / 2) }, (_, i) => entries.slice(i * 2, i * 2 + 2));
+    for (const entries of pairs) {
+      const pair = entries.filter(entry => String(entry?.token || ''));
       if (!pair.length) continue;
       const completePair = pair.length === 2 && pair.every(entry => out.split(String(entry.token)).length - 1 === 1);
       for (const entry of pair) {
@@ -2591,7 +2594,65 @@ function canonicalRangeCoveredByInfo(record = null, range = null) {
   return !source.slice(cursor, range.end).trim();
 }
 
-function createCanonicalTranslationPlan(value = '', protectInfoFields = 2) {
+// A single italic phrase at the end of a bold line can end in ***. The
+// legacy emphasis regex consumes only two closing stars, leaving one outside
+// the PDU. Change only this proven, self-contained pattern, not general Markdown.
+function protectCanonicalNestedTerminalEmphasis(source, items, groups, formatMarkers) {
+  let occupied = null;
+  let next = formatMarkers.length;
+  const token = () => {
+    if (!occupied) occupied = new Set([...canonicalInternalFormatTokens(source), ...formatMarkers.map(m => m.token)].map(t => t.toLowerCase()));
+    let value;
+    do value = '⟦PD_FMT_' + (next++).toString(36) + '⟧';
+    while (occupied.has(value.toLowerCase()) || source.includes(value));
+    occupied.add(value.toLowerCase());
+    return value;
+  };
+  let changed = false;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const oldEnd = item.end;
+    if (item.info || item.quoteId !== -1 || source[oldEnd] !== '*' || source[oldEnd + 1] === '*') continue;
+    const line = groups.line[item.lineId];
+    if (!line || line.start !== item.start || line.end !== oldEnd + 1) continue;
+    if (items[i + 1]?.start < oldEnd + 1) continue;
+    const entries = item.formatTokens;
+    if (entries.length !== 2 || entries.some(e => e.raw !== '**')) continue;
+    const match = item.sourceText.match(/^\*\*([^*\r\n]+)\*([^*\r\n]+)\*\*$/);
+    if (!match || !/\s$/.test(match[1]) || /^\s|\s$/.test(match[2])) continue;
+    const innerStart = item.start + 2 + match[1].length;
+    if (isEscapedSourceChar(source, innerStart)) continue;
+    if (item.promptText !== entries[0].token + match[1] + '*' + match[2] + entries[1].token) continue;
+    const si = groups.sentence.findIndex(r => r.start === item.start && r.end === oldEnd);
+    if (si < 0 || groups.sentence[si + 1]?.start !== oldEnd || groups.sentence[si + 1]?.end !== oldEnd + 1) continue;
+    const openItalic = { token:token(), raw:'*' }, closeItalic = { token:token(), raw:'*' };
+    item.end = oldEnd + 1;
+    item.sourceText = source.slice(item.start, item.end);
+    item.promptText = entries[0].token + match[1] + openItalic.token + match[2] + closeItalic.token + entries[1].token;
+    item.formatTokens = [entries[0], openItalic, closeItalic, entries[1]];
+    item.nestedTerminalEmphasis = true;
+    groups.sentence[si].end = item.end;
+    groups.sentence.splice(si + 1, 1);
+    changed = true;
+  }
+  if (changed) {
+    groups.sentence.forEach((r, i) => { r.id = i; });
+    for (const item of items) item.sentenceId = canonicalGroupIdAt(groups.sentence, item.start, item.end);
+  }
+  return changed;
+}
+
+function canonicalStoredUnitMarkdownMatches(value, item) {
+  if (canonicalMarkdownDelimiterSequenceMatches(value, item.sourceText)) return true;
+  if (!item.nestedTerminalEmphasis) return false;
+  // Korean may require a reporting phrase after the inner italic text but
+  // before the outer bold close. The split close is the same nested markup.
+  const runs = canonicalRawMarkdownDelimiterTokens(value);
+  return runs.length === 4 && runs[0] === '**' && runs[1] === '*' &&
+    runs[2] === '*' && runs[3] === '**' && value.startsWith('**') && value.endsWith('**');
+}
+
+function createCanonicalTranslationPlan(value = '', protectInfoFields = 2, protectNestedEmphasis = true) {
   const source = String(value || '').replace(/\r\n/g, '\n');
   const family = canonicalMarkerFamilyForSource(source);
   // Reuse the existing HTML structure scan for fields, literal masking and sentence boundaries.
@@ -2674,6 +2735,7 @@ function createCanonicalTranslationPlan(value = '', protectInfoFields = 2) {
     });
   }
 
+  const nestedEmphasisProtection = protectNestedEmphasis && protectCanonicalNestedTerminalEmphasis(source, items, groups, formatMarkers);
   let promptSource = '';
   let cursor = 0;
   for (const item of items) {
@@ -2682,7 +2744,7 @@ function createCanonicalTranslationPlan(value = '', protectInfoFields = 2) {
     cursor = item.end;
   }
   promptSource += source.slice(cursor);
-  return { source, promptSource, family, items, groups, infoRanges, infoFieldProtection:protectInfoFields, infoFieldRanges:structured.ranges, supported:true };
+  return { source, promptSource, family, items, groups, infoRanges, infoFieldProtection:protectInfoFields, ...(nestedEmphasisProtection ? { nestedEmphasisProtection:true } : {}), infoFieldRanges:structured.ranges, supported:true };
 }
 
 function canonicalLooseFamilyMarkerPattern(plan = null, flags = 'gi', exactId = true) {
@@ -3020,6 +3082,7 @@ function canonicalUnalignedFallbackRecord(value = '', plan = null, engine = '', 
     ...(seed && typeof seed === 'object' && !Array.isArray(seed) ? seed : {}),
     schema:1,
     infoFieldProtection:plan?.infoFieldProtection || false,
+    nestedEmphasisProtection:plan?.nestedEmphasisProtection === true,
     source,
     sourceHash:hash(source),
     engine:String(engine || seed?.engine || 'profile'),
@@ -3337,6 +3400,7 @@ function parseCanonicalTranslationResult(value = '', plan = null, engine = trans
   const base = {
     schema:1,
     infoFieldProtection:plan?.infoFieldProtection || false,
+    nestedEmphasisProtection:plan?.nestedEmphasisProtection === true,
     source:String(plan?.source || ''),
     sourceHash:hash(String(plan?.source || '')),
     engine:String(engine || 'profile'),
@@ -3484,7 +3548,7 @@ function canonicalRecordValid(record = null, original = '', engine = '') {
   if (record.complete && partial) return false;
   if (!record.complete && !partial) {
     if (record.units && (!Array.isArray(record.units) || record.units.length !== 0)) return false;
-    const fallbackPlan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false);
+    const fallbackPlan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
     return sanitizeCanonicalFallback(record.plainKorean, fallbackPlan) === record.plainKorean
       && canonicalUnexpectedInternalFormatTokenCount(record.plainKorean, source) === 0;
   }
@@ -3493,7 +3557,7 @@ function canonicalRecordValid(record = null, original = '', engine = '') {
   // Every aligned persisted record must still match the deterministic plan for its exact
   // source. Partial records may contain an exact ordered subset, never guessed coordinates.
   // Records saved before field protection keep their original deterministic plan.
-  const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false);
+  const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
   const expected = Array.isArray(plan?.items) ? plan.items : [];
   if (!plan?.supported) return false;
   if (record.complete && expected.length !== record.units.length) return false;
@@ -3521,7 +3585,7 @@ function canonicalRecordValid(record = null, original = '', engine = '') {
     const expectedFormatTokens = canonicalInternalFormatTokens(item.sourceText);
     const translatedFormatTokens = canonicalInternalFormatTokens(unit.ko);
     if (selectedFamilyFragment.test(unit.ko)
-      || !canonicalMarkdownDelimiterSequenceMatches(unit.ko, item.sourceText)
+      || !canonicalStoredUnitMarkdownMatches(unit.ko, item)
       || expectedLiterals.length !== translatedLiterals.length
       || expectedLiterals.some((token, markerIndex) => token !== translatedLiterals[markerIndex])
       || canonicalUnexpectedPduResidueCount(unit.ko, item.sourceText, plan.family) > 0
@@ -3603,7 +3667,7 @@ function renderCanonicalPartialDialogue(record = null) {
   const fallback = String(record?.fallbackKorean || record?.plainKorean || '');
   const displayedFallback = normalizeTranslatedDoubleQuotes(fallback);
   if (!fallback || record?.partial !== true) return displayedFallback;
-  const plan = createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection || false);
+  const plan = createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
   if (!canonicalPartialFallbackValid(record, plan)) return displayedFallback;
   const anchors = Array.isArray(record?.fallbackAnchors) ? record.fallbackAnchors : [];
   if (!anchors.length) return displayedFallback;
@@ -3794,7 +3858,7 @@ function renderCanonicalTranslation(record = null, key = translationCacheKey(set
   // Fresh and cached aligned records have already passed per-unit token checks.
   // Do not count-clean their final projections: bilingual/separate modes may
   // intentionally reproduce a trusted source literal more than once.
-  const fallbackPlan = aligned ? null : createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection || false);
+  const fallbackPlan = aligned ? null : createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
   const finish = value => aligned
     ? String(value || '')
     : normalizeTranslatedDoubleQuotes(sanitizeCanonicalFallback(String(value || ''), fallbackPlan));
@@ -3860,6 +3924,25 @@ function canonicalExactMachineValuePreserved(sourceText = '', translatedText = '
   // Narrowly accept machine/status labels whose value is numeric punctuation.
   // Human-readable English, changed values, and non-exact whitespace remain invalid.
   return /^[A-Z][A-Z0-9_]{0,15}\s*:\s*[0-9][0-9\s.,/%:+-]*$/.test(source);
+}
+
+// Only detect pathological contiguous letter runs in a fresh chat response.
+ // Do not truncate legitimate source elongation, machine text, or ordinary prose.
+function extremeUnbackedLetterRepeat(source = '', response = '') {
+  const longest = value => {
+    let prev = '', run = 0, max = 0;
+    for (const ch of String(value || '')) {
+      if (ch === prev) { if (run) run++; }
+      else { prev = ch; run = /\p{L}/u.test(ch) ? 1 : 0; }
+      if (run > max) max = run;
+    }
+    return max;
+  };
+  // Avoid a source scan for ordinary responses. A very long source-authored
+  // run in any language is sufficient reason to leave the response alone.
+  const max = longest(response);
+  if (max < 128) return 0;
+  return max > 8 * longest(source) ? max : 0;
 }
 
 function canonicalUnitTranslationUsable(sourceText = '', translatedText = '', language = targetLanguage().code) {
@@ -3982,7 +4065,7 @@ function chatTranslationQualityNeedsFallback(quality = null, record = null) {
 }
 function canonicalQualityNeedsRepresentationFallback(quality = null, record = null, plan = null) {
   if (!chatTranslationQualityNeedsFallback(quality, record)) return false;
-  const canonicalPlan = plan || createCanonicalTranslationPlan(String(record?.source || ''), record?.infoFieldProtection || false);
+  const canonicalPlan = plan || createCanonicalTranslationPlan(String(record?.source || ''), record?.infoFieldProtection || false, record?.nestedEmphasisProtection === true);
   // Complete records have already passed structural and gap-text validation.
   // Quality warnings about harmless wrappers remain diagnostic.
   if (record?.complete === true
@@ -5307,7 +5390,7 @@ function canonicalRecordForState(state = null, preferredKey = '') {
   if (!record) return null;
   const source = String(state?.original || record?.source || '').replace(/\r\n/g, '\n');
   if (canonicalRecordValid(record, source)) {
-    const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false);
+    const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
     const quality = analyzeChatTranslationQuality(record, plan, String(record?.plainKorean || ''));
     if (!canonicalQualityNeedsRepresentationFallback(quality, record, plan)) return record;
     return canonicalUnalignedFallbackRecord(record.plainKorean, plan, record.engine, record);
@@ -7553,6 +7636,12 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       logDebug({ type:'translation-stale-target', idx:requestTarget.idx, sourceHash:requestTarget.sourceHash });
       if (!options.silent) toast(pdT('번역 중 메시지나 채팅이 바뀌어 도착한 결과를 적용하지 않았습니다... 좀 기다리시지...'), 'info');
       return { status:'skipped', reason:'stale-target' };
+    }
+    const runaway = settings.translationEngine !== 'google' ? extremeUnbackedLetterRepeat(original, rawResult) : 0;
+    if (runaway) {
+      logDebug({ type:'translation-warning', warning:'runaway-repetition', repeatLength:runaway });
+      if (!options.silent) toast(pdT("번역 응답에 원문에 없는 비정상 반복이 발생했습니다. 기존 표시를 유지합니다. 연결 프로필을 바꿔 다시 번역해 보세요."), 'warn');
+      return { status:'failed', reason:'runaway-repetition' };
     }
     canonicalRecord = parseCanonicalTranslationResult(rawResult, canonicalPlan, requestTarget.engineKey);
     if (String(rawResult || '').trim()) {

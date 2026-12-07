@@ -374,5 +374,6 @@
   "phraseDesk.649c8dd3": "Pages du carnet d’expressions",
   "phraseDesk.36bf499": "Page précédente",
   "phraseDesk.b1363c31": "Page suivante",
-  "phraseDesk.dc252e53": "Page {page} sur {pages}"
+  "phraseDesk.dc252e53": "Page {page} sur {pages}",
+  "phraseDesk.1b05d6d9": "La traduction contient une répétition anormale absente du texte source. L’affichage actuel est conservé. Réessayez avec un autre profil de connexion."
 }

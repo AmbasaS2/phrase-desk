@@ -374,5 +374,6 @@
   "phraseDesk.649c8dd3": "표현 노트 페이지",
   "phraseDesk.36bf499": "이전 페이지",
   "phraseDesk.b1363c31": "다음 페이지",
-  "phraseDesk.dc252e53": "{page} / {pages} 페이지"
+  "phraseDesk.dc252e53": "{page} / {pages} 페이지",
+  "phraseDesk.1b05d6d9": "번역 응답에 원문에 없는 비정상 반복이 발생했습니다. 기존 표시를 유지합니다. 연결 프로필을 바꿔 다시 번역해 보세요."
 }

@@ -374,5 +374,6 @@
   "phraseDesk.649c8dd3": "Phrase notebook pages",
   "phraseDesk.36bf499": "Previous page",
   "phraseDesk.b1363c31": "Next page",
-  "phraseDesk.dc252e53": "Page {page} of {pages}"
+  "phraseDesk.dc252e53": "Page {page} of {pages}",
+  "phraseDesk.1b05d6d9": "The translation response contains extreme repetition not present in the source. The current display is unchanged. Try translating again with a different connection profile."
 }

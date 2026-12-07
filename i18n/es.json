@@ -374,5 +374,6 @@
   "phraseDesk.649c8dd3": "Páginas del cuaderno de expresiones",
   "phraseDesk.36bf499": "Página anterior",
   "phraseDesk.b1363c31": "Página siguiente",
-  "phraseDesk.dc252e53": "Página {page} de {pages}"
+  "phraseDesk.dc252e53": "Página {page} de {pages}",
+  "phraseDesk.1b05d6d9": "La traducción contiene una repetición anormal que no aparece en el original. Se conserva la visualización actual. Vuelve a traducir con otro perfil de conexión."
 }

@@ -1,5 +1,13 @@
 # Phrase Desk changelog
 
+## 1.6.38 - 2026-12-07: Nested emphasis and selection readability
+
+- Protect a terminal italic phrase inside a bold paragraph without splitting off its last closing asterisk. Preserve the original source and existing saved translation records.
+- If a new connection-profile chat response contains extreme repeated letters absent at comparable scale in the source, warn and keep the previous display instead of saving the broken response. No automatic retries or additional model requests. Normal elongation remains unchanged.
+- Improve the floating selection Aa with the existing theme control surface, semibold text, and a clearer pressed/focused border. Remove its shadow without changing size, position or behavior.
+- Keep translation prompts, PDU wire format, reference budgets, input translation and user presets unchanged. No new observers, recurring timers or render hooks.
+- Rollback baseline: b05882f4db72c46609ab96d44074baa4b5002be3 (1.6.37).
+
 ## 1.6.37 - 2026-12-07: Better translation reference allocation
 
 - Keep existing 1,800-character character and 2,400-character recent-context budgets. Redistribute long character references across description, personality, scenario, and dialogue examples. Prioritize the latest complete user message and recent replies where they fit, preserving chronological order and legacy handling when the user message alone exceeds the budget.
