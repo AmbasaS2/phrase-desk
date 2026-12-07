@@ -5480,6 +5480,61 @@ function buildPrompt(text, kind, meta = {}) {
   return lines.join('\n');
 }
 
+// Use compact PDU markers only on the wire. The original plan, alignment,
+// cache keys, formatting tokens and Google path keep their existing shape.
+function compactCanonicalWire(plan = null, fullPrompt = '') {
+  const items = Array.isArray(plan?.items) ? plan.items : [];
+  if (!plan?.supported || items.length < 2 || !/^PDU-[A-Z]+$/.test(plan.family || '')) return null;
+  const footer = '\n' + plan.promptSource + '\n</source_text>';
+  if (!String(fullPrompt).endsWith(footer)) return null;
+  const prefix = fullPrompt.slice(0, -footer.length);
+  // If any source/reference already contains compact-looking markers, retain
+  // the ordinary collision-safe long protocol for this request.
+  const reserved = /\[[ \t]*(?:\/[ \t]*(?:u[ \t]*)?|u[ \t]*)\d+[ \t]*\]/gi;
+  if (String(plan.source || '').search(reserved) >= 0 || prefix.search(reserved) >= 0) return null;
+  const forward = new Map(), reverse = new Map();
+  const expected = [];
+  for (const item of items) {
+    if (!/^\d{4}$/.test(item.id) || Number(item.id) < 1) return null;
+    const n = Number(item.id);
+    for (const [long, short] of [[item.openMarker, '[u'+n+']'], [item.closeMarker, '[/u'+n+']']]) {
+      if (forward.has(long) || reverse.has(short)) return null;
+      forward.set(long, short);
+      reverse.set(short, long);
+      expected.push(short);
+    }
+  }
+  const sourceText = plan.promptSource.replace(/\[\[\/?PDU-[A-Z]+-\d{4}\]\]/g, token => forward.get(token) ?? token);
+  const observed = sourceText.match(reserved) || [];
+  if (observed.length !== expected.length || observed.some((token, index) => token !== expected[index])) return null;
+
+  // Modify only the generated output contract, never the user's preset or
+  // reference text, and keep every other instruction byte-for-byte.
+  const anchor = '- Emit exactly ' + items.length + ' numbered PDU pairs; copy every opening';
+  const at = prefix.lastIndexOf(anchor);
+  const contract = prefix.lastIndexOf('\nPhrase Desk mandatory output contract:');
+  if (at <= contract || contract < 0) return null;
+  const replacement = anchor.replace('numbered PDU pairs;', 'numbered PDU pairs (for example [u1]text[/u1]);');
+  const prompt = prefix.slice(0, at) + replacement + prefix.slice(at + anchor.length) + '\n' + sourceText + '\n</source_text>';
+  if (prompt.length >= fullPrompt.length) return null;
+
+  const normalizeClose = token => token.replace(/^\[\/(\d+)\]$/, '[/u$1]');
+  const decode = value => {
+    const raw = String(value || '');
+    const tokens = raw.match(reserved) || [];
+    const exactSequence = tokens.length === expected.length
+      && tokens.every((token, index) => normalizeClose(token) === expected[index]);
+    // A missing u is repairable only if all marker identities and positions
+    // agree with the request. Otherwise preserve error evidence for the
+    // existing salvage parser, never assign prose to a guessed source unit.
+    // Unknown or malformed bracketed wire markers become an invalid canonical
+    // ID (0000 is never assigned); the existing fallback removes the artifact.
+    return raw.replace(reserved, token => reverse.get(exactSequence ? normalizeClose(token) : token)
+      ?? '[[' + (token.includes('/') ? '/' : '') + plan.family + '-0000]]');
+  };
+  return { prompt, sourceText, decode };
+}
+
 function setTextArea(el, value) {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
   if (setter) setter.call(el, value); else el.value = value;
@@ -7605,7 +7660,9 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       if (aiChunks.length === 1) {
         // The normal path stays one request; no retry or extra model call is introduced.
         const basePrompt = buildPrompt(sourceForPrompt, 'canonical', promptMeta);
-        rawResult = await callAI(basePrompt, settings.chatMaxTokens, { sourceText: sourceForPrompt, preserveNonEmptyResponse: true, signal:controller?.signal || null });
+        const wire = compactCanonicalWire(canonicalPlan, basePrompt);
+        const received = await callAI(wire?.prompt ?? basePrompt, settings.chatMaxTokens, { sourceText:wire?.sourceText ?? sourceForPrompt, preserveNonEmptyResponse:true, signal:controller?.signal || null });
+        rawResult = wire ? wire.decode(received) : received;
       } else {
         // Each chunk retains the original passage's unique PDU IDs, so the existing
         // full-message canonical parser can validate the concatenated first responses.
