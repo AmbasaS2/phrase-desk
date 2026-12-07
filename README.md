@@ -344,7 +344,7 @@ Use your saved expressions for quizzes or AI answer practice.
 
 <img src="assets/readme/notion/en/n17.webp" alt="Aa quick menu" width="640" />
 
-Select an original expression in the chat, and a small `Aa` appears beside it.<br />The selection button follows the theme control colors, with slightly bolder text and no shadow.<br />
+Select an original expression in the chat, and a theme-colored `Aa` appears at the lower-right corner of the chat (upper-right when needed to avoid a selection near the bottom).<br />Tap it to open expression actions and dismiss the system selection menu.<br />
 Choose **Save expression** or **Explore expression**.
 
 Saving an expression does not call the model API.
@@ -910,7 +910,7 @@ RP에서 마음에 드는 표현을 모아 나만의 표현 노트를 만들어 
 
 <img src="assets/readme/notion/ko/n17.webp" alt="Phrase Desk 화면 예시" width="640" />
 
-채팅에서 원문 표현을 드래그하면 선택한 원문 옆에 작은 `Aa`가 나타납니다.<br />선택 버튼은 테마의 컨트롤 색상에 맞추고 글자를 조금 더 굵게 표시합니다. 그림자는 사용하지 않습니다.<br />여기서 **표현 저장**과 **표현 알아보기**를 고를 수 있습니다.
+채팅에서 원문 표현을 드래그하면 채팅 오른쪽 아래에 테마색 `Aa`가 나타납니다. 하단 선택 영역과 겹칠 수 있으면 오른쪽 위로 이동합니다.<br />Aa를 누르면 시스템 선택 메뉴를 닫고 표현 작업 메뉴를 엽니다.<br />여기서 **표현 저장**과 **표현 알아보기**를 고를 수 있습니다.
 
 표현 저장은 모델 API를 호출하지 않습니다.
 
