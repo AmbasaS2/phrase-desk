@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.40 - 2026-12-08: Required character translation rules
+
+- Present saved character-specific translation rules as instructions rather than reference data in both connection-profile translation paths. Place the rules after recent context and explicitly preserve source names, aliases, and sense-specific mappings.
+- Keep language, source fidelity, format protection, existing translations, Google translation, and user presets unchanged. No extra AI requests, retries, timers, observers, or rendering.
+- Prompt-construction checks passed; live model adherence has not been verified. Rollback baseline: 2a5565213fe1c038ed8ae84886336bfb9fc9e5a0 (1.6.39).
+
 ## 1.6.39 - 2026-12-07: Compact translation markers
 
 - Shorten PDU markers sent in eligible single-request AI chat translations and restore the existing canonical format locally before parsing. Preserve source text, formatting anchors, bilingual displays, and existing translation records.
