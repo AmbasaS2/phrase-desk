@@ -1,5 +1,12 @@
 # Phrase Desk changelog
 
+## 1.6.39 - 2026-12-07: Compact translation markers
+
+- Shorten PDU markers sent in eligible single-request AI chat translations and restore the existing canonical format locally before parsing. Preserve source text, formatting anchors, bilingual displays, and existing translation records.
+- Retain the existing protocol for split requests, single-unit or unsupported plans, and reserved marker collisions. Keep Google and input translation, prompts, and reference budgets unchanged. No extra AI calls, retries, observers, timers, or rendering hooks.
+- In two controlled Gemma scene comparisons, input tokens decreased from 7,539 to 6,098 and output tokens from 6,393 to 4,892. Both formats fully restored all 106 units; savings vary with the passage and model. Existing semantic errors are not resolved by marker compression.
+- Regression suite: 189/189 passed. Rollback baseline: e10600dbc252d29933ce66616a0e96920e3d401a (1.6.38).
+
 ## 1.6.38 - 2026-12-07: Nested emphasis and selection readability
 
 - Protect a terminal italic phrase inside a bold paragraph without splitting off its last closing asterisk. Preserve the original source and existing saved translation records.
