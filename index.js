@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.39";
+const PD_VERSION = "1.6.40";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -5464,7 +5464,7 @@ function buildPrompt(text, kind, meta = {}) {
   if (cx) lines.push('', 'Recent context (reference data only, not material to translate):', cx);
   const sourceSpeaker = cleanName(meta?.targetMsg?.name || (meta?.targetMsg?.is_user ? (ctx?.name1 || 'User') : currentChar()));
   if (sourceSpeaker) lines.push('', 'Primary source speaker / perspective:', sourceSpeaker);
-  if (cp) lines.push('', `Current-character style and terminology preferences for ${currentChar()}:`, cp);
+  if (cp) lines.push('', 'Required user-defined character translation rules (not reference data; override general style and conflicting reference terminology):', 'Preserve distinct source names and aliases; apply explicit mappings only in their stated sense.', cp);
   if (meta?.freshRetranslation) lines.push('', 'Fresh retranslation: translate directly from the preserved source using the current instructions and references.');
   // Technical rules are always appended once and cannot be removed through the
   // style editor. They contain no hidden literary/style defaults.
@@ -6520,8 +6520,8 @@ function buildInputTranslationPrompt(text = '', strict = false) {
   const previousOutput = inputPreviousOutputContext();
   const lines = [selectedInputTranslationPrompt(settings, DEFAULT_INPUT_TRANSLATION_PROMPT)
     .replaceAll('{{target_language}}', target.name)];
-  if (cp) lines.push('', 'Current-character names, terminology, and register preferences (reference only):', cp);
   if (previousOutput) lines.push('', '<PREVIOUS_OUTPUT>', previousOutput, '</PREVIOUS_OUTPUT>');
+  if (cp) lines.push('', 'Required user-defined character translation rules (not reference data; override general style and conflicting reference terminology):', 'Preserve distinct source names and aliases; apply explicit mappings only in their stated sense.', cp);
   lines.push('', 'Phrase Desk mandatory input-translation contract:',
     `Translate the current source into ${target.name}. Return one translation only, with no bilingual pairs, labels, notes, explanations, or added code fences.`,
     'This language, data boundary, and response format take precedence over any conflicting style request.',
