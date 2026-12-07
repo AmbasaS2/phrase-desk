@@ -58,9 +58,28 @@ assert.match(
 );
 
 // Selection Aa is a transient action, not the send-row preview toggle.
-assert.match(cssSource, /\.pd-selection-bubble\s*\{[^}]*width:30px\s*!important;[^}]*height:24px\s*!important;[^}]*box-shadow:none\s*!important;[^}]*font-weight:600\s*!important;/);
-assert.match(cssSource, /\.pd-selection-bubble\s*\{\s*background:\s*var\(--pd-surface-hover\)\s*!important;\s*border-color:\s*var\(--pd-muted\)\s*!important;/);
-assert.match(cssSource, /\.pd-selection-bubble:active,\s*\.pd-selection-bubble:focus-visible\s*\{\s*border-width:\s*2px\s*!important;\s*border-color:\s*var\(--pd-ink\)\s*!important;/);
+assert.match(cssSource, /\.pd-selection-bubble\s*\{[^}]*width:44px\s*!important;[^}]*height:44px\s*!important;[^}]*border:0\s*!important;[^}]*border-radius:8px\s*!important;[^}]*font-weight:400\s*!important;/);
+assert.match(cssSource, /\.pd-selection-bubble\s*\{\s*background:\s*var\(--pd-surface\)\s*!important;/);
+assert.match(cssSource, /\.pd-selection-bubble:focus-visible\s*\{\s*outline:\s*2px solid var\(--pd-muted\)\s*!important;/);
+const selectionGeometry = indexSource.slice(indexSource.indexOf('function selectionBubblePosition('), indexSource.indexOf('function selectionPayloadStillCurrent('));
+const { selectionBubblePosition, selectionActionMenuPosition } = new Function(selectionGeometry + '\nreturn {selectionBubblePosition, selectionActionMenuPosition};')();
+const phone = {left:0,top:0,width:390,height:844};
+const chat = {left:16,top:110,right:374,bottom:752};
+const composer = {left:0,top:740,right:390,bottom:844};
+assert.deepEqual(selectionBubblePosition(phone,chat,composer,{top:300,bottom:390}),{left:318,top:684});
+assert.deepEqual(selectionBubblePosition(phone,chat,composer,{top:650,bottom:710}),{left:318,top:122});
+assert.deepEqual(selectionBubblePosition(phone,chat,composer,{top:110,bottom:735}),{left:318,top:684});
+assert.deepEqual(selectionBubblePosition({left:30,top:40,width:250,height:450},chat,composer,{top:200,bottom:260}),{left:224,top:434});
+assert.deepEqual(selectionBubblePosition({left:0,top:0,width:844,height:390},{left:150,right:694,top:50,bottom:330},{left:0,right:844,top:310,bottom:390},{top:90,bottom:125}),{left:638,top:254});
+assert.deepEqual(selectionBubblePosition({left:0,top:0,width:1440,height:900},{left:420,right:1020,top:100,bottom:800},null,{top:200,bottom:250}),{left:964,top:744});
+assert.equal(selectionBubblePosition({left:0,top:0,width:50,height:55},null,null,null),null);
+assert.deepEqual(selectionActionMenuPosition(phone,{left:318,right:362,top:684,bottom:728},190,80),{left:172,top:598});
+assert.deepEqual(selectionActionMenuPosition({left:30,top:100,width:250,height:400},{left:224,right:268,top:112,bottom:156},190,80),{left:78,top:162});
+assert.deepEqual(selectionActionMenuPosition(phone,{left:5,right:49,top:20,bottom:64},190,80),{left:8,top:70});
+const selectionMenu = indexSource.slice(indexSource.indexOf('function openSelectionActionMenu('),indexSource.indexOf('function buildSelectionExplainPrompt('));
+assert.match(selectionMenu,/menu\.css\(selectionActionMenuPosition\([^;]+;\s*\/\/[\s\S]*?window\.getSelection\?\.\(\)\?\.removeAllRanges\?\.\(\);/);
+assert.match(selectionMenu,/openSaveModal\(payload\)/);
+assert.match(selectionMenu,/explainSelectedExpression\(payload\)/);
 
 console.log('Phrase Desk UI spacing regression checks passed.');
 

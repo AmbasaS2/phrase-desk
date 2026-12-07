@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.41 - 2026-12-08: Selection Aa corner button
+
+- Show the selection-only Aa in the visible chat's lower-right corner, above the composer. Move to the upper-right corner when a selection near the bottom has sufficient clearance there. Use a theme-colored, rounded, 44px touch target with a subtle shadow.
+- Keep native text selection available until Aa is tapped, then dismiss the native selection menu and open the existing expression actions using the captured payload. Preserve the composer Aa and all translation and learning behavior.
+- Reuse the existing selection events and debounce. No new observers, recurring timers, render hooks, or API requests. Geometry and UI regression checks cover mobile and desktop bounds, but native iOS/Android device behavior is not verified. Rollback baseline: 3b0c7bda1217143a0745e4d0f22463c709b6830e (1.6.40).
+
 ## 1.6.40 - 2026-12-08: Required character translation rules
 
 - Present saved character-specific translation rules as instructions rather than reference data in both connection-profile translation paths. Place the rules after recent context and explicitly preserve source names, aliases, and sense-specific mappings.
