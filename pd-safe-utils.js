@@ -311,11 +311,11 @@ export function createMemoryDebugLogger(seed = []) {
   };
 }
 
-export function cleanContextForPrompt(value = '') {
+export function cleanContextForPrompt(value = '', maxChars = 2400) {
   return String(value || '')
     .replace(FORMAT_TOKEN_RE, '')
     .replace(/\n{4,}/g, '\n\n\n')
-    .slice(0, 2400)
+    .slice(0, maxChars)
     .trim();
 }
 
