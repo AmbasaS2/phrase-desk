@@ -309,6 +309,7 @@ Save your preferred writing style or translation rules as a custom prompt.
 **Current character prompt**
 
 Write rules for names, gender, forms of address, voice, and proper nouns that apply only to the current character.<br />
+These rules apply to both input and output translation and take precedence over conflicting reference terminology.<br />
 If the character has an original work, you could even ask the translator to keep that work's particular flavor.
 
 > All three prompts apply **only to connection-profile translation**.<br />
@@ -877,7 +878,8 @@ https://github.com/AmbasaS2/phrase-desk
 
 **현재 캐릭터 전용 프롬프트**
 
-현재 캐릭터에게만 필요한 이름, 성별, 호칭, 말투, 고유명사 규칙을 적습니다.<br />원작이 있는 경우 원작의 맛을 살리라는 프롬프트를 넣어도 좋습니다.
+현재 캐릭터에게만 필요한 이름, 성별, 호칭, 말투, 고유명사 규칙을 적습니다.<br />
+입력과 출력 번역에 모두 적용되며 참고 자료의 용어와 충돌하면 이 규칙을 우선합니다.<br />원작이 있는 경우 원작의 맛을 살리라는 프롬프트를 넣어도 좋습니다.
 
 세 프롬프트는 **연결 프로필 번역에만** 적용됩니다.<br />구글 간편 번역에서는 사용하지 않습니다.
 
