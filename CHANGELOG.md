@@ -1,5 +1,12 @@
 # Phrase Desk changelog
 
+## 1.6.37 - 2026-12-07: Better translation reference allocation
+
+- Keep existing 1,800-character character and 2,400-character recent-context budgets. Redistribute long character references across description, personality, scenario, and dialogue examples. Prioritize the latest complete user message and recent replies where they fit, preserving chronological order and legacy handling when the user message alone exceeds the budget.
+- Leave short references, existing translation instructions, input translation, presets, and saved translations intact. No new AI requests, observers, render events, or recurring timers.
+- Update Aa scroll and pointer regression fixtures to cover current reading-position preservation and quick-menu behavior. No Aa runtime changes.
+- Rollback baseline: 81081117a2ed9782a1860706a24fbca61d2f2ef9 (1.6.36).
+
 ## 1.6.34 — 2026-12-06 · Translate character names in info panels
 
 - Translate names in nested multiline info values according to the selected translation prompt, while retaining their colon separators, outer field labels, and kaomoji.

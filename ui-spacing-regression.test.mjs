@@ -84,32 +84,47 @@ const $ = value => {
   }};
 };
 $.Event = (type, event) => ({type,...event});
-let timers = 0, pending = null, translated = 0;
-new Function('$','document','setTimeout','clearTimeout','toggleInputTranslation',
+let timers = 0, pending = null, translated = 0, menuOpened = 0;
+const longPressed = new WeakSet();
+new Function('$','document','setTimeout','clearTimeout','toggleInputTranslation','pdStudyLongPressedButtons','openQuickMenu',
   'let inputLongPressTimer = null, inputLongPressFired = false, inputBusy = false;\n'+handlers)(
-  $,doc,fn=>{timers++;pending=fn;return timers;},()=>{pending=null;},()=>{translated++;});
+  $,doc,fn=>{timers++;pending=fn;return timers;},()=>{pending=null;},()=>{translated++;},longPressed,()=>{menuOpened++;});
 function button(id) {
   const values = new Set();
-  return {id,classList:{add:v=>values.add(v),remove:v=>values.delete(v),contains:v=>values.has(v)}};
+  return {id,isConnected:true,classList:{add:v=>values.add(v),remove:v=>values.delete(v),contains:v=>values.has(v)}};
 }
 const aa = button('pd-study-open'), globe = button('pd-input-translate');
-const touch = {originalEvent:{pointerType:'touch'}};
+const touch = {button:0,originalEvent:{pointerType:'touch',isPrimary:true}};
 callbacks.pointerdown.call(aa,touch);
 assert.ok(aa.classList.contains('pd-input-pressed'));
-assert.equal(timers,0);
+assert.equal(timers,1);
 callbacks.pointercancel.call(aa);
+assert.ok(!aa.classList.contains('pd-input-pressed'));
+assert.equal(pending,null);
+assert.equal(menuOpened,0);
+callbacks.pointerdown.call(aa,touch); pending();
+assert.equal(menuOpened,1,'Aa hold opens the existing quick menu');
+assert.ok(longPressed.has(aa));
+callbacks.pointerup.call(aa);
 assert.ok(!aa.classList.contains('pd-input-pressed'));
 callbacks.pointerdown.call(globe,touch);
 assert.ok(globe.classList.contains('pd-input-pressed'));
-assert.equal(timers,1);
+assert.equal(timers,3);
 pending();
 assert.equal(translated,1);
 callbacks.pointerup.call(globe);
 assert.ok(!globe.classList.contains('pd-input-pressed'));
 assert.equal(pending,null);
-callbacks.pointerdown.call(aa,{originalEvent:{pointerType:'mouse'}});
+callbacks.pointerdown.call(aa,{button:0,originalEvent:{pointerType:'mouse',isPrimary:true}});
 assert.ok(!aa.classList.contains('pd-input-pressed'));
-assert.equal(timers,1);
+assert.equal(timers,4);
+assert.ok(!longPressed.has(aa));
+callbacks.pointerup.call(aa);
+assert.equal(pending,null);
+callbacks.pointerdown.call(aa,{button:2,originalEvent:{pointerType:'mouse',isPrimary:true}});
+callbacks.pointerdown.call(aa,{button:0,originalEvent:{pointerType:'touch',isPrimary:false}});
+assert.equal(timers,4,'ignore secondary buttons and non-primary touch');
+assert.match(indexSource,/pdStudyLongPressedButtons\.delete\(study\) && e\.originalEvent\?\.detail > 0\) return;/,'hold must suppress the subsequent preview click');
 
 assert.match(indexSource, /const last = document\.querySelector\('#phrase-desk-settings #pd-target-custom'\)/);
 const inlineHelp = indexSource.slice(indexSource.indexOf('function setupBasicInlineHelp('), indexSource.indexOf('function setupInputTranslationPromptLibrary('));
