@@ -125,7 +125,7 @@
 #pd-study-open[aria-pressed="true"] { background:rgba(95,145,214,.16) !important; border-radius:6px !important; opacity:1 !important; }
 .pd-input-btn.busy { opacity:.42 !important; pointer-events:none !important; }
 
-.pd-selection-bubble { position:fixed !important; z-index:6500 !important; width:30px !important; height:24px !important; border:1px solid rgba(255,255,255,.78) !important; border-radius:999px !important; background:rgba(255,255,255,.84) !important; color:#3a3a31 !important; box-shadow:0 8px 24px rgba(0,0,0,.16) !important; backdrop-filter:blur(12px) !important; font-size:12px !important; font-weight:500 !important; line-height:1 !important; cursor:pointer !important; }
+.pd-selection-bubble { position:fixed !important; z-index:6500 !important; width:30px !important; height:24px !important; border:1px solid rgba(255,255,255,.78) !important; border-radius:999px !important; background:rgba(255,255,255,.84) !important; color:#3a3a31 !important; box-shadow:none !important; backdrop-filter:blur(12px) !important; font-size:12px !important; font-weight:600 !important; line-height:1 !important; cursor:pointer !important; }
 .pd-menu { position:fixed !important; z-index:6400 !important; width:190px !important; padding:6px !important; border:1px solid var(--pd-line) !important; border-radius:16px !important; background:var(--pd-bg) !important; box-shadow:0 12px 34px rgba(0,0,0,.12) !important; backdrop-filter:blur(18px) !important; display:grid !important; gap:2px !important; }
 .pd-menu button { border:0 !important; background:transparent !important; border-radius:11px !important; padding:7px 9px !important; text-align:left !important; font-family:var(--pd-font) !important; color:var(--pd-ink) !important; cursor:pointer !important; font-size:12px !important; line-height:1.35 !important; }
 .pd-menu button:hover { background:rgba(255,255,255,.55) !important; }
@@ -1831,6 +1831,16 @@ html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur.pd-blur-revealed {
   border-color: var(--pd-line) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+.pd-selection-bubble {
+  background: var(--pd-surface-hover) !important;
+  border-color: var(--pd-muted) !important;
+}
+.pd-selection-bubble:active,
+.pd-selection-bubble:focus-visible {
+  border-width: 2px !important;
+  border-color: var(--pd-ink) !important;
 }
 
 .pd-popover button,

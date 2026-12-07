@@ -80,6 +80,8 @@ It can take recent context, character voice, and translation prompts into accoun
 
 When the reference budget is full, it distributes character information across description, personality, scenario, and dialogue examples, and prioritizes the latest user message and recent replies. The total reference limits and translation instructions stay the same.
 
+If a new translation response contains extreme repeated letters not supported by the source, Phrase Desk warns and keeps the previous display instead of saving the broken response. It does not retry automatically. Previously saved translations remain unchanged.
+
 Pros: You can get a more natural, idiomatic translation.<br />
 Cons: Translation takes time. And money.
 
@@ -341,7 +343,7 @@ Use your saved expressions for quizzes or AI answer practice.
 
 <img src="assets/readme/notion/en/n17.webp" alt="Aa quick menu" width="640" />
 
-Select an original expression in the chat, and a small `Aa` appears beside it.<br />
+Select an original expression in the chat, and a small `Aa` appears beside it.<br />The selection button follows the theme control colors, with slightly bolder text and no shadow.<br />
 Choose **Save expression** or **Explore expression**.
 
 Saving an expression does not call the model API.
@@ -665,6 +667,8 @@ https://github.com/AmbasaS2/phrase-desk
 
 참고 자료가 길면 캐릭터 설명, 성격, 상황, 대화 예시에 분량을 배분하고 최근 사용자 메시지와 최신 대화를 우선 참고합니다. 기존 참고 자료의 총분량 제한과 번역 지침은 유지합니다.
 
+새 번역 응답에 원문에 없는 극단적인 문자 반복이 발생하면 경고하고 기존 표시를 유지합니다. 잘못된 응답을 저장하거나 자동 재번역하지 않습니다. 이미 저장된 번역은 그대로 유지합니다.
+
 장점: 의역된 번역문을 받을 수 있다.<br />단점: 번역에 시간이 들고 돈도 들고.
 
 **구글 간편 번역**
@@ -904,7 +908,7 @@ RP에서 마음에 드는 표현을 모아 나만의 표현 노트를 만들어 
 
 <img src="assets/readme/notion/ko/n17.webp" alt="Phrase Desk 화면 예시" width="640" />
 
-채팅에서 원문 표현을 드래그하면 선택한 원문 옆에 작은 `Aa`가 나타납니다.<br />여기서 **표현 저장**과 **표현 알아보기**를 고를 수 있습니다.
+채팅에서 원문 표현을 드래그하면 선택한 원문 옆에 작은 `Aa`가 나타납니다.<br />선택 버튼은 테마의 컨트롤 색상에 맞추고 글자를 조금 더 굵게 표시합니다. 그림자는 사용하지 않습니다.<br />여기서 **표현 저장**과 **표현 알아보기**를 고를 수 있습니다.
 
 표현 저장은 모델 API를 호출하지 않습니다.
 

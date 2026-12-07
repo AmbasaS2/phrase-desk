@@ -57,6 +57,11 @@ assert.match(
   'quiz next button must retain feedback-to-button spacing',
 );
 
+// Selection Aa is a transient action, not the send-row preview toggle.
+assert.match(cssSource, /\.pd-selection-bubble\s*\{[^}]*width:30px\s*!important;[^}]*height:24px\s*!important;[^}]*box-shadow:none\s*!important;[^}]*font-weight:600\s*!important;/);
+assert.match(cssSource, /\.pd-selection-bubble\s*\{\s*background:\s*var\(--pd-surface-hover\)\s*!important;\s*border-color:\s*var\(--pd-muted\)\s*!important;/);
+assert.match(cssSource, /\.pd-selection-bubble:active,\s*\.pd-selection-bubble:focus-visible\s*\{\s*border-width:\s*2px\s*!important;\s*border-color:\s*var\(--pd-ink\)\s*!important;/);
+
 console.log('Phrase Desk UI spacing regression checks passed.');
 
 const setup = indexSource.slice(indexSource.indexOf('function setupSettingsPanel()'), indexSource.indexOf('function setupLanguageControls()'));
