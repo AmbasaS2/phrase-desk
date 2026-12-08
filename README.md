@@ -68,7 +68,7 @@ The connection profile, translation engine, automatic translation, display mode,
 This section opens when the page loads, and you can collapse or expand it while using the extension.
 
 Blur, notes, input correction, the composer Aa button, and reasoning block translation are in **Advanced settings**.<br />
-The three translation prompts and the chat translation cache and debug log controls are in the same section.<br />
+The three translation prompts and chat translation cache controls are in the same section.<br />
 Advanced settings is collapsed by default.
 
 <img src="assets/readme/notion/en/n02-v1648.svg" alt="Translation settings layout example" width="640" />
@@ -586,15 +586,7 @@ The learning file is loaded when you first open the Phrase Notebook or use a lea
 You can use the same data on PC and mobile with the same account, and reload to see changes made on another device.<br />
 Concurrent edits are not merged automatically; save conflicts are checked.
 
-**Debug logs**
-
-Click the **Debug logs** button at the bottom of Advanced settings if something goes wrong.
-
-It opens in a separate SillyTavern popup without expanding the settings panel.
-
-Filter by level or refresh the list. Copy logs copies all records, even when a filter is active.
-
-Up to 200 records are kept in memory and cleared on page reload. Chat text, prompts and API keys are not logged.
+> If you encounter an error, please copy the debug log and send it to me.
 
 
 Phrase Desk does not create separate translation copies in browser local storage or IndexedDB.<br />
@@ -621,7 +613,6 @@ If browser storage is available, a per-browser recovery file named `phrase-desk-
 - If you do not like a translation, long-press the `🌐` beside the message or composer to translate again from the original.
 - If input, output, or character prompts do not apply, check whether **Connection profile** is selected as the translation engine and whether the input and output prompt selections and contents have been saved with the disk button.<br />Quick Google Translation does not use prompts.
 - If a connection-profile translation does not start, check that the selected profile still exists.
-- In **Advanced settings**, **Debug logs** shows the recent translation engine, processing time, text length, and whether a request failed. You can copy these logs.<br />The original text and translation themselves are not logged.
 
 </details>
 
@@ -685,7 +676,7 @@ https://github.com/AmbasaS2/phrase-desk
 연결 프로필, 번역 엔진, 자동 번역, 표시 방식, 토큰 한도와 언어 설정은 **번역 설정**에 모여 있습니다.<br />페이지를 불러올 때 펼쳐져 있으며, 사용 중에는 접거나 펼칠 수 있습니다.
 
 블러, 주석, 입력 교정, 입력창 Aa 표시, 추론 블록 번역과 세 프롬프트는 기본적으로 접혀 있는 **고급 설정**에 있습니다.<br />
-채팅 번역 캐시 삭제와 디버그 로그는 고급 설정 맨 아래에 있습니다.
+채팅 번역 캐시 삭제는 고급 설정 맨 아래에 있습니다.
 
 <img src="assets/readme/notion/ko/n02-v1648.svg" alt="번역 설정 구성 예시" width="640" />
 
@@ -1158,17 +1149,7 @@ Phrase Desk 확장 설정에 저장됩니다.<br />입력과 출력은 각각 �
 
 같은 서버에 같은 사용자로 접속하면 공용으로 사용할 수 있습니다.<br />캐릭터를 바꿔도 같은 노트를 봅니다.<br />학습 데이터는 서버 사용자별 `files/phrase-desk-learning-v1.json`에 따로 저장합니다.<br />기존 학습 데이터는 백업과 검증 후 이전됩니다.<br />표현 노트를 처음 열거나 저장된 표현이 필요한 학습 기능을 처음 사용할 때 학습 파일을 불러옵니다.<br />PC와 모바일에서도 같은 사용자로 접속하면 사용할 수 있고, 다른 기기에서 수정한 내용은 새로고침 후 불러옵니다.<br />동시 수정은 자동 병합하지 않으며 저장 충돌을 확인합니다.
 
-**디버그 로그**
-
-고급 설정 맨 아래에 있는 **디버그 로그** 버튼을 눌러주세요.
-
-설정창 안에서 펼쳐지지 않고 실리태번의 별도 팝업으로 열립니다.
-
-일반, 경고, 오류 중 필요한 기록을 골라 보세요.<br />
-새로고침으로 최신 기록을 확인하고, 로그 복사로 전체 기록을 공유할 수 있습니다.
-
-최대 200건만 페이지 메모리에 남으며 새로고침하면 사라집니다.<br />
-대화 원문, 프롬프트, API 키는 기록하지 않습니다.
+> 오류가 생기면 디버그 로그를 복사해서 제보해 주세요.
 
 
 Phrase Desk는 브라우저 로컬 저장소나 IndexedDB에 별도의 번역 사본을 만들지 않습니다.<br />학습 데이터의 서버 파일은 번역 캐시와 별개입니다.<br />여러 기기에서 동시에 수정하는 것은 피하세요.<br />SillyTavern 파일 API에는 기기 간 원자적 조건부 저장 기능이 없습니다.<br />브라우저 저장소를 사용할 수 있으면 브라우저별 복구용 `phrase-desk-learning-recovery-&lt;browser-id&gt;.json`을 서버에 보관하므로 저장이 덮어써졌을 때 노트 가져오기로 복구할 수 있습니다.
@@ -1190,7 +1171,6 @@ Phrase Desk는 브라우저 로컬 저장소나 IndexedDB에 별도의 번역 �
 - 번역 결과가 마음에 들지 않으면 메시지나 입력창의 `🌐`을 길게 눌러 원문부터 다시 번역합니다.
 - 입력, 출력, 캐릭터 프롬프트가 적용되지 않는다면 번역 엔진이 **연결 프로필**인지, 입력 및 출력 프롬프트의 선택과 내용을 디스켓으로 저장했는지 확인하세요.<br />구글 간편 번역은 프롬프트를 사용하지 않습니다.
 - 연결 프로필 번역이 시작되지 않으면 선택했던 프로필이 아직 존재하는지 확인합니다.
-- 고급 설정의 **디버그 로그**에서 최근 번역 엔진, 처리 시간, 텍스트 길이와 실패 여부를 확인하고 복사할 수 있습니다.<br />로그에는 번역 원문이나 번역문 자체를 남기지 않습니다.
 
 </details>
 
