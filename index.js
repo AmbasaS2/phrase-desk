@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.42";
+const PD_VERSION = "1.6.43";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -8266,21 +8266,14 @@ function selectionBubblePosition(viewport, chat, composer, selectionRects) {
   const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
   const endRight = clamp(last.right, left, right);
   const endBottom = clamp(last.bottom, top, bottom);
-  const endTop = clamp(last.top, top, bottom);
-  const besideRight = endRight + gap;
-  const besideY = clamp((endTop + endBottom - height) / 2, minY, maxY);
+  // The button's right edge aligns with the selected line's right edge.
+  // Never place it beside/outside that edge unless the viewport is too narrow.
+  const x = clamp(endRight - width, minX, maxX);
   const below = endBottom + gap;
-  // Keep the action next to the selected line, never at a distant chat corner.
-  // If the selection is near the top (native menu may be below it), or the
-  // bottom edge is too close, prefer a nearby side position when space allows.
-  if (besideRight <= maxX && (first.top < viewport.top + 84 || below > maxY)) {
-    return { left:Math.max(minX, besideRight), top:besideY };
-  }
-  const x = clamp(besideRight <= maxX ? besideRight : endRight - width, minX, maxX);
   if (below <= maxY) return { left:x, top:Math.max(minY, below) };
-  const besideLeft = last.left - gap - width;
-  if (besideLeft >= minX) return { left:Math.min(maxX, besideLeft), top:besideY };
-  return { left:x, top:clamp(endTop - gap - height, minY, maxY) };
+  const above = first.top - gap - height;
+  if (above >= minY) return { left:x, top:Math.min(maxY, above) };
+  return { left:x, top:clamp(last.top - gap - height, minY, maxY) };
 }
 function showSelectionBubble(payload) {
   const r = selectionRect(true);
