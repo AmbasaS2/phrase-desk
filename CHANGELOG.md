@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.49
+
+- Add bounded, on-demand diagnostic logs with filtering, copy and clear.
+- Keep raw conversation and API data out of diagnostics.
+
 ## 1.6.48 - 2026-12-08: Reasoning block terminology
 
 - Align the translation checkbox, help text, failure notice, five UI languages, and README with SillyTavern's Reasoning Block terminology.

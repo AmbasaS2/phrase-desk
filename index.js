@@ -1,3 +1,4 @@
+import { slothDebug, mountSlothDebugPanel, copySlothDebugText } from './slothDebug.mjs';
 import * as stI18n from '../../../../scripts/i18n.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../scripts/popup.js';
 import {
@@ -32,7 +33,6 @@ import { ARGUMENT_TYPE, SlashCommandNamedArgument } from '../../../../scripts/sl
 import { SlashCommandParser } from '../../../../scripts/slash-commands/SlashCommandParser.js';
 import {
   safeExtensionSettingsSnapshot,
-  createMemoryDebugLogger,
   cleanContextForPrompt,
   cleanTranslationArtifacts,
   normalizeBilingualQuotes,
@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.48";
+const PD_VERSION = "1.6.49";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -127,7 +127,6 @@ settings.characterPrompts = settings.characterPrompts && typeof settings.charact
 settings.characterPromptStoreVersion = Number(settings.characterPromptStoreVersion || 1);
 settings.globalPrompt = typeof settings.globalPrompt === 'string' ? settings.globalPrompt : '';
 settings.lastCharacterPrompt = typeof settings.lastCharacterPrompt === 'string' ? settings.lastCharacterPrompt : '';
-const pdDebug = createMemoryDebugLogger();
 delete settings.debugLogs;
 delete settings.promptBackupUpdatedAt;
 settings.fontSize = Number(settings.fontSize || 13);
@@ -1279,53 +1278,7 @@ function persistChatCache(reason = 'cache') {
 }
 
 function logDebug(obj) {
-  pdDebug.push(obj || {});
-  try { $('#pd-debug-output').val(debugText()); } catch {}
-}
-function debugText() {
-  return pdDebug.text();
-}
-async function copyDebugText() {
-  const text = debugText();
-  try { $('#pd-debug-output').val(text); } catch {}
-  try {
-    if (navigator?.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      toast(pdT('디버그 로그를 복사했습니다.'), 'success');
-      return;
-    }
-  } catch (e) {
-    logDebug({ type:'debug-copy-clipboard-fallback', error:e?.message || String(e) });
-  }
-  try {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.left = '-9999px';
-    area.style.top = '0';
-    document.body.appendChild(area);
-    area.focus();
-    area.select();
-    area.setSelectionRange(0, area.value.length);
-    const ok = document.execCommand && document.execCommand('copy');
-    area.remove();
-    if (ok) {
-      toast(pdT('디버그 로그를 복사했습니다.'), 'success');
-      return;
-    }
-  } catch (e) {
-    logDebug({ type:'debug-copy-fallback-error', error:e?.message || String(e) });
-  }
-  try {
-    const output = document.getElementById('pd-debug-output');
-    if (output) {
-      output.focus();
-      output.select();
-      output.setSelectionRange(0, output.value.length);
-    }
-  } catch {}
-  toast(pdT('자동 복사가 막혔습니다. 로그 창의 내용을 선택해서 복사해주세요.'), 'warn');
+  typeof slothDebug !== "undefined" && slothDebug.record(obj?.type || 'diagnostic', obj);
 }
 function profiles() {
   const list = liveContext()?.extensionSettings?.connectionManager?.profiles;
@@ -6024,13 +5977,11 @@ function setupAdvancedSettingsGroup() {
   }
   // Move the existing maintenance controls, leaving the saved-phrase count in its original footer.
   const cacheButton = document.getElementById('pd-clear-chat-cache');
-  const debugButton = document.getElementById('pd-open-debug');
   const debugPanel = document.getElementById('pd-debug-panel');
-  if (cacheButton || debugButton) {
+  if (cacheButton) {
     const actions = document.createElement('div');
     actions.className = 'pd-settings-foot';
-    if (cacheButton) actions.append(cacheButton);
-    if (debugButton) actions.append(debugButton);
+    actions.append(cacheButton);
     body.append(actions);
   }
   if (debugPanel) body.append(debugPanel);
@@ -6673,8 +6624,8 @@ function setupSettingsPanel() {
       <div class="pd-setting-row"><textarea id="pd-input-global-prompt" class="text_pole" rows="5" spellcheck="false"></textarea></div>
       <div class="pd-setting-row"><textarea id="pd-global-prompt" class="text_pole" rows="8" spellcheck="false"></textarea></div>
       <div class="pd-setting-row"><label>현재 캐릭터 전용 프롬프트 <small id="pd-char-name">${esc(char)}</small></label><textarea id="pd-char-prompt" class="text_pole" rows="3" placeholder="스펠링, 성별, 호칭, 말투 등 현재 캐릭터 번역에만 참고할 내용을 적어주세요.">${esc(currentPrompt())}</textarea></div>
-      <div class="pd-settings-foot"><span><b>${settings.notebook.length}</b>개 표현 저장됨</span><button id="pd-clear-chat-cache" type="button" class="menu_button">이 채팅방 번역 캐시 삭제</button>${SHOW_DEBUG ? pdT('<button id="pd-open-debug" type="button" class="menu_button"><i class="fa-solid fa-bug" aria-hidden="true"></i> 디버그 로그</button>') : ''}</div>
-      ${SHOW_DEBUG ? pdUi`<div id="pd-debug-panel" style="display:none;"><div class="pd-debug-actions"><button id="pd-copy-debug" type="button" class="menu_button">로그 복사</button><button id="pd-clear-debug" type="button" class="menu_button">로그 비우기</button></div><textarea id="pd-debug-output" readonly rows="7" placeholder="최근 Phrase Desk 로그가 여기에 표시됩니다.">${esc(debugText())}</textarea></div>` : ''}
+      <div class="pd-settings-foot"><span><b>${settings.notebook.length}</b>개 표현 저장됨</span><button id="pd-clear-chat-cache" type="button" class="menu_button">이 채팅방 번역 캐시 삭제</button>${SHOW_DEBUG ? '' : ''}</div>
+      ${SHOW_DEBUG ? '<div id="pd-debug-panel"></div>' : ''}
       </div>
     </div>
   </div>`;
@@ -6769,9 +6720,7 @@ function setupSettingsPanel() {
   setupBasicTranslationSettingsGroup();
   setupAdvancedSettingsGroup();
   $('#pd-clear-chat-cache').on('click', clearCurrentChatTranslationCache);
-  $('#pd-open-debug').on('click', () => { $('#pd-debug-panel').toggle(); $('#pd-debug-output').val(debugText()); });
-  $('#pd-copy-debug').on('click', (e) => { e.preventDefault(); e.stopPropagation(); copyDebugText(); });
-  $('#pd-clear-debug').on('click', () => { pdDebug.clear(); $('#pd-debug-output').val(debugText()); toast(pdT('디버그 로그를 비웠습니다.')); });
+  typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(document.getElementById('pd-debug-panel'), slothDebug);
 }
 
 function setupLanguageControls() {

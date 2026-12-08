@@ -588,6 +588,10 @@ Concurrent edits are not merged automatically; save conflicts are checked.
 
 **Debug logs**
 
+Open **Debug logs** at the bottom of Advanced settings if something goes wrong.
+Use the filter or refresh the list, then copy the full log.
+Only recent diagnostic events are held in memory. Chat text, prompts and API keys are not included.
+
 Kept only in the current page's memory and cleared on reload.
 
 Phrase Desk does not create separate translation copies in browser local storage or IndexedDB.<br />
@@ -1152,6 +1156,10 @@ Phrase Desk 확장 설정에 저장됩니다.<br />입력과 출력은 각각 �
 같은 서버에 같은 사용자로 접속하면 공용으로 사용할 수 있습니다.<br />캐릭터를 바꿔도 같은 노트를 봅니다.<br />학습 데이터는 서버 사용자별 `files/phrase-desk-learning-v1.json`에 따로 저장합니다.<br />기존 학습 데이터는 백업과 검증 후 이전됩니다.<br />표현 노트를 처음 열거나 저장된 표현이 필요한 학습 기능을 처음 사용할 때 학습 파일을 불러옵니다.<br />PC와 모바일에서도 같은 사용자로 접속하면 사용할 수 있고, 다른 기기에서 수정한 내용은 새로고침 후 불러옵니다.<br />동시 수정은 자동 병합하지 않으며 저장 충돌을 확인합니다.
 
 **디버그 로그**
+
+고급 설정 맨 아래에 있는 **디버그 로그**를 열어주세요.
+일반, 경고, 오류를 구분해서 볼 수 있고 로그 복사로 전체 기록을 보낼 수 있어요.
+최근 기록만 메모리에 남기며 대화 원문, 프롬프트, API 키는 포함하지 않아요.
 
 현재 페이지 메모리에만 남고 새로고침하면 사라집니다.
 
