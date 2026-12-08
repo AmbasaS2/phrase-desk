@@ -4986,6 +4986,11 @@ function pdReasoningRenderHtml(text, idx) {
   return fallbackMessageHtml(text);
 }
 function pdSyncReasoningDisplay(mes, msg, idx) {
+  // Optional display work must never turn a successful body translation into a failure.
+  try { return pdApplyReasoningDisplay(mes, msg, idx); }
+  catch { return false; }
+}
+function pdApplyReasoningDisplay(mes, msg, idx) {
   if (!mes?.isConnected || !msg) return false;
   let view = pdReasoningViews.get(mes);
   if (!view && !settings.translateReasoning) return false;
@@ -5027,9 +5032,11 @@ function pdSyncReasoningDisplay(mes, msg, idx) {
 }
 function pdSyncReasoningForPayload(payload) {
   if (!settings.translateReasoning) return false;
-  const work = pdCaptureMessageWork(payload);
-  if (!pdMessageWorkCurrent(work)) return false;
-  return pdSyncReasoningDisplay(pdMountedMessageForWork(work), work.msg, work.idx);
+  try {
+    const work = pdCaptureMessageWork(payload);
+    if (!pdMessageWorkCurrent(work)) return false;
+    return pdSyncReasoningDisplay(pdMountedMessageForWork(work), work.msg, work.idx);
+  } catch { return false; }
 }
 function pdRefreshMountedReasoning() {
   const chat = liveContext()?.chat;
@@ -5067,6 +5074,10 @@ function pdBuildReasoningPrompt(source, target) {
 }
 async function pdTranslateReasoningForPayload(payload, force = false, options = {}) {
   if (!settings.translateReasoning || messageBusy) return false;
+  try { return await pdRequestReasoningTranslation(payload, force, options); }
+  catch { return false; }
+}
+async function pdRequestReasoningTranslation(payload, force, options) {
   const work = pdCaptureMessageWork(payload);
   if (!pdMessageWorkCurrent(work)) return false;
   const msg = work.msg;
@@ -5087,11 +5098,11 @@ async function pdTranslateReasoningForPayload(payload, force = false, options = 
   messageTranslationController = controller;
   activeMessageTranslationButton = btn;
   messageBusy = true;
-  btn.addClass('busy').attr('title', pdT('번역 중 · 눌러서 중지'));
   const current = () => runId === messageTranslationRunId && !signal?.aborted && settings.translateReasoning
     && pdMessageWorkCurrent(work) && pdReasoningSource(msg) === source
     && targetLanguage().key === target.key && translationEngineKey() === engine;
   try {
+    btn.addClass('busy').attr('title', pdT('번역 중 · 눌러서 중지'));
     let result = '';
     if (engine === 'google') {
       if (!target.code) throw new Error('missing reasoning target language code');
@@ -6626,7 +6637,7 @@ function setupSettingsPanel() {
   if (!ctx) return;
   const existingSettings = $('#phrase-desk-settings');
   if (existingSettings.length) {
-    if (!existingSettings.find('#pd-global-prompt').length || !existingSettings.find('#pd-input-global-prompt').length || !existingSettings.find('#pd-clear-chat-cache').length || !existingSettings.find('#pd-bilingual-notes').length || !existingSettings.find('#pd-translation-engine').length || !existingSettings.find('#pd-chat-max-tokens').length || !existingSettings.find('#pd-study-language').length) existingSettings.remove();
+    if (!existingSettings.find('#pd-global-prompt').length || !existingSettings.find('#pd-input-global-prompt').length || !existingSettings.find('#pd-clear-chat-cache').length || !existingSettings.find('#pd-bilingual-notes').length || !existingSettings.find('#pd-translation-engine').length || !existingSettings.find('#pd-chat-max-tokens').length || !existingSettings.find('#pd-study-language').length || !existingSettings.find('#pd-translate-reasoning').length) existingSettings.remove();
     else return;
   }
   const opts = pdT('<option value="">연결 프로필 선택</option>');
