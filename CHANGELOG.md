@@ -1,5 +1,12 @@
 # Phrase Desk changelog
 
+## 1.6.45 - 2026-12-08: Optional thinking box translation
+
+- Add an unchecked-by-default thinking box translation setting with inline help in Translation settings. When enabled, translate the saved native reasoning separately from a successfully displayed message translation, using the selected engine, language and existing output token limit (connection profiles).
+- Cache by active swipe, reasoning source and target language; reuse saved translations without a request. An explicit force retranslation may refresh reasoning. Enabling the setting alone never translates previous messages. Failures and cancellation preserve the body and previous reasoning cache.
+- Preserve native reasoning, native display overrides, the header and open/closed state. Restore original reasoning alongside message/globe or composer Aa previews. Lazily render cached reasoning on opening its box; use existing render/hydration hooks and one opt-in native toggle event, plus native reasoning edit/delete events. No new observer, polling, recurring timer, or body translation requests.
+- Clear reasoning caches with the existing chat cache reset. Regression checks use a simulated DOM and request harness; real SillyTavern integration and mobile devices are not verified. Rollback baseline: 5ac6f85fcb688333e8a37554117abb1671b606d1 (1.6.44).
+
 ## 1.6.44 - 2026-12-08: Sentence-aware Aa reading position
 
 - When toggling the composer Aa original preview, use the existing canonical sentence/unit correspondence and exact readable-text matches in the first visible message to restore the same sentence at the reading position. Prefer the visible translated counterpart when restoring translations.
