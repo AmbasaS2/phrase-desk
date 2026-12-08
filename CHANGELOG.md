@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.43 - 2026-12-08: Right-align selection Aa beneath text
+
+- Align the right edge of the existing 30 x 24px selection Aa with the right edge of the last visible selected line. Keep the button below the selection wherever space allows, with viewport clamping and an above-selection fallback only when the lower edge is too close.
+- Preserve button appearance, menu actions, selection handling and translation behavior. No CSS changes, additional events, timers, observers or requests.
+- UI geometry assertions cover the reported right-edge alignment, multiline selections and viewport constraints. Native-device behavior remains unverified. Rollback baseline: 6604c97434f4db1e9d10cd0a5c0e928a9738616f (1.6.42).
+
 ## 1.6.42 - 2026-12-08: Compact Aa beside selected text
 
 - Replace the distant chat-corner selection Aa with a compact 30 x 24px button near the last visible selected line. Prefer the lower-right of that line, with nearby side or above placement only when necessary. Restore 12px normal-weight text and 6px corners.
