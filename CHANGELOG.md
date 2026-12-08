@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.42 - 2026-12-08: Compact Aa beside selected text
+
+- Replace the distant chat-corner selection Aa with a compact 30 x 24px button near the last visible selected line. Prefer the lower-right of that line, with nearby side or above placement only when necessary. Restore 12px normal-weight text and 6px corners.
+- Retain theme colors, the existing expression actions, native selection until Aa is tapped, and the unchanged selection events/debounce. No added listeners, timers, observers or API calls.
+- Geometry and UI assertions cover multiline selection, selection near viewport edges, and offscreen selection. Native iOS/Android menu overlap still requires device verification. Rollback baseline: 7810058c7004d8a11181211789eff3f94d380432 (1.6.41).
+
 ## 1.6.41 - 2026-12-08: Selection Aa corner button
 
 - Show the selection-only Aa in the visible chat's lower-right corner, above the composer. Move to the upper-right corner when a selection near the bottom has sufficient clearance there. Use a theme-colored, rounded, 44px touch target with a subtle shadow.
