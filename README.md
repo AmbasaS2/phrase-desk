@@ -67,7 +67,7 @@ Connection profile + Full bilingual + blur meanings or numbered notes
 The connection profile, translation engine, automatic translation, display mode, token limit, and language options are grouped under **Translation settings**.<br />
 This section opens when the page loads, and you can collapse or expand it while using the extension.
 
-Blur, notes, input correction, the composer Aa button, and the three prompts are in **Advanced settings**, which is collapsed by default.
+Blur, notes, input correction, the composer Aa button, thinking box translation, and the three prompts are in **Advanced settings**, which is collapsed by default. The chat translation cache and debug log controls are at the bottom of this section.
 
 <img src="assets/readme/notion/en/n02.webp" alt="Translation settings" width="640" />
 
@@ -102,7 +102,7 @@ Cons: Wait, what does that even mean?
 
 #### Thinking box translation (optional)
 
-Off by default. Enable this in Translation settings to translate the available native thinking text along with a message. It uses the same engine and target language; a connection profile makes a separate request within the existing output token limit, so it can increase token usage.
+Off by default. Enable this in Advanced settings to translate the available native thinking text along with a message. It uses the same engine and target language; a connection profile makes a separate request within the existing output token limit, so it can increase token usage.
 
 Reasoning translations are cached per swipe, source and language. Turning the setting on does not translate older messages automatically. Show a cached message translation again or explicitly retranslate the message to translate its thinking box. The composer Aa also switches cached reasoning displays. The original reasoning and the expanded/collapsed state remain intact.
 
@@ -582,7 +582,7 @@ If browser storage is available, a per-browser recovery file named `phrase-desk-
 
 - **Export notebook:** Save your Phrase Notebook, quiz, and practice records as JSON.
 - **Import notebook:** Load exported learning materials again.
-- **Clear this chat's translation cache:** Deletes all Phrase Desk translations saved to the response swipes in the current chat.
+- **Clear this chat's translation cache** (Advanced settings): Deletes all Phrase Desk translations saved to the response swipes in the current chat.
 - **Reset Phrase Desk:** Deletes the Phrase Notebook, quizzes, incorrect-answer notes, practice records, and learning calendar.<br />Translation settings, prompts, and message translations remain.
 
 > **The notebook export does not contain translation settings, translation prompts, or message translation caches.**<br />
@@ -596,7 +596,7 @@ If browser storage is available, a per-browser recovery file named `phrase-desk-
 - If you do not like a translation, long-press the `🌐` beside the message or composer to translate again from the original.
 - If input, output, or character prompts do not apply, check whether **Connection profile** is selected as the translation engine and whether the input and output prompt selections and contents have been saved with the disk button.<br />Quick Google Translation does not use prompts.
 - If a connection-profile translation does not start, check that the selected profile still exists.
-- In the extension settings, **Debug logs** shows the recent translation engine, processing time, text length, and whether a request failed. You can copy these logs.<br />The original text and translation themselves are not logged.
+- In **Advanced settings**, **Debug logs** shows the recent translation engine, processing time, text length, and whether a request failed. You can copy these logs.<br />The original text and translation themselves are not logged.
 
 </details>
 
@@ -659,7 +659,7 @@ https://github.com/AmbasaS2/phrase-desk
 
 연결 프로필, 번역 엔진, 자동 번역, 표시 방식, 토큰 한도와 언어 설정은 **번역 설정**에 모여 있습니다.<br />페이지를 불러올 때 펼쳐져 있으며, 사용 중에는 접거나 펼칠 수 있습니다.
 
-블러, 주석, 입력 교정, 입력창 Aa 표시와 세 프롬프트는 기본적으로 접혀 있는 **고급 설정**에 있습니다.<br />
+블러, 주석, 입력 교정, 입력창 Aa 표시, 띵킹박스 번역과 세 프롬프트는 기본적으로 접혀 있는 **고급 설정**에 있습니다.<br />채팅 번역 캐시 삭제와 디버그 로그는 고급 설정 맨 아래에 있습니다.<br />
 
 <img src="assets/readme/notion/ko/n02.webp" alt="번역 설정 화면" width="640" />
 
@@ -688,7 +688,7 @@ https://github.com/AmbasaS2/phrase-desk
 
 #### 띵킹박스 번역 (선택)
 
-기본값은 꺼짐입니다. 번역 설정에서 켜면 메시지를 번역할 때 제공된 띵킹박스 원문도 함께 번역합니다. 기존 엔진과 번역 언어를 사용하며, 연결 프로필은 기존 최대 출력 토큰 설정으로 별도 요청하므로 사용량이 늘어날 수 있습니다.
+기본값은 꺼짐입니다. 고급 설정에서 켜면 메시지를 번역할 때 제공된 띵킹박스 원문도 함께 번역합니다. 기존 엔진과 번역 언어를 사용하며, 연결 프로필은 기존 최대 출력 토큰 설정으로 별도 요청하므로 사용량이 늘어날 수 있습니다.
 
 스와이프, 원문, 번역 언어별로 결과를 저장합니다. 설정을 켜는 것만으로 이전 메시지를 자동 번역하지 않습니다. 기존 메시지는 번역본을 다시 표시하거나 재번역하면 띵킹박스도 번역합니다. 입력창 Aa로 저장된 번역과 원문을 전환할 수 있습니다. 띵킹박스 원문과 펼침/접힘 상태는 유지됩니다.
 
@@ -1124,7 +1124,7 @@ Phrase Desk는 브라우저 로컬 저장소나 IndexedDB에 별도의 번역 �
 
 - **노트 내보내기:** 표현 노트와 시험 및 연습 기록을 JSON으로 저장합니다.
 - **노트 가져오기:** 내보낸 학습 자료를 다시 불러옵니다.
-- **이 채팅방 번역 캐시 삭제:** 현재 채팅의 모든 응답 스와이프에 저장된 Phrase Desk 번역을 삭제합니다.
+- **이 채팅방 번역 캐시 삭제** (고급 설정): 현재 채팅의 모든 응답 스와이프에 저장된 Phrase Desk 번역을 삭제합니다.
 - **Phrase Desk 초기화:** 표현 노트, 시험, 오답, 연습 기록과 학습 달력을 삭제합니다.<br />번역 설정, 프롬프트, 메시지 번역은 유지됩니다.
 
 **노트 내보내기 파일에는 번역 설정, 번역 프롬프트, 메시지 번역 캐시가 들어가지 않습니다.**<br />학습 자료만 백업합니다.
@@ -1137,7 +1137,7 @@ Phrase Desk는 브라우저 로컬 저장소나 IndexedDB에 별도의 번역 �
 - 번역 결과가 마음에 들지 않으면 메시지나 입력창의 `🌐`을 길게 눌러 원문부터 다시 번역합니다.
 - 입력, 출력, 캐릭터 프롬프트가 적용되지 않는다면 번역 엔진이 **연결 프로필**인지, 입력 및 출력 프롬프트의 선택과 내용을 디스켓으로 저장했는지 확인하세요.<br />구글 간편 번역은 프롬프트를 사용하지 않습니다.
 - 연결 프로필 번역이 시작되지 않으면 선택했던 프로필이 아직 존재하는지 확인합니다.
-- 확장 설정의 **디버그 로그**에서 최근 번역 엔진, 처리 시간, 텍스트 길이와 실패 여부를 확인하고 복사할 수 있습니다.<br />로그에는 번역 원문이나 번역문 자체를 남기지 않습니다.
+- 고급 설정의 **디버그 로그**에서 최근 번역 엔진, 처리 시간, 텍스트 길이와 실패 여부를 확인하고 복사할 수 있습니다.<br />로그에는 번역 원문이나 번역문 자체를 남기지 않습니다.
 
 </details>
 

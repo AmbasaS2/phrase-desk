@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.46 - 2026-12-08: Advanced settings organization
+
+- Move the optional thinking box translation checkbox and its inline help to the end of the Advanced settings checkbox group. Keep its default off and preserve existing setting values.
+- Move the existing chat translation cache deletion and debug log buttons, including the debug log panel, inside the bottom of the Advanced settings disclosure. Leave the saved-phrase count in its existing footer.
+- Layout-only change: no changes to translation, cache deletion, logging, request handling, or event registrations. Rollback baseline: 209a92a72559a3b30f4ee7f0c1563eb75540091b (1.6.45).
+
 ## 1.6.45 - 2026-12-08: Optional thinking box translation
 
 - Add an unchecked-by-default thinking box translation setting with inline help in Translation settings. When enabled, translate the saved native reasoning separately from a successfully displayed message translation, using the selected engine, language and existing output token limit (connection profiles).

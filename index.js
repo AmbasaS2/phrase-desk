@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.45";
+const PD_VERSION = "1.6.46";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -6022,6 +6022,18 @@ function setupAdvancedSettingsGroup() {
       openExpandedPrompt(editor, selectorId, label.textContent.trim(), expand);
     });
   }
+  // Move the existing maintenance controls, leaving the saved-phrase count in its original footer.
+  const cacheButton = document.getElementById('pd-clear-chat-cache');
+  const debugButton = document.getElementById('pd-open-debug');
+  const debugPanel = document.getElementById('pd-debug-panel');
+  if (cacheButton || debugButton) {
+    const actions = document.createElement('div');
+    actions.className = 'pd-settings-foot';
+    if (cacheButton) actions.append(cacheButton);
+    if (debugButton) actions.append(debugButton);
+    body.append(actions);
+  }
+  if (debugPanel) body.append(debugPanel);
   function setCollapsed(collapsed) {
     body.hidden = collapsed;
     toggle.setAttribute('aria-expanded', String(!collapsed));
@@ -6681,7 +6693,7 @@ function setupSettingsPanel() {
     tokenHelp
   ).insertAfter($('#pd-chat-mode').closest('.pd-setting-row'));
   // Insert the opt-in setting once, using the existing inline-help UI.
-  const reasoningRow = $(`<div class="pd-setting-row" id="pd-reasoning-setting"><div class="pd-inline-help-heading"><label class="pd-checkline"><input id="pd-translate-reasoning" type="checkbox"> <span>${esc(pdT('띵킹박스 번역'))}</span></label><button type="button" class="pd-inline-help-toggle" aria-label="${esc(pdT('띵킹박스 번역'))}" aria-controls="pd-reasoning-help" aria-expanded="false">ⓘ</button></div><div id="pd-reasoning-help" class="pd-inline-help-body" hidden>${esc(pdT('기본값은 꺼짐입니다. 켜면 메시지 번역 시 띵킹박스 원문도 선택한 엔진으로 번역하며 토큰 사용량이 늘어날 수 있습니다.'))}</div></div>`).insertAfter($('#pd-chat-max-tokens').closest('.pd-setting-row'));
+  const reasoningRow = $(`<div id="pd-reasoning-setting"><div class="pd-inline-help-heading"><label class="pd-checkline"><input id="pd-translate-reasoning" type="checkbox"> <span>${esc(pdT('띵킹박스 번역'))}</span></label><button type="button" class="pd-inline-help-toggle" aria-label="${esc(pdT('띵킹박스 번역'))}" aria-controls="pd-reasoning-help" aria-expanded="false">ⓘ</button></div><div id="pd-reasoning-help" class="pd-inline-help-body" hidden>${esc(pdT('기본값은 꺼짐입니다. 켜면 메시지 번역 시 띵킹박스 원문도 선택한 엔진으로 번역하며 토큰 사용량이 늘어날 수 있습니다.'))}</div></div>`).appendTo($('#pd-show-input-aa').closest('.pd-option-row'));
   bindInlineSettingsHelp(reasoningRow);
   $('#pd-translate-reasoning').prop('checked', settings.translateReasoning).on('change', function(){
     if (messageBusy || chatTranslateBusy) { this.checked = settings.translateReasoning; return; }
