@@ -589,10 +589,11 @@ Concurrent edits are not merged automatically; save conflicts are checked.
 **Debug logs**
 
 Open **Debug logs** at the bottom of Advanced settings if something goes wrong.
-Use the filter or refresh the list, then copy the full log.
-Only recent diagnostic events are held in memory. Chat text, prompts and API keys are not included.
 
-Kept only in the current page's memory and cleared on reload.
+Filter by level or refresh the list. Copy logs copies all records, even when a filter is active.
+
+Up to 200 records are kept in memory and cleared on page reload. Chat text, prompts and API keys are not logged.
+
 
 Phrase Desk does not create separate translation copies in browser local storage or IndexedDB.<br />
 The server learning-data file is separate from the translation cache.<br />
@@ -1158,10 +1159,13 @@ Phrase Desk 확장 설정에 저장됩니다.<br />입력과 출력은 각각 �
 **디버그 로그**
 
 고급 설정 맨 아래에 있는 **디버그 로그**를 열어주세요.
-일반, 경고, 오류를 구분해서 볼 수 있고 로그 복사로 전체 기록을 보낼 수 있어요.
-최근 기록만 메모리에 남기며 대화 원문, 프롬프트, API 키는 포함하지 않아요.
 
-현재 페이지 메모리에만 남고 새로고침하면 사라집니다.
+일반, 경고, 오류 중 필요한 기록을 골라 보세요.<br />
+새로고침으로 최신 기록을 확인하고, 로그 복사로 전체 기록을 공유할 수 있습니다.
+
+최대 200건만 페이지 메모리에 남으며 새로고침하면 사라집니다.<br />
+대화 원문, 프롬프트, API 키는 기록하지 않습니다.
+
 
 Phrase Desk는 브라우저 로컬 저장소나 IndexedDB에 별도의 번역 사본을 만들지 않습니다.<br />학습 데이터의 서버 파일은 번역 캐시와 별개입니다.<br />여러 기기에서 동시에 수정하는 것은 피하세요.<br />SillyTavern 파일 API에는 기기 간 원자적 조건부 저장 기능이 없습니다.<br />브라우저 저장소를 사용할 수 있으면 브라우저별 복구용 `phrase-desk-learning-recovery-&lt;browser-id&gt;.json`을 서버에 보관하므로 저장이 덮어써졌을 때 노트 가져오기로 복구할 수 있습니다.
 
