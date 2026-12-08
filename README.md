@@ -586,7 +586,7 @@ The learning file is loaded when you first open the Phrase Notebook or use a lea
 You can use the same data on PC and mobile with the same account, and reload to see changes made on another device.<br />
 Concurrent edits are not merged automatically; save conflicts are checked.
 
-> If you encounter an error, please copy the debug log and send it to me.
+> 🐞 If you encounter an error, open **Debug logs** at the bottom of Advanced settings, copy the log and send it to me.
 
 
 Phrase Desk does not create separate translation copies in browser local storage or IndexedDB.<br />
@@ -1149,7 +1149,7 @@ Phrase Desk 확장 설정에 저장됩니다.<br />입력과 출력은 각각 �
 
 같은 서버에 같은 사용자로 접속하면 공용으로 사용할 수 있습니다.<br />캐릭터를 바꿔도 같은 노트를 봅니다.<br />학습 데이터는 서버 사용자별 `files/phrase-desk-learning-v1.json`에 따로 저장합니다.<br />기존 학습 데이터는 백업과 검증 후 이전됩니다.<br />표현 노트를 처음 열거나 저장된 표현이 필요한 학습 기능을 처음 사용할 때 학습 파일을 불러옵니다.<br />PC와 모바일에서도 같은 사용자로 접속하면 사용할 수 있고, 다른 기기에서 수정한 내용은 새로고침 후 불러옵니다.<br />동시 수정은 자동 병합하지 않으며 저장 충돌을 확인합니다.
 
-> 오류가 생기면 디버그 로그를 복사해서 제보해 주세요.
+> 🐞 오류가 생기면 고급 설정 맨 아래의 **디버그 로그** 버튼에서 로그를 복사해 제보해 주세요.
 
 
 Phrase Desk는 브라우저 로컬 저장소나 IndexedDB에 별도의 번역 사본을 만들지 않습니다.<br />학습 데이터의 서버 파일은 번역 캐시와 별개입니다.<br />여러 기기에서 동시에 수정하는 것은 피하세요.<br />SillyTavern 파일 API에는 기기 간 원자적 조건부 저장 기능이 없습니다.<br />브라우저 저장소를 사용할 수 있으면 브라우저별 복구용 `phrase-desk-learning-recovery-&lt;browser-id&gt;.json`을 서버에 보관하므로 저장이 덮어써졌을 때 노트 가져오기로 복구할 수 있습니다.
