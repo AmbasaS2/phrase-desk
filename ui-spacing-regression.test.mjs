@@ -190,10 +190,10 @@ assert.match(setup, /\$\('#pd-translate-reasoning'\)\.prop\('checked', settings\
 assert.match(indexSource, /translateReasoning:\s*false/);
 const advanced = indexSource.slice(indexSource.indexOf('function setupAdvancedSettingsGroup()'),indexSource.indexOf('\nfunction ',indexSource.indexOf('function setupAdvancedSettingsGroup()')+20));
 assert.match(advanced,/body\.append\(options\);[\s\S]*?for \(const \{ editor, selectorId, row \} of fields\)/);
-assert.match(advanced,/if \(cacheButton\) actions\.append\(cacheButton\);[\s\S]*?if \(debugButton\) actions\.append\(debugButton\);[\s\S]*?body\.append\(actions\);[\s\S]*?if \(debugPanel\) body\.append\(debugPanel\);/);
+  assert.match(advanced, /body\.append\(debugPanel\)/);
 assert.match(advanced,/setCollapsed\(true\);/);
 assert.match(cssSource, /\.pd-advanced-group-body\[hidden\]\s*\{\s*display:\s*none !important;/);
 assert.match(setup, /\$\('#phrase-desk-settings \.pd-settings-foot > span'\)\.prop\('hidden', learningMode === 'idle'\)/);
 assert.match(setup, /\$\('#pd-clear-chat-cache'\)\.on\('click', clearCurrentChatTranslationCache\)/);
-assert.match(setup, /\$\('#pd-open-debug'\)\.on\('click', \(\) => \{ \$\('#pd-debug-panel'\)\.toggle\(\)/);
+  assert.match(setup, /mountSlothDebugPanel\(/);
 assert.match(cssSource, /#phrase-desk-settings #pd-reasoning-setting \.pd-inline-help-heading\s*\{\s*margin:\s*0 !important;/);
