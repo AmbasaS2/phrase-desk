@@ -58,7 +58,7 @@ assert.match(
 );
 
 // Selection Aa is a transient action, not the send-row preview toggle.
-assert.match(cssSource, /\.pd-selection-bubble\s*\{[^}]*width:44px\s*!important;[^}]*height:44px\s*!important;[^}]*border:0\s*!important;[^}]*border-radius:8px\s*!important;[^}]*font-weight:400\s*!important;/);
+assert.match(cssSource, /\.pd-selection-bubble\s*\{[^}]*width:30px\s*!important;[^}]*height:24px\s*!important;[^}]*border:0\s*!important;[^}]*border-radius:6px\s*!important;[^}]*font-size:12px\s*!important;[^}]*font-weight:400\s*!important;/);
 assert.match(cssSource, /\.pd-selection-bubble\s*\{\s*background:\s*var\(--pd-surface\)\s*!important;/);
 assert.match(cssSource, /\.pd-selection-bubble:focus-visible\s*\{\s*outline:\s*2px solid var\(--pd-muted\)\s*!important;/);
 const selectionGeometry = indexSource.slice(indexSource.indexOf('function selectionBubblePosition('), indexSource.indexOf('function selectionPayloadStillCurrent('));
@@ -66,13 +66,23 @@ const { selectionBubblePosition, selectionActionMenuPosition } = new Function(se
 const phone = {left:0,top:0,width:390,height:844};
 const chat = {left:16,top:110,right:374,bottom:752};
 const composer = {left:0,top:740,right:390,bottom:844};
-assert.deepEqual(selectionBubblePosition(phone,chat,composer,{top:300,bottom:390}),{left:318,top:684});
-assert.deepEqual(selectionBubblePosition(phone,chat,composer,{top:650,bottom:710}),{left:318,top:122});
-assert.deepEqual(selectionBubblePosition(phone,chat,composer,{top:110,bottom:735}),{left:318,top:684});
-assert.deepEqual(selectionBubblePosition({left:30,top:40,width:250,height:450},chat,composer,{top:200,bottom:260}),{left:224,top:434});
-assert.deepEqual(selectionBubblePosition({left:0,top:0,width:844,height:390},{left:150,right:694,top:50,bottom:330},{left:0,right:844,top:310,bottom:390},{top:90,bottom:125}),{left:638,top:254});
-assert.deepEqual(selectionBubblePosition({left:0,top:0,width:1440,height:900},{left:420,right:1020,top:100,bottom:800},null,{top:200,bottom:250}),{left:964,top:744});
-assert.equal(selectionBubblePosition({left:0,top:0,width:50,height:55},null,null,null),null);
+const rect = (left,top,right,bottom) => ({left,top,right,bottom,width:right-left,height:bottom-top});
+// Multi-line selection: anchor to the last line, not the chat or bounding box.
+assert.deepEqual(selectionBubblePosition(phone,chat,composer,[rect(60,300,350,324),rect(24,365,175,390)]),{left:183,top:398});
+assert.deepEqual(selectionBubblePosition(phone,chat,composer,[rect(24,650,350,675),rect(24,685,175,710)]),{left:183,top:685.5});
+assert.deepEqual(selectionBubblePosition(phone,chat,composer,[rect(24,650,350,675),rect(24,700,350,725)]),{left:320,top:668});
+assert.deepEqual(selectionBubblePosition(phone,chat,composer,[rect(24,200,350,224),rect(24,230,350,254)]),{left:320,top:262});
+// Native menu can appear below a high selection: prefer the nearby side.
+assert.deepEqual(selectionBubblePosition({left:0,top:0,width:390,height:844},null,composer,[rect(24,52,175,76)]),{left:183,top:52});
+assert.deepEqual(selectionBubblePosition({left:30,top:40,width:250,height:450},chat,composer,[rect(44,200,170,260)]),{left:178,top:268});
+assert.deepEqual(selectionBubblePosition({left:0,top:0,width:844,height:390},{left:150,right:694,top:50,bottom:330},{left:0,right:844,top:310,bottom:390},[rect(200,90,310,125)]),{left:318,top:133});
+assert.deepEqual(selectionBubblePosition({left:0,top:0,width:1440,height:900},{left:420,right:1020,top:100,bottom:800},null,[rect(450,200,600,225)]),{left:608,top:233});
+// Reproduce the reported screenshot: selection in upper message, composer far below.
+assert.deepEqual(selectionBubblePosition({left:0,top:0,width:494,height:727},{left:7,right:487,top:68,bottom:623},{left:0,right:494,top:623,bottom:727},[rect(141,124,465,149),rect(30,250,270,275)]),{left:278,top:283});
+assert.deepEqual(selectionBubblePosition(phone,chat,composer,[rect(24,500,175,525),rect(24,800,175,825)]),{left:183,top:533});
+assert.equal(selectionBubblePosition(phone,chat,composer,[rect(24,800,175,825)]),null);
+assert.equal(selectionBubblePosition({left:0,top:0,width:20,height:20},null,null,[rect(0,0,10,10)]),null);
+assert.match(indexSource,/function showSelectionBubble\(payload\)\s*\{\s*const r = selectionRect\(true\);/);
 assert.deepEqual(selectionActionMenuPosition(phone,{left:318,right:362,top:684,bottom:728},190,80),{left:172,top:598});
 assert.deepEqual(selectionActionMenuPosition({left:30,top:100,width:250,height:400},{left:224,right:268,top:112,bottom:156},190,80),{left:78,top:162});
 assert.deepEqual(selectionActionMenuPosition(phone,{left:5,right:49,top:20,bottom:64},190,80),{left:8,top:70});
