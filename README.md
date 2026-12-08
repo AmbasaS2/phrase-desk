@@ -67,9 +67,11 @@ Connection profile + Full bilingual + blur meanings or numbered notes
 The connection profile, translation engine, automatic translation, display mode, token limit, and language options are grouped under **Translation settings**.<br />
 This section opens when the page loads, and you can collapse or expand it while using the extension.
 
-Blur, notes, input correction, the composer Aa button, reasoning block translation, and the three prompts are in **Advanced settings**, which is collapsed by default. The chat translation cache and debug log controls are at the bottom of this section.
+Blur, notes, input correction, the composer Aa button, and reasoning block translation are in **Advanced settings**.<br />
+The three translation prompts and the chat translation cache and debug log controls are in the same section.<br />
+Advanced settings is collapsed by default.
 
-<img src="assets/readme/notion/en/n02.webp" alt="Translation settings" width="640" />
+<img src="assets/readme/notion/en/n02-v1648.svg" alt="Translation settings layout example" width="640" />
 
 #### Translation engine
 
@@ -102,9 +104,16 @@ Cons: Wait, what does that even mean?
 
 #### Reasoning block translation (optional)
 
-Off by default. Enable this in Advanced settings to translate the available native reasoning block along with a message. It uses the same engine and target language; a connection profile makes a separate request within the existing output token limit, so it can increase token usage.
+Enable **Reasoning block translation** at the bottom of the checkbox list in Advanced settings.<br />
+It is off by default. Turning it on does not automatically translate older messages.
 
-Reasoning block translations are cached per swipe, source and language. Turning the setting on does not translate older messages automatically. Show a cached message translation again or explicitly retranslate the message to translate its reasoning block. The composer Aa also switches cached reasoning displays. The original reasoning and the expanded/collapsed state remain intact.
+- The message body is translated and displayed first. Phrase Desk then translates the available reasoning block separately, even if the block is collapsed.
+- The reasoning block uses the selected translation engine and target language. Connection-profile translation uses a short dedicated prompt and the configured maximum output tokens. It does not send the body translation prompts or character reference data.
+- Reasoning translations are cached per swipe, source text, and language. Toggle an existing message back to its translated view to translate its uncached reasoning block, or long-press its globe to retranslate both.
+- The composer Aa switches saved reasoning translations without a new API request. The original reasoning and expanded/collapsed state are preserved.
+
+> A separate reasoning translation request can increase token usage.<br />
+> A reasoning translation failure does not undo the body translation.
 
 #### Automatic translation
 
@@ -264,7 +273,7 @@ Quick Google Translation does not use prompts.
 
 #### Correct input before sending
 
-<img src="assets/readme/notion/en/n13.webp" alt="Enable input correction" width="640" />
+<img src="assets/readme/notion/en/n13-v1648.svg" alt="Enable input correction in Advanced settings" width="640" />
 
 Turn this on in Advanced settings to open a window with the following information before sending a message written in your study language.
 
@@ -300,7 +309,7 @@ Saving a correction to your notebook does not make another API request.
 
 When translating with a connection profile, open **Advanced settings** to set separate prompts for input translation, output translation, and the current character.
 
-<img src="assets/readme/notion/en/n15.webp" alt="Advanced settings" width="640" />
+<img src="assets/readme/notion/en/n15-v1648.svg" alt="Advanced settings with reasoning block translation, cache deletion and debug logs" width="640" />
 
 **Input translation prompt**
 
@@ -346,9 +355,7 @@ Use your saved expressions for quizzes or AI answer practice.
 
 ## 8. Saving expressions and using the Phrase Notebook
 
-<img src="assets/readme/notion/en/n16.webp" alt="Select an expression" width="640" />
-
-<img src="assets/readme/notion/en/n17.webp" alt="Aa quick menu" width="640" />
+<img src="assets/readme/notion/en/n16-v1648.svg" alt="Selection Aa aligned below the selected phrase" width="640" />
 
 Select an original expression in the chat, and a compact theme-colored `Aa` appears below the last selected line, with its right edge aligned to the selection where space allows.<br />Tap it to open expression actions and dismiss the system selection menu.<br />
 Choose **Save expression** or **Explore expression**.
@@ -358,9 +365,17 @@ Saving an expression does not call the model API.
 Explore expression sends one request to the AI in your selected connection profile for the contextual meaning, nuance, and grammar.<br />
 Review the explanation and edit what you want to keep. Saving it does not send another model request.
 
-Tap the `Aa` next to the composer to temporarily show the originals of translated messages currently loaded on screen. Tap again to restore their previous translations without another API request. When an exact saved sentence correspondence is available, the reading position follows that sentence; otherwise it follows the paragraph or message position. Hold `Aa` to open the quick menu.
+Tap the `Aa` next to the composer to temporarily show the originals of translated messages currently loaded on screen.<br />
+Tap again to restore their previous translations without another API request.
+
+When an exact saved sentence correspondence is available, Phrase Desk keeps your reading position near that sentence.<br />
+Otherwise, it restores the paragraph or relative message position.
+
+Hold the composer `Aa` to open the quick menu.
 
 **Quick menu**
+
+<img src="assets/readme/notion/en/n17-v1648.svg" alt="Quick menu opened by holding the composer Aa" width="640" />
 
 - Open Phrase Desk
 - Save expression
@@ -530,6 +545,7 @@ Click the calendar button at the top of your Phrase Notebook.
 **Uses the model API**
 
 - Message and composer translation with a connection profile
+- Reasoning block translation with a connection profile (only when enabled and a new translation is needed)
 - Input correction before sending
 - Explore expression (one request per selected expression, none when saving)
 - AI vocabulary enrichment
@@ -539,6 +555,7 @@ Click the calendar button at the top of your Phrase Notebook.
 **Does not use the model API**
 
 - Quick Google Translation
+- Switching saved translations with Aa
 - Saving expressions manually
 - Saving correction results
 - Submitting, taking, and grading vocabulary quizzes
@@ -550,6 +567,7 @@ Click the calendar button at the top of your Phrase Notebook.
 **Message translations**
 
 Saved to the current swipe of each chat message.<br />
+Reasoning block translations are stored separately from the body translation.<br />
 They do not expire automatically.<br />
 If the chat is deleted, its translations are deleted along with it.
 
@@ -582,7 +600,7 @@ If browser storage is available, a per-browser recovery file named `phrase-desk-
 
 - **Export notebook:** Save your Phrase Notebook, quiz, and practice records as JSON.
 - **Import notebook:** Load exported learning materials again.
-- **Clear this chat's translation cache** (Advanced settings): Deletes all Phrase Desk translations saved to the response swipes in the current chat.
+- **Clear this chat's translation cache** (Advanced settings): Deletes the saved body and reasoning block translations for all swipes in the current chat.
 - **Reset Phrase Desk:** Deletes the Phrase Notebook, quizzes, incorrect-answer notes, practice records, and learning calendar.<br />Translation settings, prompts, and message translations remain.
 
 > **The notebook export does not contain translation settings, translation prompts, or message translation caches.**<br />
@@ -659,9 +677,10 @@ https://github.com/AmbasaS2/phrase-desk
 
 연결 프로필, 번역 엔진, 자동 번역, 표시 방식, 토큰 한도와 언어 설정은 **번역 설정**에 모여 있습니다.<br />페이지를 불러올 때 펼쳐져 있으며, 사용 중에는 접거나 펼칠 수 있습니다.
 
-블러, 주석, 입력 교정, 입력창 Aa 표시, 추론 블록 번역과 세 프롬프트는 기본적으로 접혀 있는 **고급 설정**에 있습니다.<br />채팅 번역 캐시 삭제와 디버그 로그는 고급 설정 맨 아래에 있습니다.<br />
+블러, 주석, 입력 교정, 입력창 Aa 표시, 추론 블록 번역과 세 프롬프트는 기본적으로 접혀 있는 **고급 설정**에 있습니다.<br />
+채팅 번역 캐시 삭제와 디버그 로그는 고급 설정 맨 아래에 있습니다.
 
-<img src="assets/readme/notion/ko/n02.webp" alt="번역 설정 화면" width="640" />
+<img src="assets/readme/notion/ko/n02-v1648.svg" alt="번역 설정 구성 예시" width="640" />
 
 *번역 설정 화면*
 
@@ -688,9 +707,16 @@ https://github.com/AmbasaS2/phrase-desk
 
 #### 추론 블록 번역 (선택)
 
-기본값은 꺼짐입니다. 고급 설정에서 켜면 메시지를 번역할 때 제공된 추론 블록 원문도 함께 번역합니다. 기존 엔진과 번역 언어를 사용하며, 연결 프로필은 기존 최대 출력 토큰 설정으로 별도 요청하므로 사용량이 늘어날 수 있습니다.
+고급 설정의 체크박스 목록 맨 아래에서 **추론 블록 번역**을 켤 수 있습니다.<br />
+기본값은 꺼짐입니다. 설정을 켜는 것만으로 이전 메시지를 자동 번역하지 않습니다.
 
-스와이프, 원문, 번역 언어별로 결과를 저장합니다. 설정을 켜는 것만으로 이전 메시지를 자동 번역하지 않습니다. 기존 메시지는 번역본을 다시 표시하거나 재번역하면 추론 블록도 번역합니다. 입력창 Aa로 저장된 번역과 원문을 전환할 수 있습니다. 추론 블록 원문과 펼침/접힘 상태는 유지됩니다.
+- 본문을 먼저 번역해 표시한 뒤 추론 블록을 별도로 번역합니다.<br />추론 블록이 접혀 있어도 번역 요청은 발생합니다.
+- 선택한 번역 엔진과 언어를 사용합니다.<br />연결 프로필은 짧은 전용 프롬프트와 설정한 최대 출력 토큰을 사용하며, 본문 번역 프롬프트나 캐릭터 참고 자료는 보내지 않습니다.
+- 스와이프, 추론 블록 원문, 번역 언어별로 번역본을 저장합니다.<br />기존 메시지의 지구본으로 번역본을 다시 표시하면 저장되지 않은 추론 블록만 번역합니다. 지구본을 길게 누르면 둘 다 재번역합니다.
+- 입력창 Aa로 저장된 추론 블록 번역도 전환할 수 있습니다.<br />원문과 펼침/접힘 상태는 유지됩니다.
+
+> 추론 블록을 별도로 번역하므로 토큰 사용량이 늘어날 수 있습니다.<br />
+> 추론 블록 번역에 실패해도 본문 번역은 유지됩니다.
 
 #### 자동 번역
 
@@ -840,7 +866,7 @@ https://github.com/AmbasaS2/phrase-desk
 
 #### 보내기 전 입력 교정
 
-<img src="assets/readme/notion/ko/n13.webp" alt="Phrase Desk 화면 예시" width="640" />
+<img src="assets/readme/notion/ko/n13-v1648.svg" alt="고급 설정에서 입력 교정 켜기" width="640" />
 
 고급 설정에서 이 기능을 켜면 학습 언어로 쓴 메시지를 보내기 전에 아래 내용을 보여 주는 창이 열립니다.
 
@@ -875,7 +901,7 @@ https://github.com/AmbasaS2/phrase-desk
 
 연결 프로필로 번역할 때 적용할 규칙은 **고급 설정**을 펼쳐 입력 번역, 출력 번역, 현재 캐릭터 전용 프롬프트로 나누어 적을 수 있습니다.
 
-<img src="assets/readme/notion/ko/n15.webp" alt="고급 설정 화면" width="640" />
+<img src="assets/readme/notion/ko/n15-v1648.svg" alt="고급 설정과 추론 블록 번역, 캐시 삭제 및 디버그 로그" width="640" />
 
 *고급 설정 화면*
 
@@ -918,9 +944,7 @@ RP에서 마음에 드는 표현을 모아 나만의 표현 노트를 만들어 
 
 ## 8. 표현 저장과 표현 노트
 
-<img src="assets/readme/notion/ko/n16.webp" alt="Phrase Desk 화면 예시" width="640" />
-
-<img src="assets/readme/notion/ko/n17.webp" alt="Phrase Desk 화면 예시" width="640" />
+<img src="assets/readme/notion/ko/n16-v1648.svg" alt="선택한 원문 아래에 오른쪽을 맞춘 Aa 버튼" width="640" />
 
 채팅에서 원문 표현을 드래그하면 선택한 마지막 줄 아래에 작은 테마색 `Aa`가 나타납니다. 공간이 허용되는 범위에서 선택 영역과 버튼의 오른쪽 끝을 맞춥니다.<br />Aa를 누르면 시스템 선택 메뉴를 닫고 표현 작업 메뉴를 엽니다.<br />여기서 **표현 저장**과 **표현 알아보기**를 고를 수 있습니다.
 
@@ -928,10 +952,18 @@ RP에서 마음에 드는 표현을 모아 나만의 표현 노트를 만들어 
 
 표현 알아보기는 연결 프로필의 AI에 한 번 요청해 문맥에 맞는 뜻, 뉘앙스, 문법을 설명받습니다.<br />해설을 확인한 뒤 저장할 내용을 수정할 수 있고, 저장할 때 추가 모델 요청은 없습니다.
 
-입력창 옆 `Aa`를 짧게 누르면 현재 화면에 불러온 번역 메시지를 원문으로 잠시 볼 수 있습니다. 다시 누르면 추가 API 요청 없이 이전 번역 표시가 복원됩니다. 원문과 번역문의 문장 대응 정보가 정확히 일치하면 읽던 문장 위치를 유지하고, 그렇지 않으면 문단 또는 메시지 내 위치를 기준으로 복원합니다. 길게 누르면 빠른 메뉴가 열립니다.
+입력창 옆 `Aa`를 짧게 누르면 현재 화면에 불러온 번역 메시지를 원문으로 잠시 볼 수 있습니다.<br />
+다시 누르면 추가 API 요청 없이 이전 번역 표시가 복원됩니다.
+
+원문과 번역문의 문장 대응 정보가 정확히 일치하면 읽던 문장 근처를 유지합니다.<br />
+그렇지 않으면 문단 또는 메시지 내 위치를 기준으로 복원합니다.
+
+입력창 `Aa`를 길게 누르면 빠른 메뉴가 열립니다.
 
 
 **빠른 메뉴**
+
+<img src="assets/readme/notion/ko/n17-v1648.svg" alt="입력창 Aa를 길게 눌러 여는 빠른 메뉴" width="640" />
 
 - Phrase Desk 열기
 - 표현 저장
@@ -1084,6 +1116,7 @@ RP에서 마음에 드는 표현을 모아 나만의 표현 노트를 만들어 
 **모델 API를 사용하는 기능**
 
 - 연결 프로필로 메시지와 입력창 번역
+- 연결 프로필로 추론 블록 번역 (기능을 켰고 새 번역이 필요한 경우)
 - 보내기 전 입력 교정
 - 표현 알아보기(선택한 표현당 한 번, 저장 시 추가 요청 없음)
 - AI 어휘 교정
@@ -1093,6 +1126,7 @@ RP에서 마음에 드는 표현을 모아 나만의 표현 노트를 만들어 
 **모델 API를 사용하지 않는 기능**
 
 - 구글 간편 번역
+- Aa로 저장된 원문과 번역문 전환
 - 직접 표현 저장
 - 교정 결과 저장
 - 쪽지 시험 제출, 풀이와 채점
@@ -1104,7 +1138,10 @@ RP에서 마음에 드는 표현을 모아 나만의 표현 노트를 만들어 
 
 **메시지 번역**
 
-각 채팅 메시지의 현재 스와이프에 저장됩니다.<br />기간이 지나도 자동으로 삭제되지 않습니다.<br />채팅이 사라지면 번역도 함께 사라집니다.
+각 채팅 메시지의 현재 스와이프에 저장됩니다.<br />
+추론 블록 번역은 본문 번역과 별도로 저장됩니다.<br />
+기간이 지나도 자동으로 삭제되지 않습니다.<br />
+채팅이 사라지면 번역도 함께 사라집니다.
 
 **입력, 출력, 캐릭터별 프롬프트**
 
@@ -1124,7 +1161,7 @@ Phrase Desk는 브라우저 로컬 저장소나 IndexedDB에 별도의 번역 �
 
 - **노트 내보내기:** 표현 노트와 시험 및 연습 기록을 JSON으로 저장합니다.
 - **노트 가져오기:** 내보낸 학습 자료를 다시 불러옵니다.
-- **이 채팅방 번역 캐시 삭제** (고급 설정): 현재 채팅의 모든 응답 스와이프에 저장된 Phrase Desk 번역을 삭제합니다.
+- **이 채팅방 번역 캐시 삭제** (고급 설정): 현재 채팅의 모든 응답 스와이프에 저장된 본문과 추론 블록 번역을 삭제합니다.
 - **Phrase Desk 초기화:** 표현 노트, 시험, 오답, 연습 기록과 학습 달력을 삭제합니다.<br />번역 설정, 프롬프트, 메시지 번역은 유지됩니다.
 
 **노트 내보내기 파일에는 번역 설정, 번역 프롬프트, 메시지 번역 캐시가 들어가지 않습니다.**<br />학습 자료만 백업합니다.
