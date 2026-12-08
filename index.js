@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.49";
+const PD_VERSION = "1.6.50";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -6720,7 +6720,7 @@ function setupSettingsPanel() {
   setupBasicTranslationSettingsGroup();
   setupAdvancedSettingsGroup();
   $('#pd-clear-chat-cache').on('click', clearCurrentChatTranslationCache);
-  typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(document.getElementById('pd-debug-panel'), slothDebug);
+  typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(document.getElementById('pd-debug-panel'), slothDebug, {getPopup:()=>({Popup,POPUP_TYPE}),getLocale:()=>getUiLocale()});
 }
 
 function setupLanguageControls() {

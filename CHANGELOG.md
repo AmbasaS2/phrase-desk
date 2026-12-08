@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.50
+
+- Open debug logs in a native SillyTavern popup instead of expanding the settings panel.
+
 ## 1.6.49
 
 - Add bounded, on-demand diagnostic logs with filtering, copy and clear.
