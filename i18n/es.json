@@ -376,7 +376,7 @@
   "phraseDesk.b1363c31": "Página siguiente",
   "phraseDesk.dc252e53": "Página {page} de {pages}",
   "phraseDesk.1b05d6d9": "La traducción contiene una repetición anormal que no aparece en el original. Se conserva la visualización actual. Vuelve a traducir con otro perfil de conexión.",
-  "phraseDesk.bc0bca6d": "Traducción del cuadro de razonamiento",
-  "phraseDesk.9a2d5507": "Desactivada por defecto. Al activarla, también se traduce el texto de razonamiento con el motor seleccionado. Puede aumentar el uso de tokens.",
-  "phraseDesk.9533bc48": "No se pudo traducir el cuadro de razonamiento. Se conserva la traducción del mensaje."
+  "phraseDesk.2c2a2b9b": "Traducción del razonamiento",
+  "phraseDesk.9d573b5": "Desactivada por defecto. Al activarla, también se traduce el razonamiento con el motor seleccionado. Puede aumentar el uso de tokens.",
+  "phraseDesk.7bf8870a": "No se pudo traducir el razonamiento. Se conserva la traducción del mensaje."
 }

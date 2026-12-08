@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.47 - 2026-12-08: Reasoning translation terminology
+
+- Use formal reasoning translation terminology consistently in the checkbox, accessible label, help text, failure notice, five UI languages, and README.
+- Wording only; preserve setting IDs, defaults, saved values, translation prompts, requests, cache and display behavior. Rollback baseline: 54473dc57ddf666a3cc7efe419481bb4a06005e3 (1.6.46).
+
 ## 1.6.46 - 2026-12-08: Advanced settings organization
 
 - Move the optional thinking box translation checkbox and its inline help to the end of the Advanced settings checkbox group. Keep its default off and preserve existing setting values.

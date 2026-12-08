@@ -67,7 +67,7 @@ Connection profile + Full bilingual + blur meanings or numbered notes
 The connection profile, translation engine, automatic translation, display mode, token limit, and language options are grouped under **Translation settings**.<br />
 This section opens when the page loads, and you can collapse or expand it while using the extension.
 
-Blur, notes, input correction, the composer Aa button, thinking box translation, and the three prompts are in **Advanced settings**, which is collapsed by default. The chat translation cache and debug log controls are at the bottom of this section.
+Blur, notes, input correction, the composer Aa button, reasoning translation, and the three prompts are in **Advanced settings**, which is collapsed by default. The chat translation cache and debug log controls are at the bottom of this section.
 
 <img src="assets/readme/notion/en/n02.webp" alt="Translation settings" width="640" />
 
@@ -100,11 +100,11 @@ Fast.<br />
 Great for checking literal meanings.<br />
 Cons: Wait, what does that even mean?
 
-#### Thinking box translation (optional)
+#### Reasoning translation (optional)
 
-Off by default. Enable this in Advanced settings to translate the available native thinking text along with a message. It uses the same engine and target language; a connection profile makes a separate request within the existing output token limit, so it can increase token usage.
+Off by default. Enable this in Advanced settings to translate the available native reasoning text along with a message. It uses the same engine and target language; a connection profile makes a separate request within the existing output token limit, so it can increase token usage.
 
-Reasoning translations are cached per swipe, source and language. Turning the setting on does not translate older messages automatically. Show a cached message translation again or explicitly retranslate the message to translate its thinking box. The composer Aa also switches cached reasoning displays. The original reasoning and the expanded/collapsed state remain intact.
+Reasoning translations are cached per swipe, source and language. Turning the setting on does not translate older messages automatically. Show a cached message translation again or explicitly retranslate the message to translate its reasoning. The composer Aa also switches cached reasoning displays. The original reasoning and the expanded/collapsed state remain intact.
 
 #### Automatic translation
 
@@ -659,7 +659,7 @@ https://github.com/AmbasaS2/phrase-desk
 
 연결 프로필, 번역 엔진, 자동 번역, 표시 방식, 토큰 한도와 언어 설정은 **번역 설정**에 모여 있습니다.<br />페이지를 불러올 때 펼쳐져 있으며, 사용 중에는 접거나 펼칠 수 있습니다.
 
-블러, 주석, 입력 교정, 입력창 Aa 표시, 띵킹박스 번역과 세 프롬프트는 기본적으로 접혀 있는 **고급 설정**에 있습니다.<br />채팅 번역 캐시 삭제와 디버그 로그는 고급 설정 맨 아래에 있습니다.<br />
+블러, 주석, 입력 교정, 입력창 Aa 표시, 추론 내용 번역과 세 프롬프트는 기본적으로 접혀 있는 **고급 설정**에 있습니다.<br />채팅 번역 캐시 삭제와 디버그 로그는 고급 설정 맨 아래에 있습니다.<br />
 
 <img src="assets/readme/notion/ko/n02.webp" alt="번역 설정 화면" width="640" />
 
@@ -686,11 +686,11 @@ https://github.com/AmbasaS2/phrase-desk
 
 장점: 공짜다.<br />빠르다.<br />단어의 원뜻을 알기 좋다.<br />단점: 뭔 소리지?
 
-#### 띵킹박스 번역 (선택)
+#### 추론 내용 번역 (선택)
 
-기본값은 꺼짐입니다. 고급 설정에서 켜면 메시지를 번역할 때 제공된 띵킹박스 원문도 함께 번역합니다. 기존 엔진과 번역 언어를 사용하며, 연결 프로필은 기존 최대 출력 토큰 설정으로 별도 요청하므로 사용량이 늘어날 수 있습니다.
+기본값은 꺼짐입니다. 고급 설정에서 켜면 메시지를 번역할 때 제공된 추론 원문도 함께 번역합니다. 기존 엔진과 번역 언어를 사용하며, 연결 프로필은 기존 최대 출력 토큰 설정으로 별도 요청하므로 사용량이 늘어날 수 있습니다.
 
-스와이프, 원문, 번역 언어별로 결과를 저장합니다. 설정을 켜는 것만으로 이전 메시지를 자동 번역하지 않습니다. 기존 메시지는 번역본을 다시 표시하거나 재번역하면 띵킹박스도 번역합니다. 입력창 Aa로 저장된 번역과 원문을 전환할 수 있습니다. 띵킹박스 원문과 펼침/접힘 상태는 유지됩니다.
+스와이프, 원문, 번역 언어별로 결과를 저장합니다. 설정을 켜는 것만으로 이전 메시지를 자동 번역하지 않습니다. 기존 메시지는 번역본을 다시 표시하거나 재번역하면 추론 내용도 번역합니다. 입력창 Aa로 저장된 번역과 원문을 전환할 수 있습니다. 추론 원문과 펼침/접힘 상태는 유지됩니다.
 
 #### 자동 번역
 
