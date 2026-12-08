@@ -58,6 +58,9 @@
 #phrase-desk-settings .pd-inline-help-heading > label {
   margin: 0 !important;
 }
+#phrase-desk-settings #pd-reasoning-setting .pd-inline-help-heading {
+  margin: 0 !important;
+}
 #phrase-desk-settings #pd-chat-max-tokens {
   font-variant-numeric: tabular-nums !important;
   appearance: textfield !important;
