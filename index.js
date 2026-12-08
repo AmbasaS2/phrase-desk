@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.51";
+const PD_VERSION = "1.6.52";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -6629,7 +6629,7 @@ function setupSettingsPanel() {
       </div>
     </div>
   </div>`;
-  ($('#extensions_settings2').length ? $('#extensions_settings2') : $('#extensions_settings')).append(html);
+  ($('#extensions_settings').length ? $('#extensions_settings') : $('#extensions_settings2')).append(html);
   setupInputTranslationPromptLibrary();
   setupTranslationPromptLibrary();
   // Reorder the existing localized fields once at mount; no additional render hooks.
