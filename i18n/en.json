@@ -375,5 +375,8 @@
   "phraseDesk.36bf499": "Previous page",
   "phraseDesk.b1363c31": "Next page",
   "phraseDesk.dc252e53": "Page {page} of {pages}",
-  "phraseDesk.1b05d6d9": "The translation response contains extreme repetition not present in the source. The current display is unchanged. Try translating again with a different connection profile."
+  "phraseDesk.1b05d6d9": "The translation response contains extreme repetition not present in the source. The current display is unchanged. Try translating again with a different connection profile.",
+  "phraseDesk.bc0bca6d": "Thinking box translation",
+  "phraseDesk.9a2d5507": "Off by default. When enabled, message translation also translates the original thinking text using the selected engine. This may increase token usage.",
+  "phraseDesk.9533bc48": "Thinking box translation failed. The message translation is preserved."
 }

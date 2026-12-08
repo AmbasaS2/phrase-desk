@@ -375,5 +375,8 @@
   "phraseDesk.36bf499": "Page précédente",
   "phraseDesk.b1363c31": "Page suivante",
   "phraseDesk.dc252e53": "Page {page} sur {pages}",
-  "phraseDesk.1b05d6d9": "La traduction contient une répétition anormale absente du texte source. L’affichage actuel est conservé. Réessayez avec un autre profil de connexion."
+  "phraseDesk.1b05d6d9": "La traduction contient une répétition anormale absente du texte source. L’affichage actuel est conservé. Réessayez avec un autre profil de connexion.",
+  "phraseDesk.bc0bca6d": "Traduction du bloc de réflexion",
+  "phraseDesk.9a2d5507": "Désactivée par défaut. Lorsqu’elle est activée, la traduction d’un message traduit aussi le texte de réflexion avec le moteur choisi. La consommation de jetons peut augmenter.",
+  "phraseDesk.9533bc48": "La traduction du bloc de réflexion a échoué. La traduction du message est conservée."
 }
