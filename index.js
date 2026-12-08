@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.43";
+const PD_VERSION = "1.6.44";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -4951,9 +4951,9 @@ function pdRestoreAllOriginalPreviews() {
   for (const idx of pdOriginalPreviews.keys()) pdRestoreOriginalPreview(idx, false);
   pdRefreshOriginalPreviewButton();
 }
-// Capture only the visible message's readable blocks during an explicit Aa swap.
-// Retain the paragraph position when the rendered structures agree; otherwise
-// preserve relative body progress. No observer or ongoing scroll listener.
+// Capture the visible message's canonical sentence when it can be matched.
+// Fall back to its readable paragraph or relative body position. No ongoing
+// scroll listener, observer, or repeated rendering is needed.
 let pdAaScrollRevision = 0;
 function pdAaReadableBlocks(body) {
   const selector = 'p,li,blockquote,pre,h1,h2,h3,h4,h5,h6,dd,dt,div,section,article,figure,table,details';
@@ -4964,7 +4964,157 @@ function pdAaReadableBlocks(body) {
     kind:el.tagName, rect:el.getBoundingClientRect()
   })).filter(block => block.rect.height > 0);
 }
-function pdAaCaptureReadingAnchor(chatEl, messages) {
+// Use existing canonical sentence coordinates only during an explicit Aa swap.
+// Match readable DOM text without injecting markers, changing the saved record,
+// formatting each sentence separately, or tracking scroll between clicks.
+function pdAaSentenceKey(value = '') {
+  let text = String(value || '').replace(/!?\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1');
+  if (/[<&]/.test(text)) text = plain(text);
+  return (text.match(/[\p{L}\p{M}\p{N}]/gu) || []).join('');
+}
+function pdAaSentencePairs(record) {
+  if (record?.complete !== true || !Array.isArray(record.units) || !record.units.length) return [];
+  const source = String(record.source || '');
+  const units = record.units;
+  const pairs = new Map();
+  const add = (raw, translated) => {
+    const sourceKey = pdAaSentenceKey(raw), translatedKey = pdAaSentenceKey(translated);
+    if (sourceKey.length < 4 || translatedKey.length < 4) return;
+    pairs.set(sourceKey + '\0' + translatedKey, { sourceKey, translatedKey });
+  };
+  // Canonical units are stored in source order. Assemble each sentence in
+  // one pass, without re-planning or re-rendering the whole translation.
+  let index = 0;
+  for (const group of record.groups?.sentence || []) {
+    if (!Number.isSafeInteger(group.start) || !Number.isSafeInteger(group.end)
+      || group.start < 0 || group.end > source.length || group.end <= group.start) continue;
+    while (index < units.length && units[index].end <= group.start) index++;
+    let cursor = group.start, translated = '', count = 0, valid = true;
+    for (let i = index; i < units.length && units[i].start < group.end; i++) {
+      const unit = units[i];
+      if (unit.start < cursor || unit.end > group.end || unit.end <= unit.start
+        || unit.sourceText !== source.slice(unit.start, unit.end) || typeof unit.ko !== 'string') {
+        valid = false; break;
+      }
+      translated += source.slice(cursor, unit.start) + unit.ko;
+      cursor = unit.end;
+      count++;
+    }
+    if (valid && count) add(source.slice(group.start, group.end), translated + source.slice(cursor, group.end));
+  }
+  // Some bilingual layouts insert the other language inside a sentence.
+  // Its exact smaller canonical units can still be matched safely.
+  for (const unit of units) {
+    if (unit.sourceText === source.slice(unit.start, unit.end) && typeof unit.ko === 'string') add(unit.sourceText, unit.ko);
+  }
+  return Array.from(pairs.values());
+}
+function pdAaDomTextIndex(body) {
+  const walker = document.createTreeWalker(body, 4); // SHOW_TEXT
+  const spans = [];
+  let text = '', node;
+  const skip = '.pd-bilingual-notes,.pd-bilingual-note-marker,script,style,textarea,button,input,select,svg,[hidden],[aria-hidden="true"]';
+  while ((node = walker.nextNode())) {
+    if (node.parentElement?.closest(skip)) continue;
+    const value = node.nodeValue || '';
+    const offsets = [];
+    let key = '';
+    for (const match of value.matchAll(/[\p{L}\p{M}\p{N}]/gu)) {
+      key += match[0];
+      for (let i = 0; i < match[0].length; i++) offsets.push(match.index + i);
+    }
+    if (key) {
+      spans.push({ node, start:text.length, end:text.length + key.length, offsets });
+      text += key;
+    }
+  }
+  return { text, spans };
+}
+function pdAaUniqueSentenceSpan(index, key) {
+  const start = index.text.indexOf(key);
+  if (!key || start < 0 || index.text.indexOf(key, start + 1) >= 0) return null;
+  return { start, end:start + key.length };
+}
+function pdAaSentenceRect(index, match) {
+  if (!match) return null;
+  const first = index.spans.find(s => s.start <= match.start && match.start < s.end);
+  const last = index.spans.find(s => s.start < match.end && match.end <= s.end);
+  if (!first || !last) return null;
+  const range = document.createRange();
+  range.setStart(first.node, first.offsets[match.start - first.start]);
+  range.setEnd(last.node, last.offsets[match.end - last.start - 1] + 1);
+  const rect = range.getBoundingClientRect();
+  return rect?.height > 0 && rect.width > 0 ? rect : null;
+}
+function pdAaFindReadingSentence(body, pairs, original, top, bottom) {
+  const index = pdAaDomTextIndex(body);
+  const candidates = [];
+  for (const pair of pairs) {
+    const keys = original ? [pair.sourceKey] : [...new Set([pair.translatedKey, pair.sourceKey])];
+    for (const key of keys) {
+      const match = pdAaUniqueSentenceSpan(index, key);
+      if (match) candidates.push({ pair, match });
+    }
+  }
+  // DOM order is preferable to source order in bilingual display. Only
+  // candidates in the first visible message are inspected, with no writes
+  // between layout reads. Ambiguous repeated text is deliberately skipped.
+  candidates.sort((a, b) => a.match.start - b.match.start || b.match.end - a.match.end);
+  let best = null, bestRect = null;
+  for (const { pair, match } of candidates) {
+    const rect = pdAaSentenceRect(index, match);
+    if (!rect || rect.bottom <= top) continue;
+    if (rect.top >= bottom || rect.top > top + 48) break;
+    if (bestRect && rect.top > top && rect.top > bestRect.top) break;
+    if (!bestRect || Math.max(top, rect.top) < Math.max(top, bestRect.top)
+      || (Math.max(top, rect.top) === Math.max(top, bestRect.top)
+        && (rect.top > bestRect.top || (rect.top === bestRect.top && rect.height < bestRect.height)))) {
+      best = pair;
+      bestRect = rect;
+    }
+  }
+  return best && { ...best, fraction:Math.max(0, Math.min(1, (top - bestRect.top) / bestRect.height)),
+    gap:Math.max(0, bestRect.top - top) };
+}
+function pdAaCaptureSentenceAnchor(mes, body, scope, top, bottom) {
+  try {
+    const raw = mes.getAttribute('mesid') ?? mes.getAttribute('data-mesid');
+    if (!/^\d+$/.test(String(raw ?? ''))) return null;
+    const idx = Number(raw), msg = scope?.chat?.[idx];
+    if (!msg || !pdButtonHasSavedTranslation(msg)) return null;
+    const preview = pdOriginalPreviews.get(idx);
+    if (preview && (preview.el !== body || !pdOriginalPreviewBodyMatches(preview))) return null;
+    const store = msg.extra?.phraseDesk;
+    const state = store?.variants?.[store.activeKey] || store;
+    const key = state?.activeMode || store?.activeMode;
+    if (!key) return null;
+    const record = canonicalForLanguage(state, key);
+    const source = pdCurrentRawMessageSource(msg).replace(/\r\n/g, '\n');
+    if (record?.complete !== true || !source || record.source !== source || record.sourceHash !== hash(source)) return null;
+    const sentence = pdAaFindReadingSentence(body, pdAaSentencePairs(record), !!preview, top, bottom);
+    return sentence && { ...sentence, original:!!preview,
+      work:{scope, idx, msg, swipe:pdSwipeId(msg), source:pdMessageWorkSource(msg)},
+      display:msg.extra.display_text };
+  } catch { return null; }
+}
+function pdAaRestoreSentencePoint(body, anchor) {
+  try {
+    if (!anchor || !pdMessageWorkCurrent(anchor.work)
+      || anchor.work.msg.extra?.display_text !== anchor.display) return null;
+    const original = pdOriginalPreviews.has(anchor.work.idx);
+    if (original === anchor.original) return null; // this message was not swapped
+    const index = pdAaDomTextIndex(body);
+    // Translation-only and bilingual views share the same canonical sentence.
+    // Prefer the translated text; if it is hidden in notes, use the visible original.
+    const keys = original ? [anchor.sourceKey] : [...new Set([anchor.translatedKey, anchor.sourceKey])];
+    for (const key of keys) {
+      const rect = pdAaSentenceRect(index, pdAaUniqueSentenceSpan(index, key));
+      if (rect) return rect.top + anchor.fraction * rect.height - anchor.gap;
+    }
+  } catch { /* Fall back to the existing paragraph/body anchor. */ }
+  return null;
+}
+function pdAaCaptureReadingAnchor(chatEl, messages, scope) {
   const top = chatEl.getBoundingClientRect().top + chatEl.clientTop;
   const bottom = top + chatEl.clientHeight;
   for (const mes of messages) {
@@ -4979,6 +5129,7 @@ function pdAaCaptureReadingAnchor(chatEl, messages) {
       return anchor;
     }
     anchor.bodyFraction = (top - bodyRect.top) / bodyRect.height;
+    anchor.sentence = pdAaCaptureSentenceAnchor(mes, body, scope, top, bottom);
     const blocks = pdAaReadableBlocks(body);
     const index = blocks.findIndex(({ rect:r }) => r.bottom > top && r.top <= top + 24);
     if (index >= 0) {
@@ -5006,6 +5157,8 @@ function pdAaReadingTarget(chatEl, anchor, oldTop, atBottom) {
     const body = anchor.mes.querySelector('.mes_text');
     const bodyRect = body?.getBoundingClientRect();
     if (bodyRect?.height > 0) {
+      const sentencePoint = pdAaRestoreSentencePoint(body, anchor.sentence);
+      if (sentencePoint !== null) return chatEl.scrollTop + sentencePoint - top;
       point = bodyRect.top + anchor.bodyFraction * bodyRect.height;
       if (anchor.block) {
         const blocks = pdAaReadableBlocks(body);
@@ -5040,7 +5193,7 @@ function pdWithAaScrollPosition(chatEl, messages, scope, update) {
   if (!chatEl?.isConnected || !chatEl.clientHeight) return update();
   const oldTop = chatEl.scrollTop;
   const atBottom = chatEl.scrollHeight - chatEl.clientHeight - oldTop <= 5;
-  const anchor = atBottom ? null : pdAaCaptureReadingAnchor(chatEl, messages);
+  const anchor = atBottom ? null : pdAaCaptureReadingAnchor(chatEl, messages, scope);
   const current = () => chatEl.isConnected && pdChatWorkCurrent(scope);
   const restore = () => {
     chatEl.scrollTop = pdAaReadingTarget(chatEl, anchor, oldTop, atBottom);

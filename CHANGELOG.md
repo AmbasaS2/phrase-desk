@@ -1,5 +1,11 @@
 # Phrase Desk changelog
 
+## 1.6.44 - 2026-12-08: Sentence-aware Aa reading position
+
+- When toggling the composer Aa original preview, use the existing canonical sentence/unit correspondence and exact readable-text matches in the first visible message to restore the same sentence at the reading position. Prefer the visible translated counterpart when restoring translations.
+- Keep the existing paragraph/body-progress fallback for incomplete, legacy, ambiguous, or unmatched translations and keep bottom-pinned chats at the bottom. Retain original preview nodes, translation data, and the existing bounded post-decoration correction.
+- Run only during an explicit Aa toggle. No new observers, scroll listeners, timers, API requests, cache writes, or message rendering. Native browser/device integration remains unverified. Rollback baseline: 550029b763e020bb5c64c7315d4b55d6896b33b5 (1.6.43).
+
 ## 1.6.43 - 2026-12-08: Right-align selection Aa beneath text
 
 - Align the right edge of the existing 30 x 24px selection Aa with the right edge of the last visible selected line. Keep the button below the selection wherever space allows, with viewport clamping and an above-selection fallback only when the lower edge is too close.
