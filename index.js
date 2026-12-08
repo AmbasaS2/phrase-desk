@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.41";
+const PD_VERSION = "1.6.42";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -8231,40 +8231,59 @@ function getSelectionPayload() {
   }
   return { text: split.text, meaning: split.meaning, context: sentenceForPhrase(rawContext || text, split.text), source, node, mes, chatKey:currentChatKey() };
 }
-function selectionRect() {
+function selectionRect(preferFragments = false) {
   const sel = window.getSelection?.();
   if (!sel || !sel.rangeCount) return null;
   try {
     const range = sel.getRangeAt(0);
+    if (preferFragments && range.getClientRects) {
+      const fragments = Array.from(range.getClientRects()).filter(r => r && r.width > 0 && r.height > 0);
+      if (fragments.length) return fragments;
+    }
     let r = range.getBoundingClientRect();
     if ((!r || (r.width === 0 && r.height === 0)) && range.getClientRects) {
       const rects = Array.from(range.getClientRects()).filter(x => x && (x.width || x.height));
       if (rects.length) r = rects[0];
     }
     if (!r || (r.width === 0 && r.height === 0)) return null;
-    return r;
+    return preferFragments ? [r] : r;
   } catch { return null; }
 }
-function selectionBubblePosition(viewport, chat, composer, selection) {
-  const size = 44, margin = 12, nativeMenuClearance = 88;
+function selectionBubblePosition(viewport, chat, composer, selectionRects) {
+  const width = 30, height = 24, margin = 6, gap = 8;
   const left = Math.max(viewport.left, chat?.left ?? viewport.left);
   const right = Math.min(viewport.left + viewport.width, chat?.right ?? viewport.left + viewport.width);
   const top = Math.max(viewport.top, chat?.top ?? viewport.top);
   let bottom = Math.min(viewport.top + viewport.height, chat?.bottom ?? viewport.top + viewport.height);
   if (composer && composer.bottom > composer.top && composer.top > top
     && composer.left < right && composer.right > left) bottom = Math.min(bottom, composer.top);
-  if (right - left < size + 2 * margin || bottom - top < size + 2 * margin) return null;
-  const x = right - margin - size;
-  const bottomY = bottom - margin - size;
-  const topY = top + margin;
-  // Native text-action menus can appear on either side of the selection.
-  // Keep the default corner unless the upper corner has clearly more clearance.
-  const useTop = selection && selection.bottom >= bottomY - nativeMenuClearance
-    && selection.top >= topY + size + nativeMenuClearance;
-  return { left:x, top:useTop ? topY : bottomY };
+  const minX = left + margin, maxX = right - margin - width;
+  const minY = top + margin, maxY = bottom - margin - height;
+  if (maxX < minX || maxY < minY) return null;
+  const visible = (selectionRects || []).filter(r => r && r.right > left && r.left < right && r.bottom > top && r.top < bottom);
+  if (!visible.length) return null;
+  const first = visible[0], last = visible[visible.length - 1];
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+  const endRight = clamp(last.right, left, right);
+  const endBottom = clamp(last.bottom, top, bottom);
+  const endTop = clamp(last.top, top, bottom);
+  const besideRight = endRight + gap;
+  const besideY = clamp((endTop + endBottom - height) / 2, minY, maxY);
+  const below = endBottom + gap;
+  // Keep the action next to the selected line, never at a distant chat corner.
+  // If the selection is near the top (native menu may be below it), or the
+  // bottom edge is too close, prefer a nearby side position when space allows.
+  if (besideRight <= maxX && (first.top < viewport.top + 84 || below > maxY)) {
+    return { left:Math.max(minX, besideRight), top:besideY };
+  }
+  const x = clamp(besideRight <= maxX ? besideRight : endRight - width, minX, maxX);
+  if (below <= maxY) return { left:x, top:Math.max(minY, below) };
+  const besideLeft = last.left - gap - width;
+  if (besideLeft >= minX) return { left:Math.min(maxX, besideLeft), top:besideY };
+  return { left:x, top:clamp(endTop - gap - height, minY, maxY) };
 }
 function showSelectionBubble(payload) {
-  const r = selectionRect();
+  const r = selectionRect(true);
   const chat = payload?.mes?.closest('#chat') || payload?.mes?.closest('#chat_container');
   const composer = document.getElementById('send_form_container') || document.getElementById('form_sheld') || document.getElementById('send_form');
   const pos = r && selectionBubblePosition(visibleViewportBox(), chat?.getBoundingClientRect(), composer?.getBoundingClientRect(), r);
