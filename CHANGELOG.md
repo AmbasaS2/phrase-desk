@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.48 - 2026-12-08: Reasoning block terminology
+
+- Align the translation checkbox, help text, failure notice, five UI languages, and README with SillyTavern's Reasoning Block terminology.
+- Wording only; preserve setting IDs, saved values, prompts, requests, caches, and display behavior. Rollback baseline: f1dce0786119ec6f8be6cc99dbc3843a2fd904bf (1.6.47).
+
 ## 1.6.47 - 2026-12-08: Reasoning translation terminology
 
 - Use formal reasoning translation terminology consistently in the checkbox, accessible label, help text, failure notice, five UI languages, and README.
