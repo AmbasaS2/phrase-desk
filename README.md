@@ -100,6 +100,12 @@ Fast.<br />
 Great for checking literal meanings.<br />
 Cons: Wait, what does that even mean?
 
+#### Thinking box translation (optional)
+
+Off by default. Enable this in Translation settings to translate the available native thinking text along with a message. It uses the same engine and target language; a connection profile makes a separate request within the existing output token limit, so it can increase token usage.
+
+Reasoning translations are cached per swipe, source and language. Turning the setting on does not translate older messages automatically. Show a cached message translation again or explicitly retranslate the message to translate its thinking box. The composer Aa also switches cached reasoning displays. The original reasoning and the expanded/collapsed state remain intact.
+
 #### Automatic translation
 
 **Off**
@@ -679,6 +685,12 @@ https://github.com/AmbasaS2/phrase-desk
 구글 간편 번역은 일반적인 길이의 메시지를 문장마다 따로 보내지 않습니다.<br />아주 긴 글은 요청 크기에 맞춰 큰 덩어리로 나눈 뒤 합쳐서 표시합니다.<br />연결 프로필도 아주 긴 채팅 메시지는 번역 단위를 보존하면서 나눠 번역할 수 있습니다.<br />이 경우 API 요청이 여러 번 발생할 수 있습니다.
 
 장점: 공짜다.<br />빠르다.<br />단어의 원뜻을 알기 좋다.<br />단점: 뭔 소리지?
+
+#### 띵킹박스 번역 (선택)
+
+기본값은 꺼짐입니다. 번역 설정에서 켜면 메시지를 번역할 때 제공된 띵킹박스 원문도 함께 번역합니다. 기존 엔진과 번역 언어를 사용하며, 연결 프로필은 기존 최대 출력 토큰 설정으로 별도 요청하므로 사용량이 늘어날 수 있습니다.
+
+스와이프, 원문, 번역 언어별로 결과를 저장합니다. 설정을 켜는 것만으로 이전 메시지를 자동 번역하지 않습니다. 기존 메시지는 번역본을 다시 표시하거나 재번역하면 띵킹박스도 번역합니다. 입력창 Aa로 저장된 번역과 원문을 전환할 수 있습니다. 띵킹박스 원문과 펼침/접힘 상태는 유지됩니다.
 
 #### 자동 번역
 
