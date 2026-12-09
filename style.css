@@ -3100,3 +3100,16 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 
 /* Keep Phrase Desk fallback notices visible without modifying host toasts. */
 .pd-notebook ~ .pd-toast { z-index: 100101 !important; }
+
+/* Close controls use the same readable foreground as the panel, not muted text. */
+.pd-modal button.pd-x,
+.pd-popover button[data-close-pop] {
+    color: var(--pd-ink,var(--SmartThemeBodyColor,inherit)) !important;
+    opacity: 1 !important;
+    text-shadow: none !important;
+}
+.pd-modal button.pd-x:is(:hover,:focus-visible),
+.pd-popover button[data-close-pop]:is(:hover,:focus-visible) {
+    background: var(--pd-surface-hover) !important;
+}
+.pd-popover button[data-close-pop] i { color: inherit !important; }
