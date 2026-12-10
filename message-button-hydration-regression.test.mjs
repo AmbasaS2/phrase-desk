@@ -47,8 +47,10 @@ function fixture(count = 30, styleCost = 0) {
       matches: selector => selector === '.tokenCounterDisplay',
       closest: selector => selector === '.mes' ? message
         : selector.includes('.mesAvatarWrapper') || selector.includes('.tokenCounterDisplay') ? label : null,
-      append: btn => { message.button = btn; stats.buttons++; stats.ops.push('write'); },
+      append: btn => { btn.parentElement=label; message.button = btn; stats.buttons++; stats.ops.push('write'); },
     };
+    meta.parentElement=message;
+    label.parentElement=meta;
     meta.children.push(label);
     return { meta, label };
   }
@@ -75,6 +77,7 @@ function fixture(count = 30, styleCost = 0) {
       closest: selector => selector === '.mes' ? message : null,
     };
     message.metadata = makeMetadata(message, metadataReady);
+    message.parentElement=chatElement;
     messages.push(message);
     context.chat.push(msg);
     return message;
@@ -323,14 +326,31 @@ test('observer targets only chat structure, message roots and metadata; chat res
   const t = fixture(2);
   t.api.setupMessageButtonObserver(); t.flush();
   const first = t.observers[0];
-  assert.equal(first.targets.size, 5);
+  assert.equal(first.targets.size, 7);
   assert.deepEqual(first.targets.get(t.chatElement), { childList: true });
   for (const mes of t.messages) {
     assert.deepEqual(first.targets.get(mes), { childList: true });
-    assert.deepEqual(first.targets.get(mes.metadata.meta), { childList: true, characterData: true, subtree: true });
+    assert.deepEqual(first.targets.get(mes.metadata.meta), { childList: true });
+    assert.deepEqual(first.targets.get(mes.metadata.label), { childList: true });
   }
   t.api.setupMessageButtonObserver({ reset: true }); t.flush();
   assert.equal(first.targets.size, 0);
-  assert.equal(t.observers[1].targets.size, 5);
+  assert.equal(t.observers[1].targets.size, 7);
   assert.equal(t.stats.buttons, 2);
+});
+
+test('ready globe ignores repeated metadata text updates; pending globe still wakes', () => {
+  const t = fixture(2);
+  const [ready,pending] = t.messages;
+  pending.metadata.label.textContent='';
+  t.api.setupMessageButtonObserver();t.flush();
+  const observer=t.observers[0];
+  assert.deepEqual(observer.targets.get(ready.metadata.meta), {childList:true});
+  assert.deepEqual(observer.targets.get(pending.metadata.meta), {childList:true,characterData:true,subtree:true});
+  for(let i=0;i<100;i++)t.textMutation(ready);
+  assert.equal(t.rafQueue.length,0);
+  pending.metadata.label.textContent='15 tokens';
+  t.textMutation(pending);t.flush();
+  assert.equal(t.stats.buttons,2);
+  assert.deepEqual(observer.targets.get(pending.metadata.meta),{childList:true});
 });
