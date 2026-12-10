@@ -6825,24 +6825,23 @@ function keepInputButtonsBesideSend() {
   if (translate.parentElement === rightForm && study.parentElement === rightForm) return;
   sendButton.before(translate, study);
 }
+let pdInputButtonsObservedForm = null;
+let pdInputButtonOrderObserver = null;
 function setupInputButtonsOnce() {
-  let observedRightForm = null;
-  let orderObserver = null;
-  const run = () => {
-    try {
-      injectInputButtons();
-      const rightForm = document.getElementById('rightSendForm');
-      if (!rightForm || observedRightForm === rightForm || typeof MutationObserver !== 'function') return;
-      orderObserver?.disconnect();
-      observedRightForm = rightForm;
-      orderObserver = new MutationObserver(keepInputButtonsBesideSend);
-      orderObserver.observe(rightForm, { childList: true });
-      keepInputButtonsBesideSend();
-    } catch (e) { console.warn('[Phrase Desk] input buttons skipped', e); }
-  };
-  run();
-  setTimeout(run, 250);
-  setTimeout(run, 900);
+  try {
+    const rightForm = document.getElementById('rightSendForm');
+    const translate = document.getElementById('pd-input-translate');
+    const study = document.getElementById('pd-study-open');
+    if (rightForm && pdInputButtonsObservedForm === rightForm &&
+        translate?.parentElement === rightForm && study?.parentElement === rightForm) return;
+    if (!injectInputButtons()) return;
+    if (!rightForm || pdInputButtonsObservedForm === rightForm || typeof MutationObserver !== 'function') return;
+    pdInputButtonOrderObserver?.disconnect();
+    pdInputButtonsObservedForm = rightForm;
+    pdInputButtonOrderObserver = new MutationObserver(keepInputButtonsBesideSend);
+    pdInputButtonOrderObserver.observe(rightForm, { childList: true });
+    keepInputButtonsBesideSend();
+  } catch (e) { console.warn('[Phrase Desk] input buttons skipped', e); }
 }
 function inputPreviousOutputContext() {
   const live = liveContext();
@@ -7521,31 +7520,13 @@ function queueMessageButtonHydration(scope = document) {
 function hydrateMessageTranslateButtons(scope = document) {
   queueMessageButtonHydration(scope);
 }
-const MESSAGE_OBSERVER_RETRY_DELAY = 500;
-const MESSAGE_OBSERVER_RETRY_LIMIT = 20;
-function clearMessageObserverRetry() {
-  if (pdGlobalState.messageButtonObserverRetryTimer) {
-    clearTimeout(pdGlobalState.messageButtonObserverRetryTimer);
-    pdGlobalState.messageButtonObserverRetryTimer = null;
-  }
-}
 function scheduleMessageButtonHydration() {
   setupMessageButtonObserver();
 }
 function setupMessageButtonObserver({ reset = false } = {}) {
   const chatEl = document.getElementById('chat') || document.getElementById('chat_container');
-  if (!chatEl) {
-    const attempts = Number(pdGlobalState.messageButtonObserverRetryAttempts || 0);
-    if (attempts >= MESSAGE_OBSERVER_RETRY_LIMIT || pdGlobalState.messageButtonObserverRetryTimer) return;
-    pdGlobalState.messageButtonObserverRetryAttempts = attempts + 1;
-    pdGlobalState.messageButtonObserverRetryTimer = setTimeout(() => {
-      pdGlobalState.messageButtonObserverRetryTimer = null;
-      setupMessageButtonObserver();
-    }, MESSAGE_OBSERVER_RETRY_DELAY);
-    return;
-  }
-  clearMessageObserverRetry();
-  pdGlobalState.messageButtonObserverRetryAttempts = 0;
+  // DOM readiness and host render events retry only when the host actually changes.
+  if (!chatEl) return;
   if (!reset && pdGlobalState.messageButtonObserver && pdGlobalState.messageButtonObserverTarget === chatEl) return;
   try { pdGlobalState.messageButtonObserver?.disconnect?.(); } catch {}
 
@@ -10996,7 +10977,13 @@ function setupMessageRenderHooks() {
     boundEvents.add(eventName);
     try {
       const handler = (...args) => {
+        if (key === 'APP_READY') {
+          setupInputButtonsOnce();
+          setupMessageButtonObserver();
+          return;
+        }
         if (key === 'CHAT_CHANGED') {
+          setupInputButtonsOnce();
           pdCancelDelayedChatWork();
           if (document.querySelector('#pd-correction-send-original')) closeModals();
           refreshCharacterPromptField(true);
@@ -11060,6 +11047,7 @@ function setupMessageRenderHooks() {
   };
   // Render hooks restore controls on new messages; swipe/update hooks are narrow fallbacks for
   // cases where SillyTavern replaces only an existing message's metadata row.
+  bind('APP_READY', '');
   bind('CHAT_CHANGED', '');
   bind('CHARACTER_MESSAGE_RENDERED', 'char');
   bind('USER_MESSAGE_RENDERED', 'user');
