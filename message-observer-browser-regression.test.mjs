@@ -67,6 +67,11 @@ const settle = async () => {
         meta.querySelector('.tokenCounterDisplay').textContent = '10 tokens';
         await settle();
         assert(meta.querySelectorAll('.pd-message-translate-btn').length === 1, 'late token label did not hydrate');
+        const readyBaseline = delivered;
+        for (let i=0;i<100;i++) meta.querySelector('.tokenCounterDisplay').firstChild.data = 'tokens ' + i;
+        await settle();
+        assert(delivered === readyBaseline, 'ready globe still watches metadata characterData');
+        assert(frames.length === 0, 'ready globe queued redundant hydration');
         const replacement = meta.cloneNode(false);
         replacement.innerHTML = '<div class="tokenCounterDisplay">20 tokens</div>';
         meta.replaceWith(replacement);
