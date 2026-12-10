@@ -7489,8 +7489,9 @@ function pdScheduleButtonHydrationFrame() {
     }
     for (const entry of prepared) {
       if (!entry.element?.isConnected || !chatEl.contains(entry.element)) continue;
-      try { pdMountPreparedMessageTranslateButton(entry); }
-      catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
+      try {
+        if (pdMountPreparedMessageTranslateButton(entry)) pdGlobalState.observeMessageButtonMetadata?.(entry.element);
+      } catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
     }
     if (pdButtonHydrationNodes.size) pdScheduleButtonHydrationFrame();
   });
@@ -7580,7 +7581,19 @@ function setupMessageButtonObserver({ reset = false } = {}) {
     const meta = mes.querySelector?.('.mesAvatarWrapper');
     if (!meta) return;
     for (let node = meta.parentElement; node && node !== mes; node = node.parentElement) observeStructure(node);
+    const button = meta.querySelector('.pd-message-translate-btn');
+    if (button) {
+      // The globe is ready. Stop watching token/timer text and keep only
+      // the shallow structure along its parent path for actual replacement.
+      if (metadataTargets.delete(meta)) {
+        observer.observe(meta, { childList: true });
+        structureTargets.add(meta);
+      } else observeStructure(meta);
+      for (let node = button.parentElement; node && node !== meta; node = node.parentElement) observeStructure(node);
+      return;
+    }
     if (!metadataTargets.has(meta)) {
+      structureTargets.delete(meta);
       observer.observe(meta, { childList: true, characterData: true, subtree: true });
       metadataTargets.add(meta);
     }
@@ -7599,7 +7612,7 @@ function setupMessageButtonObserver({ reset = false } = {}) {
         for (const node of mutation.removedNodes || []) {
           if (node?.nodeType !== 1 || chatEl.contains(node)) continue;
           if (structureTargets.has(node) || metadataTargets.has(node)
-              || node.querySelector?.('.mes, .mesAvatarWrapper')) {
+              || node.querySelector?.('.mes, .mesAvatarWrapper, .pd-message-translate-btn')) {
             removedObservedBranch = true;
             break;
           }
@@ -7609,6 +7622,9 @@ function setupMessageButtonObserver({ reset = false } = {}) {
       if (target?.closest?.('.mes_text')) continue;
       const owner = target?.closest?.('.mes');
       if (owner && !chatEl.contains(owner)) continue;
+      // A present globe needs no hydration for ordinary token/timer writes.
+      // Detached targets were already handled above.
+      if (owner?.querySelector('.mesAvatarWrapper')?.querySelector('.pd-message-translate-btn')) continue;
       const inMetadata = !!(owner && target?.closest?.('.mesAvatarWrapper, .mesIDDisplay, .tokenCounterDisplay, .mes_timer'));
       const allAdded = Array.from(mutation.addedNodes || []);
       const added = allAdded.filter(node => node?.nodeType === 1);
