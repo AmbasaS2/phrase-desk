@@ -7480,16 +7480,19 @@ function pdScheduleButtonHydrationFrame() {
       processed++;
       if (!mes?.isConnected || !chatEl.contains(mes)) continue;
       try {
-        pdGlobalState.observeMessageButtonMetadata?.(mes);
         const entry = pdPrepareMessageTranslateButton(mes);
         if (entry) prepared.push(entry);
+        else pdGlobalState.observeMessageButtonMetadata?.(mes);
       } catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
       // Not ready? Drop this attempt. Only a *new metadata/render event* retries.
     }
     for (const entry of prepared) {
       if (!entry.element?.isConnected || !chatEl.contains(entry.element)) continue;
       try {
-        if (pdMountPreparedMessageTranslateButton(entry)) pdGlobalState.observeMessageButtonMetadata?.(entry.element);
+        pdMountPreparedMessageTranslateButton(entry);
+        // Ready labels need only the shallow replacement subscription. Observe
+        // a pending label deeply only if mounting did not actually complete.
+        pdGlobalState.observeMessageButtonMetadata?.(entry.element);
       } catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
     }
     if (pdButtonHydrationNodes.size) pdScheduleButtonHydrationFrame();
@@ -7639,10 +7642,7 @@ function setupMessageButtonObserver({ reset = false } = {}) {
     }
     if (removedObservedBranch) pruneDetachedTargets();
     for (const mes of mounted) pdGlobalState.decorateMountedMessage?.(mes);
-    for (const mes of affected) {
-      observeMetadata(mes);
-      queueMessageButtonHydration(mes);
-    }
+    for (const mes of affected) queueMessageButtonHydration(mes);
     for (const scope of scopes) queueMessageButtonHydration(scope);
   });
   observeStructure(chatEl);
