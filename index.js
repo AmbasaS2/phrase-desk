@@ -7489,8 +7489,9 @@ function pdScheduleButtonHydrationFrame() {
     }
     for (const entry of prepared) {
       if (!entry.element?.isConnected || !chatEl.contains(entry.element)) continue;
-      try { pdMountPreparedMessageTranslateButton(entry); }
-      catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
+      try {
+        if (pdMountPreparedMessageTranslateButton(entry)) pdGlobalState.observeMessageButtonMetadata?.(entry.element);
+      } catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
     }
     if (pdButtonHydrationNodes.size) pdScheduleButtonHydrationFrame();
   });
@@ -7552,20 +7553,21 @@ function setupMessageButtonObserver({ reset = false } = {}) {
   // wrapper where ST displays the message ID, timer and token count. Neither
   // characterData nor childList mutations inside .mes_text are subscribed to.
   const structureTargets = new Set();
-  const metadataTargets = new Set();
+  const metadataTargets = new Map(); // wrapper -> pending (deep) or ready (structure only)
   // MutationObserver cannot unobserve one node. Rebind only surviving targets
   // when an observed branch actually leaves this chat, without a full rehydrate.
   const pruneDetachedTargets = () => {
     let changed = false;
     for (const targets of [structureTargets, metadataTargets]) {
-      for (const node of targets) {
+      for (const node of targets.keys()) {
         if (!chatEl.contains(node)) { targets.delete(node); changed = true; }
       }
     }
     if (!changed) return;
     observer.disconnect();
     for (const node of structureTargets) observer.observe(node, { childList: true });
-    for (const node of metadataTargets) observer.observe(node, { childList: true, characterData: true, subtree: true });
+    for (const [node, pending] of metadataTargets) observer.observe(node, pending
+      ? { childList: true, characterData: true, subtree: true } : { childList: true });
   };
   const observeStructure = node => {
     if (!node || structureTargets.has(node) || metadataTargets.has(node)) return;
@@ -7580,10 +7582,17 @@ function setupMessageButtonObserver({ reset = false } = {}) {
     const meta = mes.querySelector?.('.mesAvatarWrapper');
     if (!meta) return;
     for (let node = meta.parentElement; node && node !== mes; node = node.parentElement) observeStructure(node);
-    if (!metadataTargets.has(meta)) {
-      observer.observe(meta, { childList: true, characterData: true, subtree: true });
-      metadataTargets.add(meta);
+    const button = meta.querySelector('.pd-message-translate-btn');
+    const pending = !button;
+    if (metadataTargets.get(meta) !== pending) {
+      // Once the globe exists, do not watch metadata text/timers or their descendants.
+      observer.observe(meta, pending
+        ? { childList: true, characterData: true, subtree: true } : { childList: true });
+      metadataTargets.set(meta, pending);
+      structureTargets.delete(meta);
     }
+    // A ready globe needs only the direct ancestor chain to detect replacement/removal.
+    if (button) for (let node = button.parentElement; node && node !== meta; node = node.parentElement) observeStructure(node);
   };
 
   const observer = new MutationObserver(mutations => {
@@ -7609,6 +7618,10 @@ function setupMessageButtonObserver({ reset = false } = {}) {
       if (target?.closest?.('.mes_text')) continue;
       const owner = target?.closest?.('.mes');
       if (owner && !chatEl.contains(owner)) continue;
+      // A connected globe is already hydrated. A structural replacement that
+      // removed it falls through to the pending path; ordinary counter/timer
+      // changes never queue another hydration for a ready message.
+      if (owner && owner.querySelector('.mesAvatarWrapper .pd-message-translate-btn')) continue;
       const inMetadata = !!(owner && target?.closest?.('.mesAvatarWrapper, .mesIDDisplay, .tokenCounterDisplay, .mes_timer'));
       const allAdded = Array.from(mutation.addedNodes || []);
       const added = allAdded.filter(node => node?.nodeType === 1);
@@ -7636,7 +7649,7 @@ function setupMessageButtonObserver({ reset = false } = {}) {
       if (owner) {
         for (const node of mutation.removedNodes || []) {
           if (node?.nodeType !== 1) continue;
-          if (node.matches?.('.pd-message-translate-btn') || node.querySelector?.('.pd-message-translate-btn')) affected.add(owner);
+          if (node.matches?.('.pd-message-translate-btn, .mesAvatarWrapper') || node.querySelector?.('.pd-message-translate-btn, .mesAvatarWrapper')) affected.add(owner);
         }
       }
     }
@@ -11031,6 +11044,7 @@ function setupMessageRenderHooks() {
           }
         }
         if (mes) {
+          pdGlobalState.observeMessageButtonMetadata?.(mes);
           if (!mes.querySelector('.mesAvatarWrapper .pd-message-translate-btn')) queueMessageButtonHydration(mes);
           schedulePhraseDeskRenderDecoration(payload, key);
         }
