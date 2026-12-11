@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.52";
+const PD_VERSION = "1.6.53";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -96,6 +96,8 @@ const defaults = {
   chatMaxTokens: MAX_TOKENS,
   autoMode: 'off',
   bilingualStyle: 'side_sentence',
+  bilingualBracket: 'square',
+  bilingualBracketCustomized: false,
   bilingualBlur: false,
   bilingualNotes: false,
   translateReasoning: false,
@@ -133,6 +135,8 @@ settings.fontSize = Number(settings.fontSize || 13);
 settings.chatMaxTokens = normalizeChatMaxTokens(settings.chatMaxTokens);
 settings.quizDifficulty = ['very_easy','easy','normal','hard','expert'].includes(settings.quizDifficulty) ? settings.quizDifficulty : 'normal';
 settings.bilingualStyle = ['side_sentence','below_sentence','by_line','by_paragraph','separate'].includes(settings.bilingualStyle) ? settings.bilingualStyle : 'side_sentence';
+settings.bilingualBracket = ['square','curly','round'].includes(settings.bilingualBracket) ? settings.bilingualBracket : 'square';
+settings.bilingualBracketCustomized = settings.bilingualBracketCustomized === true || settings.bilingualBracket !== 'square';
 settings.bilingualBlur = !!settings.bilingualBlur;
 settings.bilingualNotes = !!settings.bilingualNotes;
 settings.translateReasoning = settings.translateReasoning === true;
@@ -3618,7 +3622,14 @@ function renderCanonicalTranslatedRange(record = null, start = 0, end = null) {
   return normalizeTranslatedDoubleQuotes(renderCanonicalRange(record, start, end));
 }
 
-function renderCanonicalPartialDialogue(record = null) {
+function pdBilingualBrackets(style = settings.bilingualBracket) {
+  return style === 'curly' ? ['{','}'] : style === 'round' ? ['(',')'] : ['[',']'];
+}
+function pdEncloseBilingual(value, style = settings.bilingualBracket) {
+  const [open, close] = pdBilingualBrackets(style);
+  return open + value + close;
+}
+function renderCanonicalPartialDialogue(record = null, bracketStyle = settings.bilingualBracket) {
   const fallback = String(record?.fallbackKorean || record?.plainKorean || '');
   const displayedFallback = normalizeTranslatedDoubleQuotes(fallback);
   if (!fallback || record?.partial !== true) return displayedFallback;
@@ -3671,7 +3682,7 @@ function renderCanonicalPartialDialogue(record = null) {
     replacements.push({
       start:span.start,
       end:span.end,
-      text:`${normalizeTranslatedDoubleQuotes(quote.open)}${sourceBody}${separator}[${koreanBody}]${normalizeTranslatedDoubleQuotes(quote.close)}`,
+      text:`${normalizeTranslatedDoubleQuotes(quote.open)}${sourceBody}${separator}${pdEncloseBilingual(koreanBody, bracketStyle)}${normalizeTranslatedDoubleQuotes(quote.close)}`,
     });
     usedOutputQuotes.add(index);
   }
@@ -3683,7 +3694,7 @@ function renderCanonicalPartialDialogue(record = null) {
   return out;
 }
 
-function renderCanonicalDialogue(record = null) {
+function renderCanonicalDialogue(record = null, bracketStyle = settings.bilingualBracket) {
   if (!canonicalRecordAligned(record)) return normalizeTranslatedDoubleQuotes(record?.plainKorean);
   const source = String(record.source || '');
   const quotes = Array.isArray(record?.groups?.quote) ? record.groups.quote.slice().sort((a, b) => a.start - b.start) : [];
@@ -3700,7 +3711,7 @@ function renderCanonicalDialogue(record = null) {
     const sourceBody = source.slice(quote.bodyStart, quote.bodyEnd);
     const ko = renderCanonicalTranslatedRange(record, quote.bodyStart, quote.bodyEnd).trim();
     const separator = /\s$/.test(sourceBody) ? '' : ' ';
-    out += `${normalizeTranslatedDoubleQuotes(quote.open)}${sourceBody}${separator}[${ko}]${normalizeTranslatedDoubleQuotes(quote.close)}`;
+    out += `${normalizeTranslatedDoubleQuotes(quote.open)}${sourceBody}${separator}${pdEncloseBilingual(ko, bracketStyle)}${normalizeTranslatedDoubleQuotes(quote.close)}`;
     cursor = quote.end;
   }
   out += renderCanonicalTranslatedRange(record, cursor, source.length);
@@ -3725,7 +3736,7 @@ function canonicalGroupFullyRecovered(record = null, group = null, groupKind = '
   return !missing.includes(group?.id);
 }
 
-function renderCanonicalGroupPair(record = null, group = null, below = false) {
+function renderCanonicalGroupPair(record = null, group = null, below = false, bracketStyle = settings.bilingualBracket) {
   const source = String(record?.source || '');
   const raw = source.slice(group.start, group.end);
   const ko = renderCanonicalTranslatedRange(record, group.start, group.end).trim();
@@ -3741,16 +3752,16 @@ function renderCanonicalGroupPair(record = null, group = null, below = false) {
     const body = source.slice(quote.bodyStart, quote.bodyEnd);
     const translatedBody = renderCanonicalTranslatedRange(record, quote.bodyStart, quote.bodyEnd).trim();
     const separator = /\s$/.test(body) ? '' : ' ';
-    return `${leading}${normalizeTranslatedDoubleQuotes(quote.open)}${body}${separator}[${translatedBody}]${normalizeTranslatedDoubleQuotes(quote.close)}${trailing}`;
+    return `${leading}${normalizeTranslatedDoubleQuotes(quote.open)}${body}${separator}${pdEncloseBilingual(translatedBody, bracketStyle)}${normalizeTranslatedDoubleQuotes(quote.close)}${trailing}`;
   }
-  return below ? `${leading}${core}\n[${ko}]${trailing}` : `${leading}${core} [${ko}]${trailing}`;
+  return below ? `${leading}${core}\n${pdEncloseBilingual(ko, bracketStyle)}${trailing}` : `${leading}${core} ${pdEncloseBilingual(ko, bracketStyle)}${trailing}`;
 }
 
-function renderCanonicalGrouped(record = null, groupKind = 'paragraph', below = true) {
+function renderCanonicalGrouped(record = null, groupKind = 'paragraph', below = true, bracketStyle = settings.bilingualBracket) {
   if (!canonicalRecordAligned(record)) {
     const source = String(record?.source || '').trimEnd();
     const ko = normalizeTranslatedDoubleQuotes(record?.plainKorean).trim();
-    return below ? `${source}\n[${ko}]` : `${source} [${ko}]`;
+    return below ? `${source}\n${pdEncloseBilingual(ko, bracketStyle)}` : `${source} ${pdEncloseBilingual(ko, bracketStyle)}`;
   }
   const source = String(record.source || '');
   const groups = Array.isArray(record?.groups?.[groupKind]) ? record.groups[groupKind] : [];
@@ -3763,7 +3774,7 @@ function renderCanonicalGrouped(record = null, groupKind = 'paragraph', below = 
     const inlineBelowGap = below && groupKind === 'sentence' && cursor > 0 && /^[ \t]*$/.test(gap);
     out += inlineBelowGap ? '\n' : gap;
     out += canonicalGroupFullyRecovered(record, group, groupKind)
-      ? renderCanonicalGroupPair(record, group, below)
+      ? renderCanonicalGroupPair(record, group, below, bracketStyle)
       : source.slice(group.start, group.end);
     cursor = group.end;
   }
@@ -3801,12 +3812,12 @@ function canonicalEngineFromKey(key = '') {
   return String(key || '').startsWith('google:') ? 'google' : 'profile';
 }
 
-function renderCanonicalTranslation(record = null, key = translationCacheKey(settings.chatMode || 'full')) {
+function renderCanonicalTranslation(record = null, key = translationCacheKey(settings.chatMode || 'full'), bracketStyle = settings.bilingualBracket) {
   if (!record) return '';
   const spec = canonicalDisplaySpecFromKey(key);
   if (record?.partial === true && String(record?.fallbackKorean || '').trim()) {
     return spec.kind === 'dialogue'
-      ? renderCanonicalPartialDialogue(record)
+      ? renderCanonicalPartialDialogue(record, bracketStyle)
       : normalizeTranslatedDoubleQuotes(record.fallbackKorean || record.plainKorean || '');
   }
   const aligned = canonicalRecordAligned(record);
@@ -3820,17 +3831,17 @@ function renderCanonicalTranslation(record = null, key = translationCacheKey(set
   if (!aligned) return finish(record.plainKorean || '');
   if (!Array.isArray(record.units) || !record.units.length) return finish(record.source || record.plainKorean || '');
   if (spec.kind === 'ko') return finish(renderCanonicalTranslatedRange(record, 0, record.source.length));
-  if (spec.kind === 'dialogue') return finish(renderCanonicalDialogue(record));
+  if (spec.kind === 'dialogue') return finish(renderCanonicalDialogue(record, bracketStyle));
   if (spec.style === 'separate') {
     // The lower section already contains the exact full source. Keep structural status/info
     // blocks there once instead of duplicating them in the Korean section above.
     const korean = normalizeTranslatedDoubleQuotes(renderCanonicalWithoutInfo(record)).trim();
     return finish([korean, '---', String(record.source || '').trimEnd()].filter(Boolean).join('\n\n'));
   }
-  if (spec.style === 'by_paragraph') return finish(renderCanonicalGrouped(record, 'paragraph', true));
-  if (spec.style === 'by_line') return finish(renderCanonicalGrouped(record, 'line', true));
-  if (spec.style === 'below_sentence') return finish(renderCanonicalGrouped(record, 'sentence', true));
-  return finish(renderCanonicalGrouped(record, 'sentence', false));
+  if (spec.style === 'by_paragraph') return finish(renderCanonicalGrouped(record, 'paragraph', true, bracketStyle));
+  if (spec.style === 'by_line') return finish(renderCanonicalGrouped(record, 'line', true, bracketStyle));
+  if (spec.style === 'below_sentence') return finish(renderCanonicalGrouped(record, 'sentence', true, bracketStyle));
+  return finish(renderCanonicalGrouped(record, 'sentence', false, bracketStyle));
 }
 
 function chatTranslationQualityVisibleText(value = '') {
@@ -4513,7 +4524,9 @@ function unwrapPhraseDeskBlurSpans(root) {
   if (!el) return;
   try {
     el.querySelectorAll?.('span.pd-bilingual-blur')?.forEach((span) => {
-      const text = document.createTextNode(span.textContent || '');
+      const raw = span.textContent || '';
+      const originalStyle = span.getAttribute('data-pd-original-bracket');
+      const text = document.createTextNode(originalStyle ? pdEncloseBilingual(raw.slice(1,-1), originalStyle) : raw);
       span.parentNode?.replaceChild(text, span);
     });
     el.normalize?.();
@@ -4547,7 +4560,30 @@ function applyBilingualRevealState(root) {
 function bilingualVisibleKey(value = '') {
   return norm(plain(String(value || '')).replace(/[*_~]/g, ''));
 }
-function bilingualTranslationCandidates(record = null) {
+function pdBilingualBracketMatches(value = '', style = settings.bilingualBracket) {
+  const text = String(value || '');
+  const [open, close] = pdBilingualBrackets(style);
+  const stack = [];
+  const matches = [];
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (char === '\n' || char === '\r') { stack.length = 0; continue; }
+    if (char === open) { stack.push(i); continue; }
+    if (char !== close || !stack.length) continue;
+    const start = stack.pop();
+    if (i - start <= 1 || i - start > 2402) continue;
+    if (style === 'square' && (text[start - 1] === '!' || text[i + 1] === '(')) continue;
+    if (style === 'curly' && (text[start - 1] === '{' || text[start + 1] === '{' || text[i - 1] === '}' || text[i + 1] === '}')) {
+      // Only discard a standalone macro pair; a genuine outer translation
+      // enclosing a nested macro remains eligible through the candidate check.
+      if (text[start + 1] === '{' && text[i - 1] === '}' && /^\{\{[^{}]*\}\}$/.test(text.slice(start, i + 1))) continue;
+      if (text[start - 1] === '{' && text[i + 1] === '}') continue;
+    }
+    matches.push({ index:start, end:i + 1, text:text.slice(start,i + 1), body:text.slice(start + 1,i) });
+  }
+  return matches.sort((a,b) => a.index - b.index || b.end - a.end);
+}
+function bilingualTranslationCandidates(record = null, style = settings.bilingualBracket) {
   const candidates = new Set();
   if (!record) return candidates;
   const add = value => { const key = bilingualVisibleKey(normalizeTranslatedDoubleQuotes(value)); if (key) candidates.add(key); };
@@ -4565,7 +4601,7 @@ function bilingualTranslationCandidates(record = null) {
   // If a source bracket already has the same text, content matching cannot
   // prove which bracket was added by the renderer. Leave both readable rather
   // than turning original source content into a footnote by guessing.
-  for (const match of String(record.source || '').matchAll(/\[([^\]\n]+)\](?!\()/g)) candidates.delete(bilingualVisibleKey(match[1]));
+  for (const match of pdBilingualBracketMatches(record.source, style)) candidates.delete(bilingualVisibleKey(match.body));
   return candidates;
 }
 function bilingualDecorationCandidates(root, kind) {
@@ -4588,17 +4624,16 @@ function bilingualBracketAllowed(body, allowed = null, language = targetLanguage
 
 function wrapPhraseDeskBlurMatchesInTextNode(node, allowed = null) {
   const text = String(node?.nodeValue || '');
-  const re = /\[[^\]\n]{1,2401}\](?!\()/g;
-  if (!re.test(text)) return false;
-  re.lastIndex = 0;
+  const legacy = allowed === null;
+  const style = legacy ? 'square' : (settings.bilingualBracket || 'square');
+  const matches = pdBilingualBracketMatches(text, style);
+  if (!matches.length) return false;
   const frag = document.createDocumentFragment();
   let last = 0;
   let changed = false;
-  let m;
-  while ((m = re.exec(text))) {
-    const match = m[0];
-    const idx = m.index;
-    if (text[idx - 1] === '!' || !bilingualBracketAllowed(match.slice(1, -1), allowed)) continue;
+  for (const match of matches) {
+    const idx = match.index;
+    if (idx < last || !bilingualBracketAllowed(match.body, allowed)) continue;
     if (idx > last) frag.appendChild(document.createTextNode(text.slice(last, idx)));
     const span = document.createElement('span');
     span.className = 'pd-bilingual-blur';
@@ -4606,9 +4641,10 @@ function wrapPhraseDeskBlurMatchesInTextNode(node, allowed = null) {
     span.setAttribute('role', 'button');
     span.setAttribute('aria-label', pdT('병기 번역 뜻 보기/숨기기'));
     span.setAttribute('aria-pressed', 'false');
-    span.textContent = match;
+    if (style !== settings.bilingualBracket) span.setAttribute('data-pd-original-bracket', style);
+    span.textContent = pdEncloseBilingual(match.body);
     frag.appendChild(span);
-    last = idx + match.length;
+    last = match.end;
     changed = true;
   }
   if (!changed) return false;
@@ -4617,7 +4653,9 @@ function wrapPhraseDeskBlurMatchesInTextNode(node, allowed = null) {
   return true;
 }
 function bracketMeaningText(value = '') {
-  return String(value || '').trim().replace(/^\[\s*/, '').replace(/\s*\]$/, '').trim();
+  const text = String(value || '').trim();
+  const pair = ['square','round','curly'].map(pdBilingualBrackets).find(([open,close]) => text.startsWith(open) && text.endsWith(close));
+  return (pair ? text.slice(1,-1) : text).trim();
 }
 function closeBilingualNotePopup() {
   try {
@@ -4781,7 +4819,7 @@ function decorateBilingualTranslationDom(root, kind = settings.chatMode || 'full
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
           const value = String(node?.nodeValue || '');
-          if (!/\[[^\]\n]+\]/.test(value)) return NodeFilter.FILTER_REJECT;
+          if (!value.includes(pdBilingualBrackets(allowed === null ? 'square' : settings.bilingualBracket)[0])) return NodeFilter.FILTER_REJECT;
           const parent = node.parentElement;
           if (!parent) return NodeFilter.FILTER_REJECT;
           if (parent.closest('pre,code,script,style,textarea,input,button,select,.pd-bilingual-blur,.pd-bilingual-notes,.pd-popover,.pd-modal,.pd-modal-backdrop')) return NodeFilter.FILTER_REJECT;
@@ -4805,7 +4843,7 @@ function decorateBilingualTranslationDom(root, kind = settings.chatMode || 'full
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         const value = String(node?.nodeValue || '');
-        if (!/\[[^\]\n]+\]/.test(value)) return NodeFilter.FILTER_REJECT;
+        if (!value.includes(pdBilingualBrackets(allowed === null ? 'square' : settings.bilingualBracket)[0])) return NodeFilter.FILTER_REJECT;
         const parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
         if (parent.closest('pre,code,script,style,textarea,input,button,select,.pd-bilingual-blur,.pd-bilingual-notes,.pd-popover,.pd-modal,.pd-modal-backdrop')) return NodeFilter.FILTER_REJECT;
@@ -4866,7 +4904,7 @@ function pdBilingualRenderState(job) {
   const kind = job.kind === 'none' ? 'none' : (state?.activeMode || job.kind);
   const record = canonicalForLanguage(state, kind);
   return { record, kind, signature:[job.msg, job.swipe, ...job.source, display, kind,
-    !!settings.bilingualNotes, targetLanguage().key, !!record, record?.source,
+    !!settings.bilingualNotes, settings.bilingualBracket, targetLanguage().key, !!record, record?.source,
     record?.plainKorean, state?.revision] };
 }
 function pdSameBilingualRenderState(a, b) {
@@ -5454,10 +5492,29 @@ function pdRunBilingualDecoration(job) {
       old.first === el.firstChild && old.last === el.lastChild &&
       old.count === el.childNodes.length && (!old.marker || el.contains(old.marker))) return;
   if (el.querySelector(':scope > textarea.edit_textarea, :scope > textarea.mes_edit_textarea, :scope > #curEditTextarea')) return;
+  const extra = job.msg.extra;
+  let bracketDisplayChanged = false;
+  if (record && kind !== 'none' && shouldDecorateBilingualTranslation(kind)
+      && pdButtonHasSavedTranslation(job.msg) && pdOwnsDisplay(extra)
+      && (extra.phraseDeskBracketStyle || 'square') !== settings.bilingualBracket) {
+    const storedStyle = extra.phraseDeskBracketStyle || 'square';
+    // Only replace a proven Phrase Desk projection, not other display content.
+    const previous = displayTranslationText(renderCanonicalTranslation(record, kind, storedStyle), kind);
+    if (previous === extra.display_text) {
+      const next = displayTranslationText(renderCanonicalTranslation(record, kind), kind);
+      if (next && next !== previous) {
+        pdSetDisplay(extra, next, settings.bilingualBracket);
+        el.innerHTML = renderMessageHtml(next, { mes, msg:job.msg, idx:job.idx, source:noteSource(mes, job.msg) });
+        bracketDisplayChanged = true;
+      } else if (settings.bilingualBracket === 'square') delete extra.phraseDeskBracketStyle;
+      else extra.phraseDeskBracketStyle = settings.bilingualBracket;
+    }
+  }
   const allowed = kind === 'none' ? new Set() : record ? bilingualTranslationCandidates(record) : null;
-  if (!decorateBilingualTranslationDom(el, kind, allowed)) return;
-  pdBilingualDecorationState.set(el, { state:signature, first:el.firstChild, last:el.lastChild,
+  if (!decorateBilingualTranslationDom(el, kind, allowed)) return bracketDisplayChanged;
+  pdBilingualDecorationState.set(el, { state:pdBilingualRenderState(job).signature, first:el.firstChild, last:el.lastChild,
     count:el.childNodes.length, marker:el.querySelector('.pd-bilingual-blur,.pd-bilingual-note-marker') });
+  return bracketDisplayChanged;
 }
 function pdScheduleBilingualFrame() {
   if (pdBilingualDecorationFrame) return;
@@ -5465,13 +5522,15 @@ function pdScheduleBilingualFrame() {
     pdBilingualDecorationFrame = 0;
     const start = performance.now();
     let count = 0;
+    let bracketDisplayChanged = false;
     for (const [idx,job] of pdBilingualDecorationJobs) {
       if (count && (count >= 96 || performance.now() - start >= 12)) break;
       pdBilingualDecorationJobs.delete(idx);
       count++;
-      try { pdRunBilingualDecoration(job); }
+      try { if (pdRunBilingualDecoration(job)) bracketDisplayChanged = true; }
       catch (e) { logDebug({ type:'blur-schedule-error', error:e?.message || String(e) }); }
     }
+    if (bracketDisplayChanged) persistChatCache('bilingual-bracket-display');
     if (pdBilingualDecorationJobs.size) pdScheduleBilingualFrame();
   });
 }
@@ -5553,7 +5612,7 @@ function synchronizeStoredCanonicalViews(preferredKey = translationCacheKey(sett
     const nextDisplay = display ? displayTranslationText(display, displayMode) : '';
     if (oldDisplay && msg.mes === oldDisplay && source) msg.mes = source;
     if (nextDisplay) {
-      if (oldDisplay !== nextDisplay) { pdSetDisplay(msg.extra, nextDisplay); changed = true; }
+      if (oldDisplay !== nextDisplay) { pdSetDisplay(msg.extra, nextDisplay, settings.bilingualBracket); changed = true; }
       root.original = state.original;
       root.originalHash = state.originalHash;
       root.translations = Object.assign({}, state.translations || {});
@@ -5632,7 +5691,7 @@ function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource =
   exact.root.activeMode = picked.key || mode;
   exact.root.showing = true;
   if (staleDisplay && !pdOwnsDisplay(msg.extra)) return false;
-  pdSetDisplay(msg.extra, display);
+  pdSetDisplay(msg.extra, display, settings.bilingualBracket);
   if (textEl?.length) {
     textEl.html(renderMessageHtml(display, payload));
     scheduleBilingualDomDecoration(payload, picked.key || mode);
@@ -5679,16 +5738,33 @@ function reapplyVisiblePhraseDeskTranslations(syncCanonicalMode = false) {
   } catch (e) { logDebug({ type:'blur-reapply-error', error:e?.message || String(e) }); }
 }
 
+function pdRefreshBilingualBrackets() {
+  pdRestoreAllOriginalPreviews();
+  const chatEl = document.getElementById('chat') || document.getElementById('chat_container');
+  chatEl?.querySelectorAll('.mes').forEach(mes => {
+    const raw = mes.getAttribute('mesid') ?? mes.getAttribute('data-mesid');
+    if (!/^\d+$/.test(String(raw ?? ''))) return;
+    const idx = Number(raw);
+    const msg = liveContext()?.chat?.[idx];
+    if (!pdButtonHasSavedTranslation(msg)) return;
+    const store = msg.extra.phraseDesk;
+    const state = store.variants?.[store.activeKey] || store;
+    const kind = state.activeMode || store.activeMode;
+    if (!kind || !shouldDecorateBilingualTranslation(kind)) return;
+    scheduleBilingualDomDecoration({ mes, msg, idx }, kind);
+  });
+}
+
 function schedulePhraseDeskRenderDecoration(payload, reason = 'render') {
   if (settings.translateReasoning && payload?.msg && payload.mes) pdSyncReasoningDisplay(payload.mes, payload.msg, payload.idx);
-  if (!payload?.msg || (!settings.bilingualBlur && !settings.bilingualNotes)) return;
+  if (!payload?.msg || (!settings.bilingualBlur && !settings.bilingualNotes && settings.bilingualBracket === 'square' && !payload.msg.extra?.phraseDeskBracketStyle)) return;
   if (!pdButtonHasSavedTranslation(payload.msg)) return;
   const store = payload.msg.extra.phraseDesk;
   const state = store.variants?.[store.activeKey] || store;
   scheduleBilingualDomDecoration(payload, state.activeMode || translationCacheKey(settings.chatMode || 'full'));
 }
 function pdDecorateMountedTranslation(mes) {
-  if (!settings.translateReasoning && !settings.bilingualBlur && !settings.bilingualNotes) return;
+  if (!settings.translateReasoning && !settings.bilingualBlur && !settings.bilingualNotes && !settings.bilingualBracketCustomized) return;
   const chatEl = document.getElementById('chat') || document.getElementById('chat_container');
   if (!mes?.isConnected || !chatEl?.contains(mes)) return;
   // Valid ST message IDs are cheap to resolve; never use the body/geometry
@@ -5697,7 +5773,7 @@ function pdDecorateMountedTranslation(mes) {
   if (!/^\d+$/.test(String(raw ?? ''))) return;
   const idx = Number(raw);
   const msg = liveContext()?.chat?.[idx];
-  if (msg) schedulePhraseDeskRenderDecoration({ mes, msg, idx });
+  if (msg && (settings.translateReasoning || settings.bilingualBlur || settings.bilingualNotes || settings.bilingualBracket !== 'square' || msg.extra?.phraseDeskBracketStyle)) schedulePhraseDeskRenderDecoration({ mes, msg, idx });
 }
 
 function translationCacheKey(kind) {
@@ -6632,6 +6708,23 @@ function setupSettingsPanel() {
   ($('#extensions_settings').length ? $('#extensions_settings') : $('#extensions_settings2')).append(html);
   setupInputTranslationPromptLibrary();
   setupTranslationPromptLibrary();
+  const bracketSelect = $('<select>', { id:'pd-bilingual-bracket', class:'text_pole' }).append(
+    $('<option>', { value:'square', text:pdT('대괄호 [ ]') }),
+    $('<option>', { value:'curly', text:pdT('중괄호 { }') }),
+    $('<option>', { value:'round', text:pdT('소괄호 ( )') })
+  );
+  $('<div>', { class:'pd-setting-row' }).append(
+    $('<label>', { for:'pd-bilingual-bracket', text:pdT('병기 번역 괄호') }), bracketSelect
+  ).insertAfter($('#pd-chat-mode').closest('.pd-setting-row'));
+  bracketSelect.val(settings.bilingualBracket).on('change', function(){
+    if (messageBusy || chatTranslateBusy) { this.value = settings.bilingualBracket; return; }
+    const next = ['square','curly','round'].includes(this.value) ? this.value : 'square';
+    if (next === settings.bilingualBracket) return;
+    settings.bilingualBracket = next;
+    settings.bilingualBracketCustomized = true;
+    saveSettings(true);
+    pdRefreshBilingualBrackets();
+  });
   // Reorder the existing localized fields once at mount; no additional render hooks.
   const translationRow = $('#pd-translation-engine').closest('.pd-setting-row');
   const engineHelp = translationRow.children('.pd-setting-help');
@@ -6683,6 +6776,7 @@ function setupSettingsPanel() {
   function updateBilingualStyleControl(){
     const enabled = ($('#pd-chat-mode').val() || settings.chatMode || 'full') === 'full';
     $('#pd-bilingual-style').prop('disabled', !enabled).attr('title', enabled ? pdT('전체 원문·번역 병기에서 적용됩니다.') : pdT('전체 원문·번역 병기일 때만 적용됩니다.'));
+    $('#pd-bilingual-bracket').prop('disabled', ($('#pd-chat-mode').val() || settings.chatMode) === 'ko' || (enabled && ($('#pd-bilingual-style').val() || settings.bilingualStyle) === 'separate'));
   }
   function updateTranslationEngineControl(){
     const google = ($('#pd-translation-engine').val() || settings.translationEngine || 'profile') === 'google';
@@ -7671,7 +7765,7 @@ function applyMessageDisplayText(payload, value = '') {
   if (sameDisplayedText(displayValue, original) || !displayValue.trim()) {
     pdClearDisplay(msg.extra);
   } else {
-    pdSetDisplay(msg.extra, displayValue);
+    pdSetDisplay(msg.extra, displayValue, settings.bilingualBracket);
   }
   if (pdDisplayStampMatches(msg.extra) && msg.mes === msg.extra.display_text && msg.extra.phraseDeskOriginal) {
     msg.mes = msg.extra.phraseDeskOriginal;
@@ -7788,7 +7882,7 @@ function applyCommittedTranslationToMessage(msg, cloned, original = '') {
   const preservedOriginal = active?.original || cloned.original || original || msg.extra.phraseDeskOriginal || msg.mes || '';
   if (preservedOriginal && (!msg.extra.original_mes || pdIsKnownTranslationText(msg, msg.extra.original_mes))) msg.extra.original_mes = String(preservedOriginal);
   if (preservedOriginal && (!msg.extra.phraseDeskOriginal || pdIsKnownTranslationText(msg, msg.extra.phraseDeskOriginal))) msg.extra.phraseDeskOriginal = String(preservedOriginal);
-  if (picked) pdSetDisplay(msg.extra, displayTranslationText(picked, active?.activeMode || settings.chatMode || 'full'));
+  if (picked) pdSetDisplay(msg.extra, displayTranslationText(picked, active?.activeMode || settings.chatMode || 'full'), settings.bilingualBracket);
   else if (active && !active.showing) pdClearDisplay(msg.extra);
   if (pdDisplayStampMatches(msg.extra) && msg.mes === msg.extra.display_text && msg.extra.phraseDeskOriginal) msg.mes = msg.extra.phraseDeskOriginal;
 }
@@ -8582,10 +8676,12 @@ function getSelectionPayload() {
   const data = payload ? variantForPayload(payload, false) : null;
   const record = canonicalForLanguage(data?.state, data?.state?.activeMode || translationCacheKey(settings.chatMode || 'full'));
   const unwrapped = text.replace(/^["“「『«]|["”」』»]$/g, '').trim();
-  const pair = unwrapped.match(/^(.+?)\s+\[([^\]\n]+)\]$/);
-  if (pair && record && String(record.source || '').includes(pair[1].trim())
-    && bilingualTranslationCandidates(record).has(bilingualVisibleKey(pair[2]))) {
-    split = { text:pair[1].trim(), meaning:pair[2].trim() };
+  const candidates = record ? bilingualTranslationCandidates(record) : null;
+  const pair = record ? pdBilingualBracketMatches(unwrapped).find(match => match.end === unwrapped.length
+    && /\s/.test(unwrapped[match.index - 1] || '') && String(record.source || '').includes(unwrapped.slice(0,match.index).trim())
+    && candidates.has(bilingualVisibleKey(match.body))) : null;
+  if (pair) {
+    split = { text:unwrapped.slice(0,pair.index).trim(), meaning:pair.body.trim() };
   } else if (!record && cacheLanguageKey(data?.state?.activeMode || '') === 'ko') {
     split = splitBilingual(text);
   }
@@ -8981,7 +9077,7 @@ function pdOwnsDisplay(extra) {
     return !!picked.text && displayTranslationText(picked.text, picked.key || key) === extra.display_text;
   } catch { return false; }
 }
-function pdSetDisplay(extra, value) {
+function pdSetDisplay(extra, value, bracketStyle = 'square') {
   const text = String(value ?? '');
   if (!text) return pdClearDisplay(extra);
   if (typeof extra.display_text === 'string' && extra.display_text && !pdOwnsDisplay(extra)) {
@@ -8989,6 +9085,8 @@ function pdSetDisplay(extra, value) {
   }
   extra.display_text = text;
   extra.phraseDeskDisplayHash = pdDisplayStamp(text);
+  if (bracketStyle === 'curly' || bracketStyle === 'round') extra.phraseDeskBracketStyle = bracketStyle;
+  else delete extra.phraseDeskBracketStyle;
 }
 function pdClearDisplay(extra) {
   if (!extra) return false;
@@ -8998,6 +9096,7 @@ function pdClearDisplay(extra) {
     else delete extra.display_text;
   }
   delete extra.phraseDeskDisplayHash;
+  delete extra.phraseDeskBracketStyle;
   delete extra.phraseDeskPreviousDisplayText;
   return owned;
 }

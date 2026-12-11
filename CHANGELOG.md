@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.53
+
+- Choose square brackets, curly braces or parentheses for bilingual translation display. Existing canonical translations can be re-displayed without another API request; original source and protected formatting stay unchanged.
+
 ## 1.6.50
 
 - Open debug logs in a native SillyTavern popup instead of expanding the settings panel.

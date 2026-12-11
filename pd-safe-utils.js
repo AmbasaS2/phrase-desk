@@ -49,7 +49,7 @@ function unwrapBilingualSelection(value = '') {
 export function splitBilingualSelection(value = '') {
   const original = compactWhitespace(value);
   const unwrapped = unwrapBilingualSelection(original).text;
-  const match = unwrapped.match(/^(.+?)\s*[\[（(]([^\]\)）\r\n]{1,220})[\]）)]$/);
+  const match = unwrapped.match(/^(.+?)\s*\[([^\]\r\n]{1,220})\]$/) || unwrapped.match(/^(.+?)\s*\(([^)\r\n]{1,220})\)$/) || unwrapped.match(/^(.+?)\s*（([^）\r\n]{1,220})）$/) || unwrapped.match(/^(.+?)\s*\{([^}\r\n]{1,220})\}$/);
   const english = compactWhitespace(match?.[1] || '');
   const korean = compactWhitespace(match?.[2] || '');
   if (!match || !LATIN_TEXT_RE.test(english) || !/[가-힣]/.test(korean)) {

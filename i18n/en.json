@@ -378,5 +378,9 @@
   "phraseDesk.1b05d6d9": "The translation response contains extreme repetition not present in the source. The current display is unchanged. Try translating again with a different connection profile.",
   "phraseDesk.e0369e2f": "Reasoning block translation",
   "phraseDesk.f3fb04b1": "Off by default. When enabled, message translation also translates the reasoning block using the selected engine. This may increase token usage.",
-  "phraseDesk.6823689e": "Reasoning block translation failed. The message translation is preserved."
+  "phraseDesk.6823689e": "Reasoning block translation failed. The message translation is preserved.",
+  "phraseDesk.51c3c2fd": "Bilingual translation brackets",
+  "phraseDesk.5c4d1ff5": "Square brackets [ ]",
+  "phraseDesk.cc029f7a": "Curly braces { }",
+  "phraseDesk.20afcecc": "Parentheses ( )"
 }

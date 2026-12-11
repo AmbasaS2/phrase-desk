@@ -378,5 +378,9 @@
   "phraseDesk.1b05d6d9": "La traducción contiene una repetición anormal que no aparece en el original. Se conserva la visualización actual. Vuelve a traducir con otro perfil de conexión.",
   "phraseDesk.e0369e2f": "Traducción del bloque de razonamiento",
   "phraseDesk.f3fb04b1": "Desactivada por defecto. Al activarla, también se traduce el bloque de razonamiento con el motor seleccionado. Puede aumentar el uso de tokens.",
-  "phraseDesk.6823689e": "No se pudo traducir el bloque de razonamiento. Se conserva la traducción del mensaje."
+  "phraseDesk.6823689e": "No se pudo traducir el bloque de razonamiento. Se conserva la traducción del mensaje.",
+  "phraseDesk.51c3c2fd": "Delimitadores de traducción bilingüe",
+  "phraseDesk.5c4d1ff5": "Corchetes [ ]",
+  "phraseDesk.cc029f7a": "Llaves { }",
+  "phraseDesk.20afcecc": "Paréntesis ( )"
 }

@@ -19,7 +19,7 @@ https://github.com/AmbasaS2/phrase-desk
 ## English
 
 - Translate RP messages and switch between original and translated text.
-- Study with bilingual text, blurred meanings and numbered notes.
+- Study with bilingual text, selectable brackets ([ ], { }, ( )), blurred meanings and numbered notes.
 - Translate and correct your input before sending.
 - Collect expressions in the Phrase Notebook and practice with quizzes and AI answer exercises.
 
@@ -30,7 +30,7 @@ Choose your translation engine, languages and display mode in the extension sett
 ## 한국어
 
 - RP 메시지 번역 및 원문과 번역문 전환
-- 원문·번역 병기, 뜻 블러, 주석
+- 원문·번역 병기, 괄호 선택([ ], { }, ( )), 뜻 블러, 주석
 - 입력창 번역과 보내기 전 입력 교정
 - 표현 노트, 쪽지 시험 및 AI 답변 연습
 

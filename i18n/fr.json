@@ -378,5 +378,9 @@
   "phraseDesk.1b05d6d9": "La traduction contient une répétition anormale absente du texte source. L’affichage actuel est conservé. Réessayez avec un autre profil de connexion.",
   "phraseDesk.e0369e2f": "Traduction du bloc de raisonnement",
   "phraseDesk.f3fb04b1": "Désactivée par défaut. Lorsqu’elle est activée, la traduction d’un message traduit aussi le bloc de raisonnement avec le moteur choisi. La consommation de jetons peut augmenter.",
-  "phraseDesk.6823689e": "La traduction du bloc de raisonnement a échoué. La traduction du message est conservée."
+  "phraseDesk.6823689e": "La traduction du bloc de raisonnement a échoué. La traduction du message est conservée.",
+  "phraseDesk.51c3c2fd": "Délimiteurs de traduction bilingue",
+  "phraseDesk.5c4d1ff5": "Crochets [ ]",
+  "phraseDesk.cc029f7a": "Accolades { }",
+  "phraseDesk.20afcecc": "Parenthèses ( )"
 }

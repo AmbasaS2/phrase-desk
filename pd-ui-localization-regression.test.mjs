@@ -9,7 +9,7 @@ const catalogs = Object.fromEntries(locales.map(lang => [lang, JSON.parse(readFi
 const placeholders = value => [...value.matchAll(/\$\{\d+\}/g)].map(match => match[0]).sort();
 const structure = value => [...value.matchAll(/<[^>]+>/g)].map(match => match[0].replace(/placeholder="[^"]*"/g,'placeholder=""'));
 const begin = source.indexOf('  const html = pdUi' + String.fromCharCode(96), source.indexOf('function setupSettingsPanel()'));
-const end = source.indexOf("\n  ($('#extensions_settings2')", begin);
+const end = source.indexOf("\n  ($('#extensions_settings').length ? $('#extensions_settings') : $('#extensions_settings2')).append(html);", begin);
 assert.ok(begin >= 0 && end > begin);
 function renderSettings(ui, t) {
   return new Function('pdUi','pdT','esc','DISPLAY_NAME','opts','languageSelectOptions','settings','char','currentPrompt','SHOW_DEBUG','debugText',
