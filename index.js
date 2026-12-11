@@ -55,7 +55,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.53";
+const PD_VERSION = "1.6.54";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -5953,7 +5953,7 @@ function setTextArea(el, value) {
 // Group the existing basic translation controls without recreating any fields.
 function setupBasicTranslationSettingsGroup() {
   const first = document.getElementById('pd-translation-engine')?.closest('.pd-setting-row');
-  const last = document.querySelector('#phrase-desk-settings #pd-target-custom');
+  const last = document.getElementById('pd-chat-max-tokens')?.closest('.pd-setting-row');
   if (!first || !last || first.parentElement !== last.parentElement || first.closest('.pd-basic-translation-group')) return;
   const rows = [];
   for (let row = first; row; row = row.nextElementSibling) {
@@ -6713,9 +6713,10 @@ function setupSettingsPanel() {
     $('<option>', { value:'curly', text:pdT('중괄호 { }') }),
     $('<option>', { value:'round', text:pdT('소괄호 ( )') })
   );
-  $('<div>', { class:'pd-setting-row' }).append(
+  const bilingualRow = $('#pd-chat-mode').closest('.pd-setting-row').removeClass('pd-two').addClass('pd-three');
+  $('<div>').append(
     $('<label>', { for:'pd-bilingual-bracket', text:pdT('병기 번역 괄호') }), bracketSelect
-  ).insertAfter($('#pd-chat-mode').closest('.pd-setting-row'));
+  ).appendTo(bilingualRow);
   bracketSelect.val(settings.bilingualBracket).on('change', function(){
     if (messageBusy || chatTranslateBusy) { this.value = settings.bilingualBracket; return; }
     const next = ['square','curly','round'].includes(this.value) ? this.value : 'square';
@@ -6730,12 +6731,13 @@ function setupSettingsPanel() {
   const engineHelp = translationRow.children('.pd-setting-help');
   engineHelp.appendTo(translationRow.children('div').first());
   translationRow.removeClass('pd-two').insertBefore($('#pd-profile').closest('.pd-setting-row'));
+  const languageHelp = $('#pd-target-custom').next('.pd-setting-help').addClass('pd-language-help');
   const tokenHelp = $('<div>', { class:'pd-setting-help', text:pdT('모델의 출력 한도를 넘어서면 번역 요청이 실패할 수 있습니다.') });
   $('<div>', { class:'pd-setting-row pd-translation-token-field' }).append(
     $('<label>', { for:'pd-chat-max-tokens', text:pdT('채팅 번역 최대 출력 토큰') }),
     $('<input>', { id:'pd-chat-max-tokens', class:'text_pole', type:'number', min:256, max:32768, step:1, inputmode:'numeric' }),
     tokenHelp
-  ).insertAfter($('#pd-chat-mode').closest('.pd-setting-row'));
+  ).insertAfter(languageHelp);
   // Insert the opt-in setting once, using the existing inline-help UI.
   const reasoningRow = $(`<div id="pd-reasoning-setting"><div class="pd-inline-help-heading"><label class="pd-checkline"><input id="pd-translate-reasoning" type="checkbox"> <span>${esc(pdT('추론 블록 번역'))}</span></label><button type="button" class="pd-inline-help-toggle" aria-label="${esc(pdT('추론 블록 번역'))}" aria-controls="pd-reasoning-help" aria-expanded="false">ⓘ</button></div><div id="pd-reasoning-help" class="pd-inline-help-body" hidden>${esc(pdT('기본값은 꺼짐입니다. 켜면 메시지 번역 시 추론 블록도 선택한 엔진으로 번역하며 토큰 사용량이 늘어날 수 있습니다.'))}</div></div>`).appendTo($('#pd-show-input-aa').closest('.pd-option-row'));
   bindInlineSettingsHelp(reasoningRow);
@@ -6747,7 +6749,6 @@ function setupSettingsPanel() {
     pdRefreshMountedReasoning();
   });
   pdSetReasoningOpenHook(settings.translateReasoning);
-  const languageHelp = $('#pd-target-custom').next('.pd-setting-help').addClass('pd-language-help');
   $('#pd-target-language').closest('.pd-setting-row').addClass('pd-language-pair');
   setupBasicInlineHelp('pd-translation-engine', engineHelp, 'pd-engine-help');
   setupBasicInlineHelp('pd-chat-max-tokens', tokenHelp, 'pd-token-help');

@@ -100,7 +100,13 @@ console.log('Phrase Desk UI spacing regression checks passed.');
 
 const setup = indexSource.slice(indexSource.indexOf('function setupSettingsPanel()'), indexSource.indexOf('function setupLanguageControls()'));
 assert.match(setup, /translationRow\.removeClass\('pd-two'\)\.insertBefore\(\$\('#pd-profile'\)\.closest\('\.pd-setting-row'\)\)/);
-assert.match(setup, /\.insertAfter\(\$\('#pd-chat-mode'\)\.closest\('\.pd-setting-row'\)\)/);
+assert.match(setup, /const bilingualRow = \$\('#pd-chat-mode'\)\.closest\('\.pd-setting-row'\)\.removeClass\('pd-two'\)\.addClass\('pd-three'\)/);
+assert.match(setup, /\$\('<div>'\)\.append\([\s\S]*?id:'pd-bilingual-bracket'|id:'pd-bilingual-bracket'/);
+assert.match(setup, /bracketSelect\s*\)\.appendTo\(bilingualRow\)/);
+assert.match(setup, /const languageHelp = \$\('#pd-target-custom'\)\.next\('\.pd-setting-help'\)/);
+assert.match(setup, /tokenHelp\s*\)\.insertAfter\(languageHelp\)/);
+assert.match(cssSource, /\.pd-three\s*\{[^}]*flex-wrap:wrap !important/);
+assert.match(cssSource, /\.pd-three > div\s*\{[^}]*flex:1 1 120px !important/);
 for (const field of ['pd-translation-engine', 'pd-chat-max-tokens', 'pd-target-language']) {
   assert.ok(setup.includes("setupBasicInlineHelp('" + field + "'"));
 }
@@ -165,7 +171,7 @@ callbacks.pointerdown.call(aa,{button:0,originalEvent:{pointerType:'touch',isPri
 assert.equal(timers,4,'ignore secondary buttons and non-primary touch');
 assert.match(indexSource,/pdStudyLongPressedButtons\.delete\(study\) && e\.originalEvent\?\.detail > 0\) return;/,'hold must suppress the subsequent preview click');
 
-assert.match(indexSource, /const last = document\.querySelector\('#phrase-desk-settings #pd-target-custom'\)/);
+assert.match(indexSource, /const last = document\.getElementById\('pd-chat-max-tokens'\)\?\.closest\('\.pd-setting-row'\)/);
 const inlineHelp = indexSource.slice(indexSource.indexOf('function setupBasicInlineHelp('), indexSource.indexOf('function setupInputTranslationPromptLibrary('));
 assert.match(inlineHelp, /heading\.append\(label, button\);\s*help\.insertBefore\(input\);/);
 assert.match(setup, /\$\('#pd-target-language'\)\.closest\('\.pd-setting-row'\)\.addClass\('pd-language-pair'\)/);

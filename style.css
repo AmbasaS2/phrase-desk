@@ -35,6 +35,9 @@
 
 #phrase-desk-settings .pd-setting-row { margin-bottom: 8px !important; }
 #phrase-desk-settings .pd-two { display:grid !important; grid-template-columns: 1fr 1fr !important; gap:8px !important; }
+/* Keep the three bilingual controls together; wrap only when the panel is narrow. */
+#phrase-desk-settings .pd-three { display:flex !important; flex-wrap:wrap !important; align-items:flex-end !important; gap:7px !important; }
+#phrase-desk-settings .pd-three > div { flex:1 1 120px !important; min-width:0 !important; }
 #phrase-desk-settings label { display:block !important; margin:0 0 4px !important; font-size:12px !important; font-weight:600 !important; opacity:.76 !important; line-height:1.35 !important; }
 #phrase-desk-settings label small { opacity:.62 !important; font-weight:500 !important; margin-left:4px !important; }
 /* Keep only grid sizing; SillyTavern/theme owns form-control appearance. */

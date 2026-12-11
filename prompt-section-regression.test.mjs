@@ -75,7 +75,7 @@ test('basic translation disclosure starts expanded on every page load without sa
     const first = {parentElement:parent,nextElementSibling:middle,closest:()=>null,before(){}};
     const nodes = [];
     const document = {
-      getElementById:()=>({closest:()=>first}),
+      getElementById:id=>({closest:()=>id==='pd-chat-max-tokens'?last:first}),
       querySelector:()=>last,
       createElement(tag) {
         const node={tag,children:[],attrs:{},append(...items){this.children.push(...items);},

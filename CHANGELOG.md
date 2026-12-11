@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.54
+
+- Group chat translation mode, bilingual style and brackets on one responsive row, and move the maximum output token field below the language controls. No translation or cache behavior changes.
+
 ## 1.6.53
 
 - Choose square brackets, curly braces or parentheses for bilingual translation display. Existing canonical translations can be re-displayed without another API request; original source and protected formatting stay unchanged.
