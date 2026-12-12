@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.57
+
+- Improve Korean translation of dialogue that switches languages and preserve fractional quantities in their original units. Retranslate a message to apply the updated built-in style to a saved translation.
+
 ## 1.6.56
 
 - Rework the built-in Korean chat style around the relationship between the actual speaker and listener. Read earlier translations as wording hints, leaving character rules and the protected output format intact.

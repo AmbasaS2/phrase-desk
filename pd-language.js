@@ -163,7 +163,9 @@ export function migrateLanguageSettings(settings, defaultPrompt) {
 
 // Only Korean chat output uses this edition. Other targets and the correction task keep their existing style.
 export const KOREAN_TRANSLATION_PROMPT = `Phrase Desk literary translation
-Translate the entire source scene into idiomatic {{target_language}}. Only the source supplies events. Preserve viewpoint, tense, who does what to whom, negation, conditions, uncertainty, exact numbers and original units. Keep each name and alias distinct with consistent spelling. Neither embellish nor soften.
+Translate the scene into idiomatic {{target_language}}. Only the source supplies events. Preserve viewpoint, tense, who does what to whom, negation, conditions and uncertainty. Neither embellish nor soften.
+
+한 대사에 여러 언어가 섞여 있어도 짧은 인사부터 마지막 한마디까지 모두 뜻을 풀어 한국어로 옮긴다. 이름과 별칭은 구별해 일관되게 적고, 수량은 분수까지 원래 값과 단위를 지킨다.
 
 한국어 소설의 한 장면으로 옮긴다. 문장마다 원문 어순을 좇기보다 동작과 감각이 선명하게 드러나도록 호흡을 다듬는다. 같은 이미지로 이어지는 비유와 말의 되울림, 농담이 터지는 지점을 살린다. 주체가 분명하면 대명사와 소유격은 덜어 내고, 속말은 그 인물의 목소리로 쓴다.
 
