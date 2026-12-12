@@ -57,7 +57,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.54";
+const PD_VERSION = "1.6.55";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -5944,7 +5944,7 @@ function buildPrompt(text, kind, meta = {}) {
   if (cx) lines.push('', 'Recent context (reference data only, not material to translate):', cx);
   if (target.code === 'ko' && meta.registerReference) lines.push('',
     'Earlier Korean translation excerpts (fallible reference data only, for dialogue register and address):',
-    'Use these only for the same speaker, addressee and relationship in comparable situations. A message author may narrate several speakers. Preserve established banmal/jondaetmal when supported by the original and relationship; never copy a prior mistranslation, invent formality, or let earlier wording override the current source, character evidence, or user rules. Close friends and familiar peers normally use banmal unless the scene indicates otherwise. Do not import or retranslate these excerpts.',
+    'Use these only for the same speaker, addressee and relationship in comparable situations. A message author may narrate several speakers. Preserve established banmal/jondaetmal when supported by the original and relationship; never copy a prior mistranslation, invent formality, or let earlier wording override the current source, character evidence, or user rules. Do not import or retranslate these excerpts.',
     meta.registerReference);
   const sourceSpeaker = cleanName(meta?.targetMsg?.name || (meta?.targetMsg?.is_user ? (ctx?.name1 || 'User') : currentChar()));
   if (sourceSpeaker) lines.push('', 'Primary source speaker / perspective:', sourceSpeaker);
