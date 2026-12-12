@@ -74,6 +74,8 @@ const chat = Array.from({length: 18}, (_, idx) => ({
   extra: { display_text: '<div style="height:' + (210 + idx % 3 * 60) + 'px">translated ' + idx + '</div>' },
 }));
 const pdOriginalPreviews = new Map();
+const pdReasoningViews = new WeakMap();
+const settings = {translateReasoning:false};
 const pdBilingualDecorationJobs = new Map();
 const scope = {chat};
 const pdCaptureChatWork = () => scope;
@@ -107,7 +109,13 @@ const readingFraction = mes => {
 const sameReading = (mes, fraction) => Math.abs(readingFraction(mes) - fraction) * mes.querySelector('.mes_text > div').getBoundingClientRect().height <= 2;
 const atBottom = () => Math.abs(chatEl.scrollHeight - chatEl.clientHeight - chatEl.scrollTop) <= 2;
 `;
-      const originalHelpers = source.slice(source.indexOf('function pdRefreshOriginalPreviewButton('), start);
+      const extract = name => {
+        const at=source.indexOf('function '+name+'(');
+        const end=source.indexOf('\n}',at);
+        assert.ok(at>=0&&end>at,name);
+        return source.slice(at,end+2);
+      };
+      const originalHelpers = extract('pdSyncReasoningDisplay')+'\n'+extract('pdApplyReasoningDisplay')+'\n'+source.slice(source.indexOf('function pdRefreshOriginalPreviewButton('), start);
       const scenario = String.raw`
 try {
   chatEl.scrollTop = anchor.offsetTop - chatEl.offsetTop + 32;
