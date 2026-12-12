@@ -40,8 +40,9 @@ test('chat prompt keeps original references and adds only recent matched Korean 
   const prompt = api.buildPrompt('New message.', 'canonical', {...meta,recentContext:original,registerReference});
   assert.ok(prompt.includes(original));
   assert.ok(prompt.includes(registerReference));
-  assert.match(prompt, /never copy a prior mistranslation/);
-  assert.match(prompt, /current source, character evidence, or user rules/);
+  assert.match(prompt, /not evidence of intimacy or status/);
+  assert.match(prompt, /Infer the relationship from the original scene/);
+  assert.equal(prompt.split(registerReference).length, 2);
   assert.equal(JSON.stringify(api.context.chat), before);
 });
 
@@ -101,14 +102,13 @@ test('default Korean dialogue rules work even when no previous translation exist
   const api = loadPhraseDesk();
   const source = 'Andrew turned to his friend Claude. "What if she does not come back?"';
   const prompt = api.buildPrompt(source, 'canonical', {recentContext:'',voiceReference:'',registerReference:''});
-  assert.match(prompt, /actual speaker and addressee of each utterance/);
-  assert.match(prompt, /familiar peers normally use banmal/);
-  assert.match(prompt, /do not assume that every student is a close friend/);
-  assert.match(prompt, /do not automatically extend politeness toward a stranger/);
-  assert.match(prompt, /fear, embarrassment or emotional intensity alone do not require Korean honorific endings/);
-  assert.match(prompt, /안 돌아오면 어떡해\?/);
-  assert.match(prompt, /natural and consistent within an utterance/);
-  assert.doesNotMatch(prompt, /Earlier Korean translation excerpts/);
+  assert.match(prompt, /화자와 청자/);
+  assert.match(prompt, /허물없는 친구끼리는 반말/);
+  assert.match(prompt, /초면에는 자연스러운 해요체/);
+  assert.match(prompt, /위계와 둘만의 관례/);
+  assert.match(prompt, /상대가 바뀌면 다시 판단/);
+  assert.match(prompt, /Message author \(may narrate other speakers\)/);
+  assert.doesNotMatch(prompt, /Earlier wording|Primary source speaker|안 돌아오면/);
   assert.ok(prompt.includes(source));
 });
 
@@ -120,5 +120,96 @@ test('custom style and explicit character preferences are not silently replaced'
   }});
   const prompt = api.buildPrompt('Hello.', 'canonical', {recentContext:'',voiceReference:'',registerReference:''});
   assert.ok(prompt.startsWith('CUSTOM STYLE: use polite dialogue.'));
-  assert.doesNotMatch(prompt, /familiar peers normally use banmal/);
+  assert.doesNotMatch(prompt, /허물없는 친구끼리는|한국어 소설의/);
+  const withCache = api.buildPrompt('Hello.', 'canonical', {registerReference:'cached sample'});
+  assert.match(withCache, /never copy a prior mistranslation/);
+  assert.match(withCache, /cached sample/);
+});
+
+test('one chat request uses the selected style, toggles stay local and retranslation uses the original', async () => {
+  const api = loadPhraseDesk({seed:{profile:'test', targetLanguage:'ko', chatMode:'ko', chatMaxTokens:10000}});
+  const source = '"All right."\n\nHe smiled.';
+  const msg = {name:'Lou', mes:source, extra:{}};
+  const prior = cached(api, '"Ready?"', '준비됐어?');
+  api.context.chat = [prior, msg];
+  api.context.chatId = 'fixture';
+  const requests = [];
+  api.context.ConnectionManagerRequestService = {
+    async sendRequest(profile, messages, budget) {
+      requests.push({profile, messages, budget});
+      return {content:'"[u1]알았어.[/u1]"\n\n[u2]그가 웃었다.[/u2]'};
+    },
+  };
+  const payload = {idx:1, msg, source:'Lou'};
+  for (const reason of ['translated', 'hidden', 'cached']) {
+    assert.equal((await api.translateMessagePayload(payload, false)).reason, reason);
+    assert.equal(requests.length, 1);
+    assert.equal(msg.mes, source);
+  }
+  assert.equal(msg.extra.display_text, '"알았어."\n\n그가 웃었다.');
+  assert.equal((await api.translateMessagePayload(payload, true)).reason, 'translated');
+  assert.equal(requests.length, 2);
+  assert.equal(msg.mes, source);
+  for (const [i, {profile, messages, budget}] of requests.entries()) {
+    assert.equal(profile, 'test');
+    assert.equal(budget, 10000);
+    assert.equal(messages.length, 1);
+    const [{role, content}] = messages;
+    assert.equal(role, 'user');
+    const style = api.globalPrompt().replace('{{target_language}}', 'Korean');
+    assert.equal(content.split(style).length, 2);
+    assert.ok(content.indexOf('준비됐어?') < content.indexOf(style));
+    assert.ok(content.indexOf(style) < content.indexOf('Phrase Desk mandatory output contract:'));
+    assert.equal(content.includes('Fresh retranslation:'), i === 1);
+    assert.equal(content.split('준비됐어?').length, 2);
+    assert.doesNotMatch(content, /알았어|그가 웃었다/);
+    assert.ok(content.endsWith('<source_text>\n"[u1]All right.[/u1]"\n\n[u2]He smiled.[/u2]\n</source_text>'));
+  }
+});
+
+test('only the Korean output default changes with target, keeping user text and format rules separate', () => {
+  const api = loadPhraseDesk({seed:{targetLanguage:'ko'}});
+  const meta = {registerReference:'준비됐어?', canonicalUnitCount:1};
+  const before = JSON.stringify(api.settings);
+  const korean = api.buildPrompt('Hello.', 'canonical', meta);
+  assert.ok(api.globalPrompt().length < 1200);
+  assert.doesNotMatch(api.globalPrompt(), /PDU|PD_FMT/);
+  assert.equal(JSON.stringify(api.settings), before);
+  for (const code of ['ja','fr','es','en']) {
+    api.settings.targetLanguage = code;
+    const prompt = api.buildPrompt('Hello.', 'canonical', meta);
+    assert.doesNotMatch(prompt, /준비됐어|허물없는 친구끼리는|한국어 소설의/);
+    assert.match(prompt, /PD_FMT/);
+  }
+  api.settings.targetLanguage = 'ko';
+  api.settings.activeTranslationPresetId = 'custom-1';
+  api.settings.translationPresets = [{id:'custom-1', name:'My style', text:'Write {{target_language}}.'}];
+  const custom = api.buildPrompt('Hello.', 'canonical', meta);
+  assert.ok(custom.startsWith('Write Korean.'));
+  const contract = 'Phrase Desk mandatory output contract:';
+  assert.equal(custom.slice(custom.indexOf(contract)), korean.slice(korean.indexOf(contract)));
+});
+
+test('a wrong cached voice cannot become an instruction or displace a character rule', () => {
+  const api = loadPhraseDesk({seed:{targetLanguage:'ko'}});
+  const prior = cached(api, '"Good morning."', '좋은 아침이야.');
+  const msg = {name:'Narrator', mes:'"Have we met?"'};
+  api.context.chat = [prior, msg];
+  api.settings.characterPrompts = {[api.currentChar()]:'Use mutual polite speech.'};
+  const meta = {targetIndex:1, targetMsg:msg, canonicalUnitCount:1};
+  const rows = [];
+  meta.recentContext = api.contextLines(meta, rows);
+  meta.registerReference = api.previousRegisterReference(rows);
+  const prompt = api.buildPrompt(msg.mes, 'canonical', meta);
+  const order = ['Good morning.', 'not evidence of intimacy or status', '좋은 아침이야.',
+    'Message author (may narrate other speakers):', 'Phrase Desk literary translation',
+    'Use mutual polite speech.', 'Phrase Desk mandatory output contract:', '<source_text>'];
+  let previous = -1;
+  for (const key of order) {
+    const pos = prompt.indexOf(key);
+    assert.ok(pos > previous, key);
+    previous = pos;
+  }
+  assert.equal(prompt.split('좋은 아침이야.').length, 2);
+  assert.ok(prompt.endsWith('<source_text>\n' + msg.mes + '\n</source_text>'));
 });

@@ -11,6 +11,7 @@ import {
 } from './pd-prompt-presets.js';
 
 const functions = {
+  builtinTranslationPrompt: () => DEFAULT_TRANSLATION_PROMPT,
   BUILTIN_TRANSLATION_PROMPT_ID, translationPromptPresets, activeTranslationPromptId,
   selectedTranslationPrompt, chooseTranslationPrompt, addTranslationPrompt,
   renameTranslationPrompt, saveTranslationPrompt, deleteTranslationPrompt,

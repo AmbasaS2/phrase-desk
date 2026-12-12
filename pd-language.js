@@ -161,6 +161,14 @@ export function migrateLanguageSettings(settings, defaultPrompt) {
   return changed;
 }
 
+// Only Korean chat output uses this edition. Other targets and the correction task keep their existing style.
+export const KOREAN_TRANSLATION_PROMPT = `Phrase Desk literary translation
+Translate the entire source scene into idiomatic {{target_language}}. Only the source supplies events. Preserve viewpoint, tense, who does what to whom, negation, conditions, uncertainty, exact numbers and original units. Keep each name and alias distinct with consistent spelling. Neither embellish nor soften.
+
+한국어 소설의 한 장면으로 옮긴다. 문장마다 원문 어순을 좇기보다 동작과 감각이 선명하게 드러나도록 호흡을 다듬는다. 같은 이미지로 이어지는 비유와 말의 되울림, 농담이 터지는 지점을 살린다. 주체가 분명하면 대명사와 소유격은 덜어 내고, 속말은 그 인물의 목소리로 쓴다.
+
+대사를 쓰기 전에 앞뒤 행동과 응답에서 화자와 청자를 짚는다. 말투는 둘이 지금까지 실제로 맺은 관계를 따른다. 이제 서로를 알아가는 사이라면 호감이나 편한 영어 표현만으로 말을 놓지 않는다. 초면에는 자연스러운 해요체, 허물없는 친구끼리는 반말을 기본으로 하되 위계와 둘만의 관례를 존중한다. 상대가 바뀌면 다시 판단하고, 같은 상대에게는 의도적인 전환이 없는 한 호칭과 높임을 끝까지 맞춘다. 말버릇과 머뭇거림, 채 끝내지 못한 말도 입에 붙게 살린다.`;
+
 export const DEFAULT_TRANSLATION_PROMPT = `Phrase Desk literary translation
 
 Authority

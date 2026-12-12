@@ -2,7 +2,7 @@ import { slothDebug, mountSlothDebugPanel, copySlothDebugText } from './slothDeb
 import * as stI18n from '../../../../scripts/i18n.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../scripts/popup.js';
 import {
-  LANGUAGES, DEFAULT_TRANSLATION_PROMPT, DEFAULT_INPUT_TRANSLATION_PROMPT, normalizeLanguageCode, languageName,
+  LANGUAGES, KOREAN_TRANSLATION_PROMPT, DEFAULT_TRANSLATION_PROMPT, DEFAULT_INPUT_TRANSLATION_PROMPT, normalizeLanguageCode, languageName,
   resolveLanguage, textLanguageStats, sourceNeedsTargetScript, languageScriptPattern,
   languageUsesUnspacedWords, phraseTokens, phraseOccurrenceCount, noteLanguages,
   noteMatchesLanguages, cacheLanguageKey, stripCacheLanguage, migrateLanguageSettings,
@@ -57,7 +57,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.55";
+const PD_VERSION = "1.6.56";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -229,7 +229,7 @@ function refreshPromptSaveStatuses() {
   if (globalField) {
     const viewedId = String(document.querySelector('#pd-preset-select')?.value || activeTranslationPromptId(settings));
     const stored = viewedId === BUILTIN_TRANSLATION_PROMPT_ID
-      ? DEFAULT_TRANSLATION_PROMPT
+      ? builtinTranslationPrompt()
       : String(translationPromptPresets(settings).find(item => item.id === viewedId)?.text ?? '');
     const dirty = viewedId !== activeTranslationPromptId(settings) || globalField.value !== stored;
     setPromptStatus('global', dirty ? 'unsaved'
@@ -1101,7 +1101,7 @@ function newNoteLanguageFields() {
   return { language:study.key, languageName:study.name, meaningLanguage:target.key, meaningLanguageName:target.name };
 }
 function preparedTranslationInstructions(target = targetLanguage()) {
-  return globalPrompt().replaceAll('{{target_language}}', target.name);
+  return globalPrompt(target).replaceAll('{{target_language}}', target.name);
 }
 function learningInstruction(text = '') {
   // Apply only to code-authored instructions, never source logs, notes, or answers.
@@ -1156,7 +1156,12 @@ function rememberCanonicalLanguage(state, record) {
   state.canonical = cloneCanonicalRecord(record);
 }
 
-function globalPrompt() { return selectedTranslationPrompt(settings, DEFAULT_TRANSLATION_PROMPT); }
+function builtinTranslationPrompt(target = targetLanguage()) {
+  return target.code === 'ko' ? KOREAN_TRANSLATION_PROMPT : DEFAULT_TRANSLATION_PROMPT;
+}
+function globalPrompt(target = targetLanguage()) {
+  return selectedTranslationPrompt(settings, builtinTranslationPrompt(target));
+}
 function promptNameFromStoredKey(key = '') {
   const raw = String(key || '');
   if (!raw) return '';
@@ -5936,18 +5941,31 @@ function shouldShowCachedMessageTranslation(root, key, state) {
 
 function buildPrompt(text, kind, meta = {}) {
   const target = targetLanguage();
-  const lines = [preparedTranslationInstructions(target)];
+  const koreanDefault = target.code === 'ko' && activeTranslationPromptId(settings) === BUILTIN_TRANSLATION_PROMPT_ID;
+  const style = preparedTranslationInstructions(target);
+  // Read the scene before interpreting relationships. Other targets and
+  // custom prompts retain their original order, including an empty style.
+  const lines = koreanDefault ? [] : [style];
   const cp = currentPrompt().trim();
   const voiceRef = meta.voiceReference ?? currentCharacterVoiceReference();
   if (voiceRef) lines.push('', 'Current character reference (names, relationships, voice, and terminology; reference data only):', voiceRef);
   const cx = meta.recentContext ?? contextLines(meta);
   if (cx) lines.push('', 'Recent context (reference data only, not material to translate):', cx);
-  if (target.code === 'ko' && meta.registerReference) lines.push('',
+  // The author is metadata, not a speaker attribution.
+  if (koreanDefault && meta.registerReference) lines.push('',
+    'Earlier wording may help with names and terms. It is not evidence of intimacy or status. Infer the relationship from the original scene.',
+    meta.registerReference);
+  else if (target.code === 'ko' && meta.registerReference) lines.push('',
     'Earlier Korean translation excerpts (fallible reference data only, for dialogue register and address):',
     'Use these only for the same speaker, addressee and relationship in comparable situations. A message author may narrate several speakers. Preserve established banmal/jondaetmal when supported by the original and relationship; never copy a prior mistranslation, invent formality, or let earlier wording override the current source, character evidence, or user rules. Do not import or retranslate these excerpts.',
     meta.registerReference);
   const sourceSpeaker = cleanName(meta?.targetMsg?.name || (meta?.targetMsg?.is_user ? (ctx?.name1 || 'User') : currentChar()));
-  if (sourceSpeaker) lines.push('', 'Primary source speaker / perspective:', sourceSpeaker);
+  if (sourceSpeaker) lines.push('', koreanDefault ? 'Message author (may narrate other speakers):' : 'Primary source speaker / perspective:', sourceSpeaker);
+  if (koreanDefault) {
+    if (lines[0] === '') lines.shift();
+    if (lines.length) lines.push('');
+    lines.push(style);
+  }
   if (cp) lines.push('', 'Required user-defined character translation rules (not reference data; override general style and conflicting reference terminology):', 'Preserve distinct source names and aliases; apply explicit mappings only in their stated sense.', cp);
   if (meta?.freshRetranslation) lines.push('', 'Fresh retranslation: translate directly from the preserved source using the current instructions and references.');
   // Technical rules are always appended once and cannot be removed through the
@@ -6551,7 +6569,7 @@ function setupTranslationPromptLibrary() {
   let viewedId = activeTranslationPromptId(settings);
   const savedEntry = id => translationPromptPresets(settings).find(item => item.id === id);
   const savedBody = id => id === BUILTIN_TRANSLATION_PROMPT_ID
-    ? DEFAULT_TRANSLATION_PROMPT : String(savedEntry(id)?.text ?? '');
+    ? builtinTranslationPrompt() : String(savedEntry(id)?.text ?? '');
   const changedText = () => String(editor.val() ?? '') !== savedBody(viewedId);
   const pendingChanges = () => changedText() || viewedId !== activeTranslationPromptId(settings);
   const snapshot = () => ({
@@ -6645,8 +6663,8 @@ function setupTranslationPromptLibrary() {
     if (!pendingChanges()) return;
     const before = snapshot();
     if (viewedId !== BUILTIN_TRANSLATION_PROMPT_ID
-      && !saveTranslationPrompt(settings, viewedId, String(editor.val() ?? ''), DEFAULT_TRANSLATION_PROMPT)) return;
-    if (!chooseTranslationPrompt(settings, viewedId, DEFAULT_TRANSLATION_PROMPT)) {
+      && !saveTranslationPrompt(settings, viewedId, String(editor.val() ?? ''), builtinTranslationPrompt())) return;
+    if (!chooseTranslationPrompt(settings, viewedId, builtinTranslationPrompt())) {
       Object.assign(settings, before);
       return;
     }
@@ -6658,7 +6676,7 @@ function setupTranslationPromptLibrary() {
     const previousViewId = viewedId;
     showNameModal(name => {
       const before = snapshot();
-      const entry = addTranslationPrompt(settings, name, body, DEFAULT_TRANSLATION_PROMPT);
+      const entry = addTranslationPrompt(settings, name, body, builtinTranslationPrompt());
       if (!entry) {
         toast(pdT('프롬프트를 만들 수 없습니다.'), 'warn');
         return;
@@ -6691,7 +6709,7 @@ function setupTranslationPromptLibrary() {
     if (!item) return;
     showDecision('프롬프트 삭제', '선택한 커스텀 프롬프트를 삭제할까요?', () => {
       const before = snapshot();
-      if (!deleteTranslationPrompt(settings, id, DEFAULT_TRANSLATION_PROMPT)) return;
+      if (!deleteTranslationPrompt(settings, id, builtinTranslationPrompt())) return;
       viewedId = activeTranslationPromptId(settings);
       if (persist(before, id)) refresh();
     }, '삭제');
@@ -6702,7 +6720,7 @@ function setupTranslationPromptLibrary() {
       return;
     }
     const json = exportTranslationPromptJSON(
-      settings, viewedId, DEFAULT_TRANSLATION_PROMPT, pdT('출력 번역 기본 프롬프트'));
+      settings, viewedId, builtinTranslationPrompt(), pdT('출력 번역 기본 프롬프트'));
     if (!json) return;
     try {
       const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
@@ -6736,7 +6754,7 @@ function setupTranslationPromptLibrary() {
     const importNow = () => {
       const before = snapshot();
       const name = uniqueTranslationPromptName(settings, record.name, pdT('가져온 프롬프트'));
-      const entry = name && addTranslationPrompt(settings, name, record.text, DEFAULT_TRANSLATION_PROMPT);
+      const entry = name && addTranslationPrompt(settings, name, record.text, builtinTranslationPrompt());
       if (!entry) return toast(pdT('프롬프트를 가져오지 못했습니다.'), 'error');
       viewedId = entry.id;
       if (persist(before, previousViewId, previousBody)) { refresh(); toast(pdT('프롬프트를 가져왔습니다.'), 'success'); }
@@ -6923,6 +6941,9 @@ function setupLanguageControls() {
         value = code;
       }
       settings[key] = value;
+      if (oldTarget !== targetLanguage().key && $('#pd-preset-select').val() === BUILTIN_TRANSLATION_PROMPT_ID) {
+        $('#pd-global-prompt').val(builtinTranslationPrompt());
+      }
       inputSession = null;
       refresh();
       saveSettings(true);
@@ -7163,7 +7184,8 @@ function shouldOfferInputCorrection(text = '') {
 
 function buildInputCorrectionPrompt(text = '') {
   const cp = currentPrompt().trim();
-  const gp = preparedTranslationInstructions(studyLanguage()).trim();
+  const gp = selectedTranslationPrompt(settings, DEFAULT_TRANSLATION_PROMPT)
+    .replaceAll('{{target_language}}', studyLanguage().name).trim();
   const lines = [
     learningInstruction('Phrase Desk English input correction task:'),
     '',
