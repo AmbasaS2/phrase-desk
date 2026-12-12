@@ -96,3 +96,29 @@ test('only speech units from quoted passages are used, and reference length stay
   });
   assert.ok(api.previousRegisterReference(repeated).length <= 720);
 });
+
+test('default Korean dialogue rules work even when no previous translation exists', () => {
+  const api = loadPhraseDesk();
+  const source = 'Andrew turned to his friend Claude. "What if she does not come back?"';
+  const prompt = api.buildPrompt(source, 'canonical', {recentContext:'',voiceReference:'',registerReference:''});
+  assert.match(prompt, /actual speaker and addressee of each utterance/);
+  assert.match(prompt, /familiar peers normally use banmal/);
+  assert.match(prompt, /do not assume that every student is a close friend/);
+  assert.match(prompt, /do not automatically extend politeness toward a stranger/);
+  assert.match(prompt, /fear, embarrassment or emotional intensity alone do not require Korean honorific endings/);
+  assert.match(prompt, /안 돌아오면 어떡해\?/);
+  assert.match(prompt, /natural and consistent within an utterance/);
+  assert.doesNotMatch(prompt, /Earlier Korean translation excerpts/);
+  assert.ok(prompt.includes(source));
+});
+
+test('custom style and explicit character preferences are not silently replaced', () => {
+  const api = loadPhraseDesk({seed:{
+    translationPresetVersion:1,
+    activeTranslationPresetId:'custom-1',
+    translationPresets:[{id:'custom-1',name:'Custom',text:'CUSTOM STYLE: use polite dialogue.'}],
+  }});
+  const prompt = api.buildPrompt('Hello.', 'canonical', {recentContext:'',voiceReference:'',registerReference:''});
+  assert.ok(prompt.startsWith('CUSTOM STYLE: use polite dialogue.'));
+  assert.doesNotMatch(prompt, /familiar peers normally use banmal/);
+});
