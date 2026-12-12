@@ -9401,11 +9401,9 @@ function bindPhraseDeskViewportPlacement() {
 }
 
 async function openSaveModal(p={}) {
-  if (!await ensureLearningStorageReady()) return;
   if (p.mes && !selectionPayloadStillCurrent(p)) return;
-  if (!ensureLearningWritable()) return;
   const withExplanation = !!(p.fromExplanation || p.explanation || p.grammar || p.alternatives);
-  showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>표현 저장</h3><div class="pd-language-fields"><label>표현 언어<select id="pd-save-language">${noteLanguageOptions(studyLanguage().key, studyLanguage().name)}</select></label><label>뜻·해설 언어<select id="pd-save-meaning-language">${noteLanguageOptions(targetLanguage().key, targetLanguage().name)}</select></label></div><label>표현</label><textarea id="pd-save-text" rows="2">${esc(p.text||'')}</textarea><label>뜻</label><input id="pd-save-meaning" value="${esc(p.meaning||'')}" placeholder="나중에 AI 교정으로 채울 수 있습니다."><label>문맥</label><textarea id="pd-save-context" rows="3">${esc(p.context||'')}</textarea><label>태그 쉼표로 구분</label><input id="pd-save-tags" placeholder="직접 태그를 입력해주세요."><label>메모</label><textarea id="pd-save-memo" rows="3"></textarea><div class="pd-submit-actions"><button id="pd-save-note" class="pd-primary">저장</button></div>`);
+  const backdrop=showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>표현 저장</h3><div class="pd-language-fields"><label>표현 언어<select id="pd-save-language">${noteLanguageOptions(studyLanguage().key, studyLanguage().name)}</select></label><label>뜻·해설 언어<select id="pd-save-meaning-language">${noteLanguageOptions(targetLanguage().key, targetLanguage().name)}</select></label></div><label>표현</label><textarea id="pd-save-text" rows="2">${esc(p.text||'')}</textarea><label>뜻</label><input id="pd-save-meaning" value="${esc(p.meaning||'')}" placeholder="나중에 AI 교정으로 채울 수 있습니다."><label>문맥</label><textarea id="pd-save-context" rows="3">${esc(p.context||'')}</textarea><label>태그 쉼표로 구분</label><input id="pd-save-tags" placeholder="직접 태그를 입력해주세요."><label>메모</label><textarea id="pd-save-memo" rows="3"></textarea><div class="pd-submit-actions"><button id="pd-save-note" class="pd-primary">저장</button></div>`);
   if (withExplanation) {
     const review = $(`<section class="pd-save-ai-review">
       <h4>${esc(pdT('AI 해설'))}</h4>
@@ -9419,7 +9417,13 @@ async function openSaveModal(p={}) {
     </section>`);
     review.insertBefore($('#pd-save-note').closest('.pd-submit-actions'));
   }
-  $('#pd-save-note').on('click',()=>{ const text=norm($('#pd-save-text').val()); if(!text) return toast(pdT('표현을 입력해주세요.'),'warn'); const tags=($('#pd-save-tags').val()||'').split(',').map(norm).filter(Boolean); addNote({ text, language:$('#pd-save-language').val(), meaningLanguage:$('#pd-save-meaning-language').val(), meaning:$('#pd-save-meaning').val(), context:$('#pd-save-context').val(), memo:$('#pd-save-memo').val(), tags, source:p.source||'', explanation:withExplanation ? $('#pd-save-explanation').val() : p.explanation||'', grammar:withExplanation ? $('#pd-save-grammar').val() : p.grammar||'', alternatives:withExplanation ? $('#pd-save-alternatives').val() : p.alternatives||'' }); closeModals(); renderNotebook(); toast(pdT('저장했습니다.'),'success'); });
+  const work=pdCaptureModalWork(!!p.mes);
+  const save=backdrop.find('#pd-save-note');
+  save.prop('disabled',true);
+  if(!await ensureLearningStorageReady()||!pdModalWorkCurrent(work)||!backdrop[0]?.isConnected||
+      (p.mes&&!selectionPayloadStillCurrent(p))||!ensureLearningWritable())return;
+  save.prop('disabled',false);
+  save.on('click',()=>{ if(!pdModalWorkCurrent(work)||!ensureLearningWritable()||(p.mes&&!selectionPayloadStillCurrent(p)))return; const text=norm($('#pd-save-text').val()); if(!text) return toast(pdT('표현을 입력해주세요.'),'warn'); const tags=($('#pd-save-tags').val()||'').split(',').map(norm).filter(Boolean); addNote({ text, language:$('#pd-save-language').val(), meaningLanguage:$('#pd-save-meaning-language').val(), meaning:$('#pd-save-meaning').val(), context:$('#pd-save-context').val(), memo:$('#pd-save-memo').val(), tags, source:p.source||'', explanation:withExplanation ? $('#pd-save-explanation').val() : p.explanation||'', grammar:withExplanation ? $('#pd-save-grammar').val() : p.grammar||'', alternatives:withExplanation ? $('#pd-save-alternatives').val() : p.alternatives||'' }); closeModals(); renderNotebook(); toast(pdT('저장했습니다.'),'success'); });
 }
 
 function openEditNoteModal(id) {
@@ -9477,9 +9481,8 @@ function setNotebookMenu(open, restoreFocus = false) {
   return true;
 }
 async function openNotebook() {
-  const request = ++notebookOpenRequest;
-  if (!await ensureLearningStorageReady() || request !== notebookOpenRequest) return;
   if (document.getElementById('pd-notebook-title')) return;
+  const request = ++notebookOpenRequest;
   const labels = notebookStatusLabels();
   const filters = Object.entries(labels);
   const html = `<div class="pd-popover pd-notebook" role="dialog" aria-labelledby="pd-notebook-title">
@@ -9538,6 +9541,21 @@ async function openNotebook() {
   bindPhraseDeskViewportPlacement();
   placePhraseDeskPopover();
   $('[data-close-pop]').on('click',()=>closePhraseDesk());
+  const notebook=document.getElementById('pd-notebook-title')?.closest('.pd-notebook');
+  const body=notebook.querySelector('.pd-body'),actionsHeader=notebook.querySelector('.pd-head-actions');
+  const busyControls=[...actionsHeader.querySelectorAll('button:not([data-close-pop])')];
+  body.inert=true;
+  busyControls.forEach(button=>button.disabled=true);
+  const status=document.getElementById('pd-notebook-count');
+  status.textContent=pdT('불러오는 중…');
+  // First use may migrate verified learning data. Keep this read/write gate,
+  // but never make the notebook window or its close button wait for it.
+  if (!await ensureLearningStorageReady() || request !== notebookOpenRequest || !notebook.isConnected) {
+    if(request===notebookOpenRequest&&notebook.isConnected)closePhraseDesk();
+    return;
+  }
+  body.inert=false;
+  busyControls.forEach(button=>button.disabled=false);
   $('#pd-gear').on('click',openManageModal);
   $('#pd-notebook-menu-button').on('click', () => setNotebookMenu(document.getElementById('pd-notebook-menu').hidden));
   const actions = {
@@ -10783,18 +10801,43 @@ function openQuizHistory(){
   const quizHistory = settings.quizHistory.filter(h => activeStudyNote(h));
   const practiceHistory = (settings.practiceHistory || []).filter(h => activeStudyNote(h));
   const hidden = new Set(settings.hiddenWrongNotes || []);
-  const wrongs = quizHistory.flatMap(h => (h.results||[]).map((r,i)=>Object.assign({time:h.time, historyId:h.id, wrongKey:wrongNoteKey(h.id, i)}, r)).filter(r=>!r.ok && !hidden.has(r.wrongKey))).slice(0,30);
+  const wrongs=[];
+  for(const h of quizHistory){
+    const results=h.results||[];
+    for(let i=0;i<results.length&&wrongs.length<30;i++){
+      const r=results[i];
+      if(r.ok)continue;
+      const wrong=Object.assign({time:h.time,historyId:h.id,wrongKey:wrongNoteKey(h.id,i)},r);
+      if(!hidden.has(wrong.wrongKey))wrongs.push(wrong);
+    }
+    if(wrongs.length===30)break;
+  }
   const wrongIds = Array.from(new Set(wrongs.map(r => String(r.id || '')).filter(Boolean)));
   const wrongHtml = wrongs.length
     ? pdUi`<h4>오답노트</h4><button id="pd-review-wrongs" class="pd-primary">오답 표현 다시 풀기 (${wrongIds.length})</button><div class="pd-wrong-list">${wrongs.map(r=>pdUi`<div class="pd-history-item bad" data-wrong-key="${esc(r.wrongKey)}"><div class="pd-history-top"><b>${esc(r.prompt||'')}</b><button class="pd-wrong-del" type="button" title="오답노트에서 삭제">삭제</button></div><small>내 답: ${esc(r.picked||'-')}</small><br><small>정답: ${esc(r.answer||'-')}</small><br><small>${esc(r.time||'')}</small></div>`).join('')}</div>`
     : pdUi`<h4>오답노트</h4><p class="pd-muted-line">아직 오답노트가 없습니다.</p>`;
   const historyHtml = quizHistory.length
-    ? quizHistory.map(h=>pdUi`<details class="pd-row pd-history-record" data-history-id="${esc(h.id)}"><summary><span><b>${esc(h.time)}</b><small>${esc(h.title || pdT('쪽지 시험'))}${h.stage ? pdUi` · ${esc(difficultyLabel(h.stage))} 단계` : ''} · ${h.correct}/${h.total}</small></span><button class="pd-history-del" type="button" title="시험 기록 삭제" aria-label="시험 기록 삭제">🗑</button></summary>${(h.results||[]).map(r=>`<div class="pd-history-item ${r.ok?'ok':'bad'}">${r.ok?'○':'×'} ${esc(r.prompt||'')}<br>${r.ok ? pdUi`<small>정답: ${esc(r.answer || r.picked || '-')}</small>` : pdUi`<small>내 답: ${esc(r.picked||'-')}</small><br><small>정답: ${esc(r.answer||'-')}</small>`}</div>`).join('')}</details>`).join('')
+    ? quizHistory.map(h=>pdUi`<details class="pd-row pd-history-record" data-history-id="${esc(h.id)}"><summary><span><b>${esc(h.time)}</b><small>${esc(h.title || pdT('쪽지 시험'))}${h.stage ? pdUi` · ${esc(difficultyLabel(h.stage))} 단계` : ''} · ${h.correct}/${h.total}</small></span><button class="pd-history-del" type="button" title="시험 기록 삭제" aria-label="시험 기록 삭제">🗑</button></summary><div data-pd-history-body></div></details>`).join('')
     : pdT('<p>아직 쪽지 시험 기록이 없습니다.</p>');
   const practiceHtml = practiceHistory.length
-    ? practiceHistory.slice(0,30).map(p=>pdUi`<details class="pd-row pd-practice-record" data-practice-id="${esc(p.id)}"><summary><span><b>${esc(p.time||'')}</b><small>${esc(p.perfect ? pdT('완벽') : p.usedTarget === false ? pdT('목표 표현 미사용') : pdT('교정'))}</small></span><button class="pd-practice-del" type="button" title="연습 기록 삭제" aria-label="연습 기록 삭제">🗑</button></summary><div class="pd-history-item ${p.perfect?'ok':'bad'}"><b>${esc(p.target||'')}</b><br><small>${esc(p.char||currentChar())}의 질문: ${esc(p.questionEn||'')}</small><br><small>${esc(p.questionKo||'')}</small><br>${p.perfect ? pdUi`<small>답변: ${esc(p.answer || p.corrected || '-')}</small>` : pdUi`<small>내 답: ${esc(p.answer||'-')}</small><br><small>교정: ${esc(p.corrected||'-')}</small>`}${p.characterReplyEn ? pdUi`<br><small>${esc(p.char||currentChar())}의 답변: ${esc(p.characterReplyEn)} ${p.characterReplyKo ? `[${esc(p.characterReplyKo)}]` : ''}</small>` : ''}</div></details>`).join('')
+    ? practiceHistory.slice(0,30).map(p=>pdUi`<details class="pd-row pd-practice-record" data-practice-id="${esc(p.id)}"><summary><span><b>${esc(p.time||'')}</b><small>${esc(p.perfect ? pdT('완벽') : p.usedTarget === false ? pdT('목표 표현 미사용') : pdT('교정'))}</small></span><button class="pd-practice-del" type="button" title="연습 기록 삭제" aria-label="연습 기록 삭제">🗑</button></summary><div data-pd-history-body></div></details>`).join('')
     : pdT('<p>아직 AI 답변 연습 기록이 없습니다.</p>');
   showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>이전 학습지</h3>${wrongHtml}<h4>쪽지 시험 기록</h4>${historyHtml}<h4>AI 답변 연습 기록</h4>${practiceHtml}`);
+  const quizById=new Map(quizHistory.map(h=>[String(h.id),h]));
+  const practiceById=new Map(practiceHistory.slice(0,30).map(p=>[String(p.id),p]));
+  for(const detail of document.querySelectorAll('.pd-modal-backdrop .pd-history-record,.pd-modal-backdrop .pd-practice-record')){
+    const render=()=>{
+      if(!detail.open)return;
+      const target=detail.querySelector('[data-pd-history-body]');
+      if(!target||target.dataset.ready)return;
+      const h=quizById.get(detail.dataset.historyId),p=practiceById.get(detail.dataset.practiceId);
+      if(h)target.innerHTML=(h.results||[]).map(r=>`<div class="pd-history-item ${r.ok?'ok':'bad'}">${r.ok?'○':'×'} ${esc(r.prompt||'')}<br>${r.ok ? pdUi`<small>정답: ${esc(r.answer || r.picked || '-')}</small>` : pdUi`<small>내 답: ${esc(r.picked||'-')}</small><br><small>정답: ${esc(r.answer||'-')}</small>`}</div>`).join('');
+      else if(p)target.innerHTML=pdUi`<div class="pd-history-item ${p.perfect?'ok':'bad'}"><b>${esc(p.target||'')}</b><br><small>${esc(p.char||currentChar())}의 질문: ${esc(p.questionEn||'')}</small><br><small>${esc(p.questionKo||'')}</small><br>${p.perfect ? pdUi`<small>답변: ${esc(p.answer || p.corrected || '-')}</small>` : pdUi`<small>내 답: ${esc(p.answer||'-')}</small><br><small>교정: ${esc(p.corrected||'-')}</small>`}${p.characterReplyEn ? pdUi`<br><small>${esc(p.char||currentChar())}의 답변: ${esc(p.characterReplyEn)} ${p.characterReplyKo ? `[${esc(p.characterReplyKo)}]` : ''}</small>` : ''}</div>`;
+      target.dataset.ready='true';
+      detail.removeEventListener('toggle',render);
+    };
+    detail.addEventListener('toggle',render);
+  }
   $('#pd-review-wrongs').on('click', () => openQuiz({ focusIds:wrongIds, title:pdT('오답 집중 복습') }));
   $('.pd-wrong-del').on('click', function(e){
     e.preventDefault();
