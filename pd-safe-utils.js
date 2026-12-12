@@ -247,6 +247,90 @@ export async function applySettingsPatchAtomicallyAsync(target, patch, commit, r
   return keys;
 }
 
+// Storage aliases are private to extra.phraseDesk. Keep the public
+// original_mes, phraseDeskOriginal, display_text and native swipe data intact.
+function storedVariant(root, key) {
+  return typeof key === 'string' && root?.variants && Object.hasOwn(root.variants, key)
+    ? root.variants[key] : null;
+}
+
+export function phraseStoreOriginal(root) {
+  return root && Object.hasOwn(root, 'original') ? root.original
+    : storedVariant(root, root?.pdOriginalVariant)?.original;
+}
+
+export function phraseStoreTranslations(root) {
+  return root && Object.hasOwn(root, 'translations') ? root.translations
+    : storedVariant(root, root?.pdTranslationsVariant)?.translations;
+}
+
+function sameStoredTranslations(left, right) {
+  if (!plainRecord(left) || !plainRecord(right)) return false;
+  const keys = Object.keys(left);
+  return keys.length === Object.keys(right).length && keys.every(key =>
+    typeof left[key] === 'string' && Object.hasOwn(right, key) && left[key] === right[key]);
+}
+
+// Run at the existing translation commit, on its already-owned copy. Each
+// swipe snapshot stays self-contained because ST can replace extra on a swipe.
+export function compactPhraseStore(root) {
+  const active = storedVariant(root, root?.activeKey);
+  if (active && Object.hasOwn(root, 'original') && typeof root.original === 'string'
+      && root.original.length >= 32 && root.original === active.original) {
+    root.pdOriginalVariant = root.activeKey;
+    delete root.original;
+  }
+  if (active && Object.hasOwn(root, 'translations') &&
+      Object.keys(root.translations || {}).length && sameStoredTranslations(root.translations, active.translations)) {
+    root.pdTranslationsVariant = root.activeKey;
+    delete root.translations;
+  }
+  for (const variant of Object.values(root?.variants || {})) {
+    if (!plainRecord(variant)) continue;
+    for (const record of [variant.canonical, ...Object.values(variant.canonicals || {})]) {
+      if (!plainRecord(record)) continue;
+      if (Object.prototype.propertyIsEnumerable.call(record, 'source') &&
+          typeof record.source === 'string' && record.source.length >= 32 && record.source === variant.original) {
+        record.pdSharedSource = true;
+        delete record.source;
+      }
+      if (Object.prototype.propertyIsEnumerable.call(record, 'fallbackKorean') &&
+          typeof record.fallbackKorean === 'string' && record.fallbackKorean.length >= 32 &&
+          record.fallbackKorean === record.plainKorean) {
+        record.pdSharedFallback = true;
+        delete record.fallbackKorean;
+      }
+    }
+  }
+  return root;
+}
+
+export function openStoredCanonicalRecord(record, original) {
+  if (!plainRecord(record)) return record;
+  // Only the selected canonical record is opened. Hidden fields are omitted
+  // by both JSON serialization and ST's swipe cloning.
+  if (record.pdSharedSource === true && !Object.hasOwn(record, 'source') && typeof original === 'string') {
+    Object.defineProperty(record, 'source', { value: original, configurable: true });
+  }
+  if (record.pdSharedFallback === true && !Object.hasOwn(record, 'fallbackKorean') && typeof record.plainKorean === 'string') {
+    Object.defineProperty(record, 'fallbackKorean', { value: record.plainKorean, configurable: true });
+  }
+  return record;
+}
+
+// A colliding or edited source must never change what an older canonical
+// record meant. Restore the old source before changing its owner.
+export function detachStoredCanonicalSources(state) {
+  for (const record of [state?.canonical, ...Object.values(state?.canonicals || {})]) {
+    if (!plainRecord(record) || record.pdSharedSource !== true) continue;
+    openStoredCanonicalRecord(record, state.original);
+    if (typeof record.source === 'string') {
+      Object.defineProperty(record, 'source', { value: record.source, enumerable: true, writable: true, configurable: true });
+    }
+    delete record.pdSharedSource;
+  }
+}
+
 export function phraseDeskCacheMatchesSource(extra = {}, canonicalSource = '', hashText = stableTextHash) {
   if (!plainRecord(extra) || !compactWhitespace(canonicalSource) || typeof hashText !== 'function') return false;
   const hashSource = value => String(hashText(String(value || '').replace(/\r\n/g, '\n')) || '');
@@ -260,7 +344,7 @@ export function phraseDeskCacheMatchesSource(extra = {}, canonicalSource = '', h
     if (typeof source === 'string' && source.trim()) hashes.add(hashSource(source));
   };
   add(active?.originalHash, active?.original);
-  add(root.originalHash, root.original);
+  add(root.originalHash, phraseStoreOriginal(root));
   add('', extra.original_mes);
   add('', extra.phraseDeskOriginal);
   return hashes.has(sourceHash);
