@@ -5495,8 +5495,8 @@ function pdRunBilingualDecoration(job) {
   const extra = job.msg.extra;
   let bracketDisplayChanged = false;
   if (record && kind !== 'none' && shouldDecorateBilingualTranslation(kind)
-      && pdButtonHasSavedTranslation(job.msg) && pdOwnsDisplay(extra)
-      && (extra.phraseDeskBracketStyle || 'square') !== settings.bilingualBracket) {
+      && (extra?.phraseDeskBracketStyle || 'square') !== settings.bilingualBracket
+      && pdButtonHasSavedTranslation(job.msg) && pdOwnsDisplay(extra)) {
     const storedStyle = extra.phraseDeskBracketStyle || 'square';
     // Only replace a proven Phrase Desk projection, not other display content.
     const previous = displayTranslationText(renderCanonicalTranslation(record, kind, storedStyle), kind);
@@ -5509,6 +5509,13 @@ function pdRunBilingualDecoration(job) {
       } else if (settings.bilingualBracket === 'square') delete extra.phraseDeskBracketStyle;
       else extra.phraseDeskBracketStyle = settings.bilingualBracket;
     }
+  }
+  // A canonical display already contains the chosen brackets. With neither
+  // optional effect enabled, there is nothing to reconstruct in its DOM.
+  // Legacy displays still need their original bracket-conversion path.
+  if (record && kind !== 'none' && !settings.bilingualBlur && !settings.bilingualNotes
+      && (extra?.phraseDeskBracketStyle || 'square') === settings.bilingualBracket) {
+    return bracketDisplayChanged;
   }
   const allowed = kind === 'none' ? new Set() : record ? bilingualTranslationCandidates(record) : null;
   if (!decorateBilingualTranslationDom(el, kind, allowed)) return bracketDisplayChanged;
@@ -5758,10 +5765,16 @@ function pdRefreshBilingualBrackets() {
 function schedulePhraseDeskRenderDecoration(payload, reason = 'render') {
   if (settings.translateReasoning && payload?.msg && payload.mes) pdSyncReasoningDisplay(payload.mes, payload.msg, payload.idx);
   if (!payload?.msg || (!settings.bilingualBlur && !settings.bilingualNotes && settings.bilingualBracket === 'square' && !payload.msg.extra?.phraseDeskBracketStyle)) return;
-  if (!pdButtonHasSavedTranslation(payload.msg)) return;
-  const store = payload.msg.extra.phraseDesk;
+  const extra = payload.msg.extra;
+  const store = extra?.phraseDesk;
+  if (!store) return;
   const state = store.variants?.[store.activeKey] || store;
-  scheduleBilingualDomDecoration(payload, state.activeMode || translationCacheKey(settings.chatMode || 'full'));
+  const kind = state.activeMode || translationCacheKey(settings.chatMode || 'full');
+  if (!settings.bilingualBlur && !settings.bilingualNotes
+      && (extra.phraseDeskBracketStyle || 'square') === settings.bilingualBracket
+      && canonicalForLanguage(state, kind)) return;
+  if (!pdButtonHasSavedTranslation(payload.msg)) return;
+  scheduleBilingualDomDecoration(payload, kind);
 }
 function pdDecorateMountedTranslation(mes) {
   if (!settings.translateReasoning && !settings.bilingualBlur && !settings.bilingualNotes && !settings.bilingualBracketCustomized) return;
@@ -5773,7 +5786,7 @@ function pdDecorateMountedTranslation(mes) {
   if (!/^\d+$/.test(String(raw ?? ''))) return;
   const idx = Number(raw);
   const msg = liveContext()?.chat?.[idx];
-  if (msg && (settings.translateReasoning || settings.bilingualBlur || settings.bilingualNotes || settings.bilingualBracket !== 'square' || msg.extra?.phraseDeskBracketStyle)) schedulePhraseDeskRenderDecoration({ mes, msg, idx });
+  if (msg) schedulePhraseDeskRenderDecoration({ mes, msg, idx });
 }
 
 function translationCacheKey(kind) {
