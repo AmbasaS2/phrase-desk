@@ -4155,9 +4155,9 @@ function requireTranslationReady() {
   if (settings.translationEngine === 'google') return true;
   return requireProfile();
 }
-function promptContextSourceFromMsg(msg) {
+function promptContextSourceFromMsg(msg, rawSource = undefined) {
   if (!msg) return '';
-  const body = messageSourceText(pdCurrentRawMessageSource(msg), null);
+  const body = messageSourceText(rawSource ?? pdCurrentRawMessageSource(msg), null);
   return norm(body);
 }
 function clipReferenceText(value, budget) {
@@ -4212,7 +4212,7 @@ function currentCharacterVoiceReference() {
     ? field.body.slice(0, caps[i]).trimEnd()
     : clipReferenceText(field.body, caps[i]))).join('\n\n');
 }
-function contextLines(meta = {}) {
+function contextLines(meta = {}, registerRows = null) {
   const live = liveContext();
   const chat = Array.isArray(live?.chat) ? live.chat : (Array.isArray(ctx?.chat) ? ctx.chat : []);
   let end = chat.length;
@@ -4244,8 +4244,12 @@ function contextLines(meta = {}) {
   for (let i = Math.max(0, end - CONTEXT_COUNT); i < end; i++) {
     const m = chat[i]; if (!m?.mes) continue;
     const who = m.is_user ? (live?.name1 || ctx?.name1 || 'User') : noteSource(null, m);
-    const source = promptContextSourceFromMsg(m);
-    if (source) rows.push({ i, who, body:source, user:!!m.is_user });
+    const rawSource = registerRows ? pdCurrentRawMessageSource(m) : undefined;
+    const source = promptContextSourceFromMsg(m, rawSource);
+    if (source) {
+      rows.push({ i, who, body:source, user:!!m.is_user });
+      if (registerRows && rawSource) registerRows.push({ msg:m, who, source:rawSource });
+    }
   }
   const joined = rows.map(row => row.who + ': ' + row.body).join('\n');
   const limit = 2400;
@@ -4276,6 +4280,55 @@ function contextLines(meta = {}) {
   take(latestUser);
   for (let i = rows.length - 1; i >= 0; i--) take(rows[i]);
   return cleanContextForPrompt([...chosen].sort((a, b) => a[0] - b[0]).map(([, line]) => line).join('\n'));
+}
+// Use only already-loaded, source-matched, complete Korean AI translations.
+// Previous wording is fallible register evidence, never a second source of story facts.
+function previousRegisterReference(rows = [], target = targetLanguage()) {
+  if (target.code !== 'ko') return '';
+  const limit = 720;
+  const samples = [];
+  let remaining = limit;
+  for (let i = rows.length - 1; i >= 0 && remaining > 80; i--) {
+    const row = rows[i];
+    const source = String(row.source || '').replace(/\r\n/g, '\n');
+    if (!source) continue;
+    const root = row.msg?.extra?.phraseDesk;
+    if (!root) continue;
+    const sourceHash = hash(source);
+    const variant = root.variants?.[sourceHash];
+    const state = variant?.original === source ? variant
+      : !variant && phraseStoreOriginal(root) === source ? root : null;
+    if (!state) continue;
+    const record = String(state.canonical?.targetLanguage || '') === target.key
+      ? state.canonical : state.canonicals?.[target.key];
+    if (!record || record.schema !== 1 || record.complete !== true || record.partial === true
+      || record.engine !== 'profile' || record.targetLanguage !== target.key
+      || record.sourceHash !== sourceHash || !Array.isArray(record.units)) continue;
+    const recordSource = record.source ?? (record.pdSharedSource === true ? source : '');
+    if (recordSource !== source) continue;
+    // Prefer quoted speech. A short unquoted message may itself be dialogue.
+    const hasQuotes = Array.isArray(record.groups?.quote) && record.groups.quote.length > 0;
+    if (!hasQuotes && (source.length > 300 || looksLikeStructuralHtml(source) || source.includes('```'))) continue;
+    const messageSamples = [];
+    for (let j = record.units.length - 1; j >= 0 && messageSamples.length < 2 && remaining > 80; j--) {
+      const unit = record.units[j];
+      if (!unit || unit.info || (hasQuotes && (!Number.isInteger(unit.quoteId) || unit.quoteId < 0))
+        || !Number.isSafeInteger(unit.start) || !Number.isSafeInteger(unit.end)
+        || unit.start < 0 || unit.end <= unit.start || unit.end > source.length
+        || unit.sourceText !== source.slice(unit.start, unit.end)
+        || typeof unit.ko !== 'string' || !/[가-힣]/.test(unit.ko)) continue;
+      const original = clipReferenceText(norm(cleanContextForPrompt(unit.sourceText, Infinity)), 110);
+      const translated = clipReferenceText(norm(cleanContextForPrompt(unit.ko, Infinity)), 140);
+      if (!original || !translated) continue;
+      const sample = 'Message author: ' + clipReferenceText(norm(row.who), 40)
+        + '\nSource excerpt: ' + original + '\nEarlier translation: ' + translated;
+      if (sample.length + 2 > remaining) continue;
+      messageSamples.unshift(sample);
+      remaining -= sample.length + 2;
+    }
+    samples.unshift(...messageSamples);
+  }
+  return samples.join('\n\n');
 }
 function koreanKinshipTermsInText(value = '') {
   const out = [];
@@ -5889,6 +5942,10 @@ function buildPrompt(text, kind, meta = {}) {
   if (voiceRef) lines.push('', 'Current character reference (names, relationships, voice, and terminology; reference data only):', voiceRef);
   const cx = meta.recentContext ?? contextLines(meta);
   if (cx) lines.push('', 'Recent context (reference data only, not material to translate):', cx);
+  if (target.code === 'ko' && meta.registerReference) lines.push('',
+    'Earlier Korean translation excerpts (fallible reference data only, for dialogue register and address):',
+    'Use these only for the same speaker, addressee and relationship in comparable situations. A message author may narrate several speakers. Preserve established banmal/jondaetmal when supported by the original and relationship; never copy a prior mistranslation, invent formality, or let earlier wording override the current source, character evidence, or user rules. Close friends and familiar peers normally use banmal unless the scene indicates otherwise. Do not import or retranslate these excerpts.',
+    meta.registerReference);
   const sourceSpeaker = cleanName(meta?.targetMsg?.name || (meta?.targetMsg?.is_user ? (ctx?.name1 || 'User') : currentChar()));
   if (sourceSpeaker) lines.push('', 'Primary source speaker / perspective:', sourceSpeaker);
   if (cp) lines.push('', 'Required user-defined character translation rules (not reference data; override general style and conflicting reference terminology):', 'Preserve distinct source names and aliases; apply explicit mappings only in their stated sense.', cp);
@@ -8133,7 +8190,9 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       rawResult = await translateViaGoogleSimple(sourceForPrompt, googleTargetForKind(), controller?.signal || null);
     } else {
       promptMeta.voiceReference = currentCharacterVoiceReference();
-      promptMeta.recentContext = contextLines(promptMeta);
+      const registerRows = targetLanguage().code === 'ko' ? [] : null;
+      promptMeta.recentContext = contextLines(promptMeta, registerRows);
+      if (registerRows) promptMeta.registerReference = previousRegisterReference(registerRows);
       const aiChunks = splitCanonicalAIInput(canonicalPlan, settings.chatMaxTokens);
       if (aiChunks.length === 1) {
         // The normal path stays one request; no retry or extra model call is introduced.
