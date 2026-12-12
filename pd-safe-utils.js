@@ -289,17 +289,8 @@ export function compactPhraseStore(root) {
     if (!plainRecord(variant)) continue;
     for (const record of [variant.canonical, ...Object.values(variant.canonicals || {})]) {
       if (!plainRecord(record)) continue;
-      if (Object.prototype.propertyIsEnumerable.call(record, 'source') &&
-          typeof record.source === 'string' && record.source.length >= 32 && record.source === variant.original) {
-        record.pdSharedSource = true;
-        delete record.source;
-      }
-      if (Object.prototype.propertyIsEnumerable.call(record, 'fallbackKorean') &&
-          typeof record.fallbackKorean === 'string' && record.fallbackKorean.length >= 32 &&
-          record.fallbackKorean === record.plainKorean) {
-        record.pdSharedFallback = true;
-        delete record.fallbackKorean;
-      }
+      if (record.pdSharedSource === true) restoreStoredCanonicalField(record, 'source', 'pdSharedSource', variant.original);
+      if (record.pdSharedFallback === true) restoreStoredCanonicalField(record, 'fallbackKorean', 'pdSharedFallback', record.plainKorean);
     }
   }
   return root;
@@ -318,16 +309,23 @@ export function openStoredCanonicalRecord(record, original) {
   return record;
 }
 
+// Older readers validate these fields directly. Historical compact records can
+// still be read lazily, but the next translation commit writes explicit fields.
+function restoreStoredCanonicalField(record, field, alias, sharedValue) {
+  const value = Object.hasOwn(record, field) ? record[field] : sharedValue;
+  if (typeof value !== 'string') return;
+  Object.defineProperty(record, field, { value, enumerable: true, writable: true, configurable: true });
+  delete record[alias];
+}
+
 // A colliding or edited source must never change what an older canonical
 // record meant. Restore the old source before changing its owner.
 export function detachStoredCanonicalSources(state) {
   for (const record of [state?.canonical, ...Object.values(state?.canonicals || {})]) {
-    if (!plainRecord(record) || record.pdSharedSource !== true) continue;
-    openStoredCanonicalRecord(record, state.original);
-    if (typeof record.source === 'string') {
-      Object.defineProperty(record, 'source', { value: record.source, enumerable: true, writable: true, configurable: true });
+    if (plainRecord(record) && record.pdSharedSource === true) {
+      restoreStoredCanonicalField(record, 'source', 'pdSharedSource', state.original);
+      delete record.pdSharedSource;
     }
-    delete record.pdSharedSource;
   }
 }
 
