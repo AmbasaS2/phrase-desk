@@ -161,6 +161,15 @@ export function migrateLanguageSettings(settings, defaultPrompt) {
   return changed;
 }
 
+// Only Korean chat output uses this edition. Other targets and the correction task keep their existing style.
+export const KOREAN_TRANSLATION_PROMPT = `Phrase Desk literary translation
+Translate the whole scene into idiomatic {{target_language}}. Write the scene as a novelist would, with no commentary. Use only the source for events. Keep every detail, ambiguity, degree of force, condition, negation, quantity and unit. Preserve distinct names and aliases. Never add relationships or insults.
+Follow the viewpoint and tense. Recast clause order around the action and the punch line. Carry a metaphor through its related images. Keep echoes, deliberate fragments and unfinished thoughts. Give narration, inner speech and each speaking voice their own rhythm.
+
+For Korean:
+대사는 입에 붙는 구어로 쓴다. 앞뒤 행동과 대답을 따라 실제로 누가 누구에게 하는 말인지 짚고, 그 둘 사이의 평소 말투와 지금의 의도를 살린다. 친한 사이라면 보통 반말, 초면이나 윗사람에게는 보통 존댓말이지만 둘만의 관례와 의도적인 변화가 우선이다. 상대가 바뀔 때마다 호칭과 말끝을 맞춘다.
+영어의 주어를 일일이 옮기지 않는다. 누군지 분명하면 그, 그녀, 당신, 그의, 그녀의 같은 대명사는 생략한다. 인칭과 성별은 지시 대상을 구별할 단서다. 추상 명사와 긴 관형절을 동사로 풀어 장면이 눈앞에 보이게 쓴다.`;
+
 export const DEFAULT_TRANSLATION_PROMPT = `Phrase Desk literary translation
 
 Authority
