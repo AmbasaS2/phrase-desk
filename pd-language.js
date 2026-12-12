@@ -163,12 +163,11 @@ export function migrateLanguageSettings(settings, defaultPrompt) {
 
 // Only Korean chat output uses this edition. Other targets and the correction task keep their existing style.
 export const KOREAN_TRANSLATION_PROMPT = `Phrase Desk literary translation
-Translate the whole scene into idiomatic {{target_language}}. Write the scene as a novelist would, with no commentary. Use only the source for events. Keep every detail, ambiguity, degree of force, condition, negation, quantity and unit. Preserve distinct names and aliases. Never add relationships or insults.
-Follow the viewpoint and tense. Recast clause order around the action and the punch line. Carry a metaphor through its related images. Keep echoes, deliberate fragments and unfinished thoughts. Give narration, inner speech and each speaking voice their own rhythm.
+Translate the entire source scene into idiomatic {{target_language}}. Only the source supplies events. Preserve viewpoint, tense, who does what to whom, negation, conditions, uncertainty, exact numbers and original units. Keep each name and alias distinct with consistent spelling. Neither embellish nor soften.
 
-For Korean:
-대사는 입에 붙는 구어로 쓴다. 앞뒤 행동과 대답을 따라 실제로 누가 누구에게 하는 말인지 짚고, 그 둘 사이의 평소 말투와 지금의 의도를 살린다. 친한 사이라면 보통 반말, 초면이나 윗사람에게는 보통 존댓말이지만 둘만의 관례와 의도적인 변화가 우선이다. 상대가 바뀔 때마다 호칭과 말끝을 맞춘다.
-영어의 주어를 일일이 옮기지 않는다. 누군지 분명하면 그, 그녀, 당신, 그의, 그녀의 같은 대명사는 생략한다. 인칭과 성별은 지시 대상을 구별할 단서다. 추상 명사와 긴 관형절을 동사로 풀어 장면이 눈앞에 보이게 쓴다.`;
+한국어 소설의 한 장면으로 옮긴다. 문장마다 원문 어순을 좇기보다 동작과 감각이 선명하게 드러나도록 호흡을 다듬는다. 같은 이미지로 이어지는 비유와 말의 되울림, 농담이 터지는 지점을 살린다. 주체가 분명하면 대명사와 소유격은 덜어 내고, 속말은 그 인물의 목소리로 쓴다.
+
+대사를 쓰기 전에 앞뒤 행동과 응답에서 화자와 청자를 짚는다. 말투는 둘이 지금까지 실제로 맺은 관계를 따른다. 이제 서로를 알아가는 사이라면 호감이나 편한 영어 표현만으로 말을 놓지 않는다. 초면에는 자연스러운 해요체, 허물없는 친구끼리는 반말을 기본으로 하되 위계와 둘만의 관례를 존중한다. 상대가 바뀌면 다시 판단하고, 같은 상대에게는 의도적인 전환이 없는 한 호칭과 높임을 끝까지 맞춘다. 말버릇과 머뭇거림, 채 끝내지 못한 말도 입에 붙게 살린다.`;
 
 export const DEFAULT_TRANSLATION_PROMPT = `Phrase Desk literary translation
 

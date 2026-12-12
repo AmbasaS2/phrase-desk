@@ -57,7 +57,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.55";
+const PD_VERSION = "1.6.56";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -5941,16 +5941,19 @@ function shouldShowCachedMessageTranslation(root, key, state) {
 
 function buildPrompt(text, kind, meta = {}) {
   const target = targetLanguage();
-  const lines = [preparedTranslationInstructions(target)];
+  const koreanDefault = target.code === 'ko' && activeTranslationPromptId(settings) === BUILTIN_TRANSLATION_PROMPT_ID;
+  const style = preparedTranslationInstructions(target);
+  // Read the scene before interpreting relationships. Other targets and
+  // custom prompts retain their original order, including an empty style.
+  const lines = koreanDefault ? [] : [style];
   const cp = currentPrompt().trim();
   const voiceRef = meta.voiceReference ?? currentCharacterVoiceReference();
   if (voiceRef) lines.push('', 'Current character reference (names, relationships, voice, and terminology; reference data only):', voiceRef);
   const cx = meta.recentContext ?? contextLines(meta);
   if (cx) lines.push('', 'Recent context (reference data only, not material to translate):', cx);
-  // The author is metadata, not a speaker attribution. Keep custom requests intact.
-  const koreanDefault = target.code === 'ko' && activeTranslationPromptId(settings) === BUILTIN_TRANSLATION_PROMPT_ID;
+  // The author is metadata, not a speaker attribution.
   if (koreanDefault && meta.registerReference) lines.push('',
-    'Earlier translations (reference only). Use as hints for address only when the same speaker and listener fit the current scene. Source, relationships and user rules take priority.',
+    'Earlier wording may help with names and terms. It is not evidence of intimacy or status. Infer the relationship from the original scene.',
     meta.registerReference);
   else if (target.code === 'ko' && meta.registerReference) lines.push('',
     'Earlier Korean translation excerpts (fallible reference data only, for dialogue register and address):',
@@ -5958,6 +5961,11 @@ function buildPrompt(text, kind, meta = {}) {
     meta.registerReference);
   const sourceSpeaker = cleanName(meta?.targetMsg?.name || (meta?.targetMsg?.is_user ? (ctx?.name1 || 'User') : currentChar()));
   if (sourceSpeaker) lines.push('', koreanDefault ? 'Message author (may narrate other speakers):' : 'Primary source speaker / perspective:', sourceSpeaker);
+  if (koreanDefault) {
+    if (lines[0] === '') lines.shift();
+    if (lines.length) lines.push('');
+    lines.push(style);
+  }
   if (cp) lines.push('', 'Required user-defined character translation rules (not reference data; override general style and conflicting reference terminology):', 'Preserve distinct source names and aliases; apply explicit mappings only in their stated sense.', cp);
   if (meta?.freshRetranslation) lines.push('', 'Fresh retranslation: translate directly from the preserved source using the current instructions and references.');
   // Technical rules are always appended once and cannot be removed through the

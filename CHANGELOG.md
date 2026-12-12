@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.56
+
+- Rework the built-in Korean chat style around the relationship between the actual speaker and listener. Read earlier translations as wording hints, leaving character rules and the protected output format intact.
+- Keep existing custom prompts, other target languages, stored translations and display modes unchanged. Retranslate an existing message to apply the new style.
+
 ## 1.6.54
 
 - Group chat translation mode, bilingual style and brackets on one responsive row, and move the maximum output token field below the language controls. No translation or cache behavior changes.

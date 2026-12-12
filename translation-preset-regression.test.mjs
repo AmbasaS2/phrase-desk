@@ -105,7 +105,7 @@ test('switching only affects new AI requests; cache structures remain independen
   assert.ok(custom);
   assert.match(api.buildPrompt('[[PDU-A-0001]]Hi[[/PDU-A-0001]]', 'canonical', { canonicalUnitCount: 1 }), /CUSTOM Korean/);
   chooseTranslationPrompt(settings, BUILTIN_TRANSLATION_PROMPT_ID, DEFAULT_TRANSLATION_PROMPT);
-  assert.match(api.buildPrompt('[[PDU-A-0001]]Hi[[/PDU-A-0001]]', 'canonical', { canonicalUnitCount: 1 }), /^Phrase Desk literary translation\n/);
+  assert.match(api.buildPrompt('[[PDU-A-0001]]Hi[[/PDU-A-0001]]', 'canonical', { canonicalUnitCount: 1 }), /Message author [^\n]+\nCharacter\n\nPhrase Desk literary translation\n/);
   assert.equal(JSON.stringify(existing), baseline);
 });
 
