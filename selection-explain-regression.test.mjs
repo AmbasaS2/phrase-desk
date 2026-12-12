@@ -50,7 +50,7 @@ test('explanation modal and editable AI review are scoped to this feature',()=>{
   assert.match(source,/options\?\.explainLayout === true/);
   for(const id of ['pd-save-explanation','pd-save-grammar','pd-save-alternatives']) {
     assert.match(source,new RegExp('id="'+id+'"'));
-    assert.match(source,new RegExp('\\$\\(\\x27#'+id+'\\x27\\)\\.val\\(\\)'));
+    assert.match(source,new RegExp('field\\(\\x27#'+id+'\\x27\\)'));
   }
   assert.match(css,/\.pd-explain-scroll\s*\{[^}]*overflow-y: auto !important/s);
   assert.match(css,/\.pd-explain-footer\s*\{[^}]*flex: 0 0 auto !important/s);

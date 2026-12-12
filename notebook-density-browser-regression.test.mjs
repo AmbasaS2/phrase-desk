@@ -24,6 +24,7 @@ test('mobile notebook keeps full note content, compact disclosures and an unobst
     const getUiLocale=()=>'ko',languageName=s=>s,noteLanguages=n=>({language:n.language,meaningLanguage:n.meaningLanguage});
     const normalizeNoteContexts=n=>n.context?[{context:n.context,source:n.source}]:[];
     const ensureLearningStorageReady=async()=>true, closeModals=()=>{}, saveLearningData=()=>{}, updateSavedCount=()=>{}, toast=()=>{};
+    const scope={}, pdCaptureChatWork=()=>scope, pdChatWorkCurrent=value=>value===scope, learningEditsReady=()=>true;
     const openManageModal=()=>{},openStudyCalendar=()=>{},openSaveModal=()=>{},enrichNotes=()=>{},openRepeatFinder=()=>{},openQuiz=()=>{},openQuizHistory=()=>{},openWritingPractice=()=>{},openEditNoteModal=()=>{};
     document.documentElement.style.setProperty('--pd-user-font-size','13px');
   `;

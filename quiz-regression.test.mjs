@@ -27,7 +27,7 @@ const sandbox = {
   shuffled(list) { return Array.isArray(list) ? [...list] : []; },
 };
 vm.createContext(sandbox);
-vm.runInContext(`${meaningHelpers}\n${quizHelpers}\nglobalThis.quizApi = { quizStageRules, quizQuestionCount, quizPlanFor, contextWithBlank, localQuizQuestion, buildQuizQuestions, quizStageEligibilityMessage, exactReorderMatches };`, sandbox);
+vm.runInContext(`${meaningHelpers}\n${quizHelpers}\nglobalThis.quizApi = { quizStageRules, quizQuestionCount, quizPlanFor, contextWithBlank, localQuizQuestion:(slot,note,references)=>localQuizQuestion(slot,note,prepareQuizReference(references),quizNoteEntry(note)), buildQuizQuestions, quizStageEligibilityMessage, exactReorderMatches };`, sandbox);
 const {
   quizStageRules,
   quizQuestionCount,

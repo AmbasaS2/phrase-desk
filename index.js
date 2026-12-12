@@ -43,6 +43,8 @@ import {
   normalizePhraseDeskImportPayload,
   applySettingsPatchAtomicallyAsync,
   phraseDeskCacheMatchesSource,
+  phraseStoreOriginal, phraseStoreTranslations, compactPhraseStore,
+  openStoredCanonicalRecord, detachStoredCanonicalSources,
 } from './pd-safe-utils.js';
 
 const EXT_NAME = "phrase-desk";
@@ -269,8 +271,11 @@ function removeLegacyLearningArrays(root) {
     for (const key of PD_LEARNING_KEYS) delete root[key];
   }
 }
+function learningEditsReady() {
+  return ['legacy', 'file'].includes(learningMode) && !learningInitialization && !learningImportBusy;
+}
 function ensureLearningWritable() {
-  if (['legacy', 'file'].includes(learningMode) && !learningImportBusy) return true;
+  if (learningEditsReady()) return true;
   toast(pdT('학습 데이터 저장소를 사용할 수 없습니다. 기존 데이터는 보존되어 있습니다.'), 'error');
   return false;
 }
@@ -783,7 +788,7 @@ function normalizeInfoBlockBilingualResult(result = '', original = '', kind = ''
 
 
 function messageStudySourceTextFromMsg(msg) {
-  return norm(plain(msg?.extra?.phraseDesk?.original || msg?.mes || ''));
+  return norm(plain(phraseStoreOriginal(msg?.extra?.phraseDesk) || msg?.mes || ''));
 }
 
 function cleanName(n='') { n = norm(String(n || '').replace(/🌐/g, '')); return /sillytavern\s*system/i.test(n) ? '' : n; }
@@ -905,7 +910,7 @@ function pdStoredOriginalForCurrentSwipe(msg) {
   if (slot.hasId && !slot.exists) return '';
   const root = msg.extra?.phraseDesk;
   const active = root?.variants?.[root?.activeKey];
-  const candidates = [active?.original, root?.original, msg.extra?.phraseDeskOriginal, root ? msg.extra?.original_mes : ''];
+  const candidates = [active?.original, phraseStoreOriginal(root), msg.extra?.phraseDeskOriginal, root ? msg.extra?.original_mes : ''];
   for (const variant of Object.values(root?.variants || {})) candidates.push(variant?.original);
   for (const value of candidates) {
     const text = messageSourceText(value || '', null);
@@ -1048,11 +1053,13 @@ function variantForPayload(payload, create = false) {
   const original = currentMessageOriginal(payload);
   const key = messageCacheKey(payload);
   const originalHash = hash(original || '');
-  if (!root.variants[key] && root.translations && root.original && (root.originalHash || hash(root.original)) === originalHash) {
+  const legacyOriginal = phraseStoreOriginal(root);
+  const legacyTranslations = phraseStoreTranslations(root);
+  if (!root.variants[key] && legacyTranslations && legacyOriginal && (root.originalHash || hash(legacyOriginal)) === originalHash) {
     root.variants[key] = {
-      original: root.original,
+      original: legacyOriginal,
       originalHash,
-      translations: Object.assign({}, root.translations || {}),
+      translations: Object.assign({}, legacyTranslations),
       canonical: cloneCanonicalRecord(root.canonical),
       canonicals: cloneCanonicalMap(root.canonicals),
       activeMode: root.activeMode || '',
@@ -1066,14 +1073,6 @@ function variantForPayload(payload, create = false) {
   }
   if (root.variants[key]) root.activeKey = key;
   return { root, key, state: root.variants[key] || null, original };
-}
-function setCachedMessageStore(payload, store) {
-  if (!payload || !store || !payload.msg) return;
-  const cloned = clonePhraseStore(store);
-  payload.msg.extra = payload.msg.extra || {};
-  delete payload.msg.extra.phraseDeskSwipeTranslations;
-  delete payload.msg.extra.phraseDeskSwipeId;
-  payload.msg.extra.phraseDesk = cloned;
 }
 function targetLanguage() {
   return resolveLanguage(settings.targetLanguage || 'auto', getUiLocale(), settings.targetCustomName, settings.targetCustomCode);
@@ -1139,9 +1138,9 @@ function cloneCanonicalMap(records = {}) {
 function canonicalForLanguage(state, key = translationCacheKey(settings.chatMode || 'full')) {
   const language = cacheLanguageKey(key);
   const active = state?.canonical;
-  if (active && String(active.targetLanguage || 'ko') === language) return active;
+  if (active && String(active.targetLanguage || 'ko') === language) return openStoredCanonicalRecord(active, state.original);
   const candidate = state?.canonicals?.[language];
-  return candidate && String(candidate.targetLanguage || 'ko') === language ? candidate : null;
+  return candidate && String(candidate.targetLanguage || 'ko') === language ? openStoredCanonicalRecord(candidate, state.original) : null;
 }
 function rememberCanonicalLanguage(state, record) {
   if (!state || !record) return;
@@ -5576,14 +5575,25 @@ function materializeCanonicalView(state = null, preferredKey = translationCacheK
   return text;
 }
 
+function mirrorPhraseStoreVariant(root, state, key) {
+  root.originalHash = state.originalHash;
+  root.pdOriginalVariant = key;
+  delete root.original;
+  if (state.translations && typeof state.translations === 'object') {
+    root.pdTranslationsVariant = key;
+    delete root.translations;
+  } else {
+    delete root.pdTranslationsVariant;
+    root.translations = {};
+  }
+}
+
 function materializeCanonicalViewInRoot(root = null, preferredKey = translationCacheKey(settings.chatMode || 'full')) {
   if (!root?.variants || typeof root.variants !== 'object') return '';
   const active = root.variants[root.activeKey] || null;
   const display = active?.showing ? materializeCanonicalView(active, preferredKey) : '';
   if (active && display) {
-    root.original = active.original;
-    root.originalHash = active.originalHash;
-    root.translations = Object.assign({}, active.translations || {});
+    mirrorPhraseStoreVariant(root, active, root.activeKey);
     root.activeMode = preferredKey;
     root.showing = true;
   }
@@ -5620,9 +5630,7 @@ function synchronizeStoredCanonicalViews(preferredKey = translationCacheKey(sett
     if (oldDisplay && msg.mes === oldDisplay && source) msg.mes = source;
     if (nextDisplay) {
       if (oldDisplay !== nextDisplay) { pdSetDisplay(msg.extra, nextDisplay, settings.bilingualBracket); changed = true; }
-      root.original = state.original;
-      root.originalHash = state.originalHash;
-      root.translations = Object.assign({}, state.translations || {});
+      mirrorPhraseStoreVariant(root, state, key);
       root.activeMode = displayMode;
       root.showing = true;
     } else {
@@ -5692,9 +5700,7 @@ function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource =
   }
   const display = displayTranslationText(picked.text, picked.key || mode);
   exact.root.activeKey = exact.key;
-  exact.root.original = exact.state.original;
-  exact.root.originalHash = exact.state.originalHash;
-  exact.root.translations = Object.assign({}, exact.state.translations || {});
+  mirrorPhraseStoreVariant(exact.root, exact.state, exact.key);
   exact.root.activeMode = picked.key || mode;
   exact.root.showing = true;
   if (staleDisplay && !pdOwnsDisplay(msg.extra)) return false;
@@ -7162,8 +7168,10 @@ function showInputCorrectionModal(original = '', parsed = {}, work = pdCaptureCo
   const suggested = String(parsed.suggested || original || '').trim();
   const notes = String(parsed.notes || '').trim();
   showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>보내기 전 입력 교정</h3><div class="pd-correction-box"><small>원문</small><pre>${esc(original)}</pre></div><div class="pd-correction-box ok"><small>추천</small><pre>${esc(suggested)}</pre></div>${notes ? pdUi`<div class="pd-correction-notes"><small>간단 설명</small><p>${esc(notes)}</p></div>` : ''}<div class="pd-correction-actions"><button id="pd-correction-save-note" class="pd-lite-btn" type="button">표현 저장</button><button id="pd-correction-send-original" class="pd-lite-btn">원문 그대로 보내기</button><button id="pd-correction-send-suggested" class="pd-primary">추천문으로 보내기</button><button id="pd-correction-cancel" class="pd-lite-btn" data-close-modal>취소</button></div>`);
+  const saveWork = pdCaptureModalWork(true);
   $('#pd-correction-save-note').on('click', async () => {
-    if (pdComposerWorkCurrent(work) && await ensureLearningStorageReady() && pdComposerWorkCurrent(work)) {
+    if (pdModalWorkCurrent(saveWork) && pdComposerWorkCurrent(work) &&
+        await ensureLearningStorageReady() && pdModalWorkCurrent(saveWork) && pdComposerWorkCurrent(work)) {
       saveInputCorrectionNote(original, suggested, notes);
     }
   });
@@ -7893,7 +7901,7 @@ function applyCommittedTranslationToMessage(msg, cloned, original = '') {
   msg.extra.phraseDesk = clonePhraseStore(cloned);
   const active = cloned.variants?.[cloned.activeKey] || null;
   const picked = active?.showing ? pickCachedMessageTranslation(active, active.activeMode || translationCacheKey(settings.chatMode || 'full')).text : '';
-  const preservedOriginal = active?.original || cloned.original || original || msg.extra.phraseDeskOriginal || msg.mes || '';
+  const preservedOriginal = active?.original || phraseStoreOriginal(cloned) || original || msg.extra.phraseDeskOriginal || msg.mes || '';
   if (preservedOriginal && (!msg.extra.original_mes || pdIsKnownTranslationText(msg, msg.extra.original_mes))) msg.extra.original_mes = String(preservedOriginal);
   if (preservedOriginal && (!msg.extra.phraseDeskOriginal || pdIsKnownTranslationText(msg, msg.extra.phraseDeskOriginal))) msg.extra.phraseDeskOriginal = String(preservedOriginal);
   if (picked) pdSetDisplay(msg.extra, displayTranslationText(picked, active?.activeMode || settings.chatMode || 'full'), settings.bilingualBracket);
@@ -7941,15 +7949,14 @@ function scheduleCommittedTranslationStabilization(payload, store, expectedOrigi
 }
 function commitMessageTranslation(payload, store) {
   if (!store || !payload) return;
-  const cloned = clonePhraseStore(store);
+  const cloned = compactPhraseStore(clonePhraseStore(store));
   const active = cloned.variants?.[cloned.activeKey] || null;
-  const expectedOriginal = active?.original || cloned.original || currentMessageOriginal(payload) || '';
+  const expectedOriginal = active?.original || phraseStoreOriginal(cloned) || currentMessageOriginal(payload) || '';
   refreshPayloadMessageReference(payload, expectedOriginal);
   if (payload.msg) {
     applyCommittedTranslationToMessage(payload.msg, cloned, expectedOriginal);
     persistChatCache('translation-commit');
   }
-  setCachedMessageStore(payload, cloned);
   scheduleCommittedTranslationStabilization(payload, cloned, expectedOriginal);
 }
 
@@ -8034,6 +8041,13 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     source:original,
     sourceHash:hash(original),
   };
+  if (state.original !== original) {
+    if (!Object.hasOwn(root, 'original') && root.pdOriginalVariant === data.key) {
+      root.original = phraseStoreOriginal(root);
+      delete root.pdOriginalVariant;
+    }
+    detachStoredCanonicalSources(state);
+  }
   state.original = original;
   state.originalHash = hash(original || '');
   state.translations = state.translations || {};
@@ -8258,7 +8272,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   // A successful canonical translation replaces legacy mode-shaped strings. Only this
   // single structured record is persisted; every visible layout is rendered on demand.
   state.translations = state.translations || {};
-  root.translations = root.translations || {};
+  root.translations = { ...phraseStoreTranslations(root) };
   rememberCanonicalLanguage(state, canonicalRecord);
   state.activeMode = renderedKey;
   state.showing = true;
@@ -8908,9 +8922,9 @@ function openQuickMenu(anchor) {
     // 빠른 메뉴에서 학습 작업을 실행할 때는 본창을 강제로 열지 않습니다.
     // 작업 결과/진행 팝업만 띄워서 모바일에서 부르지 않은 플로팅이 같이 뜨지 않게 합니다.
     keepPhraseDeskOpen(30000);
-    const scope = pdCaptureChatWork();
+    const work = pdCaptureModalWork(true);
     setTimeout(async () => {
-      if (!pdChatWorkCurrent(scope) || !await ensureLearningStorageReady() || !pdChatWorkCurrent(scope)) return;
+      if (!pdModalWorkCurrent(work) || !await ensureLearningStorageReady() || !pdModalWorkCurrent(work)) return;
       keepPhraseDeskOpen(30000);
       fn();
     }, 40);
@@ -9153,8 +9167,9 @@ async function clearCurrentChatTranslationCache(){
   $('.mes').each(function(){
     const payload = messagePayloadFromTarget(this);
     const stored = payload?.msg?.extra?.phraseDesk;
-    if (stored?.original && stored.showing && pdOwnsDisplay(payload.msg.extra) && payload?.textEl?.length) {
-      try { setMessageText(payload, stored.original, 'none'); } catch {}
+    const storedOriginal = phraseStoreOriginal(stored);
+    if (storedOriginal && stored.showing && pdOwnsDisplay(payload.msg.extra) && payload?.textEl?.length) {
+      try { setMessageText(payload, storedOriginal, 'none'); } catch {}
       $(this).find('.pdb-message-translate-btn,.pd-message-translate-btn').removeClass('translated busy');
     }
   });
@@ -9400,10 +9415,16 @@ function bindPhraseDeskViewportPlacement() {
   pdPopoverViewportTarget.addEventListener('resize', placePhraseDeskPopover);
 }
 
+function learningPopupStatus(ready, loading = false) {
+  if (ready) return '';
+  return loading ? pdT('학습 데이터를 불러오는 중…')
+    : pdT('학습 데이터 저장소를 사용할 수 없습니다. 기존 데이터는 보존되어 있습니다.');
+}
+
 async function openSaveModal(p={}) {
   if (p.mes && !selectionPayloadStillCurrent(p)) return;
   const withExplanation = !!(p.fromExplanation || p.explanation || p.grammar || p.alternatives);
-  const backdrop=showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>표현 저장</h3><div class="pd-language-fields"><label>표현 언어<select id="pd-save-language">${noteLanguageOptions(studyLanguage().key, studyLanguage().name)}</select></label><label>뜻·해설 언어<select id="pd-save-meaning-language">${noteLanguageOptions(targetLanguage().key, targetLanguage().name)}</select></label></div><label>표현</label><textarea id="pd-save-text" rows="2">${esc(p.text||'')}</textarea><label>뜻</label><input id="pd-save-meaning" value="${esc(p.meaning||'')}" placeholder="나중에 AI 교정으로 채울 수 있습니다."><label>문맥</label><textarea id="pd-save-context" rows="3">${esc(p.context||'')}</textarea><label>태그 쉼표로 구분</label><input id="pd-save-tags" placeholder="직접 태그를 입력해주세요."><label>메모</label><textarea id="pd-save-memo" rows="3"></textarea><div class="pd-submit-actions"><button id="pd-save-note" class="pd-primary">저장</button></div>`);
+  const modal = showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>표현 저장</h3><div class="pd-language-fields"><label>표현 언어<select id="pd-save-language">${noteLanguageOptions(studyLanguage().key, studyLanguage().name)}</select></label><label>뜻·해설 언어<select id="pd-save-meaning-language">${noteLanguageOptions(targetLanguage().key, targetLanguage().name)}</select></label></div><label>표현</label><textarea id="pd-save-text" rows="2">${esc(p.text||'')}</textarea><label>뜻</label><input id="pd-save-meaning" value="${esc(p.meaning||'')}" placeholder="나중에 AI 교정으로 채울 수 있습니다."><label>문맥</label><textarea id="pd-save-context" rows="3">${esc(p.context||'')}</textarea><label>태그 쉼표로 구분</label><input id="pd-save-tags" placeholder="직접 태그를 입력해주세요."><label>메모</label><textarea id="pd-save-memo" rows="3"></textarea><div class="pd-submit-actions"><button id="pd-save-note" class="pd-primary">저장</button></div>`);
   if (withExplanation) {
     const review = $(`<section class="pd-save-ai-review">
       <h4>${esc(pdT('AI 해설'))}</h4>
@@ -9417,21 +9438,47 @@ async function openSaveModal(p={}) {
     </section>`);
     review.insertBefore($('#pd-save-note').closest('.pd-submit-actions'));
   }
-  const work=pdCaptureModalWork(!!p.mes);
-  const save=backdrop.find('#pd-save-note');
-  save.prop('disabled',true);
-  if(!await ensureLearningStorageReady()||!pdModalWorkCurrent(work)||!backdrop[0]?.isConnected||
-      (p.mes&&!selectionPayloadStillCurrent(p))||!ensureLearningWritable())return;
-  save.prop('disabled',false);
-  save.on('click',()=>{ if(!pdModalWorkCurrent(work)||!ensureLearningWritable()||(p.mes&&!selectionPayloadStillCurrent(p)))return; const text=norm($('#pd-save-text').val()); if(!text) return toast(pdT('표현을 입력해주세요.'),'warn'); const tags=($('#pd-save-tags').val()||'').split(',').map(norm).filter(Boolean); addNote({ text, language:$('#pd-save-language').val(), meaningLanguage:$('#pd-save-meaning-language').val(), meaning:$('#pd-save-meaning').val(), context:$('#pd-save-context').val(), memo:$('#pd-save-memo').val(), tags, source:p.source||'', explanation:withExplanation ? $('#pd-save-explanation').val() : p.explanation||'', grammar:withExplanation ? $('#pd-save-grammar').val() : p.grammar||'', alternatives:withExplanation ? $('#pd-save-alternatives').val() : p.alternatives||'' }); closeModals(); renderNotebook(); toast(pdT('저장했습니다.'),'success'); });
+  const work = pdCaptureModalWork(true);
+  const button = modal.find('#pd-save-note');
+  const status = $('<p class="pd-muted-line" role="status"></p>').insertBefore(button.closest('.pd-submit-actions'));
+  const ready = learningEditsReady();
+  button.prop('disabled', !ready);
+  status.prop('hidden', ready).text(learningPopupStatus(ready, true));
+  button.on('click', () => {
+    if (!pdModalWorkCurrent(work) || !learningEditsReady()) return;
+    const field = id => modal.find(id).val();
+    const text = norm(field('#pd-save-text'));
+    if (!text) return toast(pdT('표현을 입력해주세요.'),'warn');
+    const tags = (field('#pd-save-tags') || '').split(',').map(norm).filter(Boolean);
+    const note = addNote({
+      text, language:field('#pd-save-language'), meaningLanguage:field('#pd-save-meaning-language'),
+      meaning:field('#pd-save-meaning'), context:field('#pd-save-context'), memo:field('#pd-save-memo'),
+      tags, source:p.source || '',
+      explanation:withExplanation ? field('#pd-save-explanation') : p.explanation || '',
+      grammar:withExplanation ? field('#pd-save-grammar') : p.grammar || '',
+      alternatives:withExplanation ? field('#pd-save-alternatives') : p.alternatives || '',
+    });
+    if (!note) return;
+    closeModals();
+    renderNotebook();
+    toast(pdT('저장했습니다.'),'success');
+  });
+  if (ready) return;
+  const available = await ensureLearningStorageReady();
+  if (!pdModalWorkCurrent(work) || !modal[0]?.isConnected) return;
+  const canSave = available && learningEditsReady();
+  button.prop('disabled', !canSave);
+  status.prop('hidden', canSave).text(learningPopupStatus(canSave));
 }
 
 function openEditNoteModal(id) {
+  if (!ensureLearningWritable()) return;
   const n = settings.notebook.find(x => x.id === id);
   if (!n) return toast(pdT('수정할 표현을 찾지 못했습니다.'), 'warn');
   normalizeNoteContexts(n);
   showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>어휘 수정</h3><div class="pd-language-fields"><label>표현 언어<select id="pd-edit-language">${noteLanguageOptions(noteLanguages(n).language, n.languageName)}</select></label><label>뜻·해설 언어<select id="pd-edit-meaning-language">${noteLanguageOptions(noteLanguages(n).meaningLanguage, n.meaningLanguageName)}</select></label></div><label>표현</label><textarea id="pd-edit-text" rows="2">${esc(n.text||'')}</textarea><label>뜻</label><input id="pd-edit-meaning" value="${esc(n.meaning||'')}" placeholder="나중에 AI 교정으로 채울 수 있습니다."><label>문맥</label><textarea id="pd-edit-context" rows="3">${esc(n.context||'')}</textarea><label>문맥 번역</label><textarea id="pd-edit-context-ko" rows="3">${esc(n.contextKo||'')}</textarea><label>태그 쉼표로 구분</label><input id="pd-edit-tags" value="${esc((n.tags||[]).join(', '))}" placeholder="직접 태그를 입력해주세요."><label>설명</label><textarea id="pd-edit-explanation" rows="3">${esc(n.explanation||'')}</textarea><label>다른 표현</label><textarea id="pd-edit-alternatives" rows="3">${esc(n.alternatives||'')}</textarea><label>문법</label><textarea id="pd-edit-grammar" rows="3">${esc(n.grammar||'')}</textarea><label>단어</label><textarea id="pd-edit-vocabulary" rows="3">${esc(n.vocabulary||'')}</textarea><label>메모</label><textarea id="pd-edit-memo" rows="3">${esc(n.memo||'')}</textarea><div class="pd-submit-actions"><button id="pd-update-note" class="pd-primary">수정 완료</button></div>`);
   $('#pd-update-note').on('click', () => {
+    if (!settings.notebook.includes(n) || !ensureLearningWritable()) return;
     const text = norm($('#pd-edit-text').val());
     if (!text) return toast(pdT('표현을 입력해주세요.'), 'warn');
     n.text = text;
@@ -9483,6 +9530,7 @@ function setNotebookMenu(open, restoreFocus = false) {
 async function openNotebook() {
   if (document.getElementById('pd-notebook-title')) return;
   const request = ++notebookOpenRequest;
+  const scope = pdCaptureChatWork();
   const labels = notebookStatusLabels();
   const filters = Object.entries(labels);
   const html = `<div class="pd-popover pd-notebook" role="dialog" aria-labelledby="pd-notebook-title">
@@ -9538,24 +9586,18 @@ async function openNotebook() {
     </div>
   </div>`;
   $('body').append(html);
+  const notebook = document.getElementById('pd-notebook-title')?.closest('.pd-notebook');
+  const ready = learningEditsReady();
+  const setReady = (available, loading = false) => {
+    if (!notebook) return;
+    notebook.dataset.pdLearningState = available ? 'ready' : loading ? 'loading' : 'blocked';
+    $(notebook).find('#pd-study-calendar,#pd-ai-fill,#pd-quiz,#pd-writing-practice,#pd-quiz-history').prop('disabled', !available);
+    $('#pd-notebook-count').text(learningPopupStatus(available, loading));
+  };
+  setReady(ready, !ready);
   bindPhraseDeskViewportPlacement();
   placePhraseDeskPopover();
   $('[data-close-pop]').on('click',()=>closePhraseDesk());
-  const notebook=document.getElementById('pd-notebook-title')?.closest('.pd-notebook');
-  const body=notebook.querySelector('.pd-body'),actionsHeader=notebook.querySelector('.pd-head-actions');
-  const busyControls=[...actionsHeader.querySelectorAll('button:not([data-close-pop])')];
-  body.inert=true;
-  busyControls.forEach(button=>button.disabled=true);
-  const status=document.getElementById('pd-notebook-count');
-  status.textContent=pdT('불러오는 중…');
-  // First use may migrate verified learning data. Keep this read/write gate,
-  // but never make the notebook window or its close button wait for it.
-  if (!await ensureLearningStorageReady() || request !== notebookOpenRequest || !notebook.isConnected) {
-    if(request===notebookOpenRequest&&notebook.isConnected)closePhraseDesk();
-    return;
-  }
-  body.inert=false;
-  busyControls.forEach(button=>button.disabled=false);
   $('#pd-gear').on('click',openManageModal);
   $('#pd-notebook-menu-button').on('click', () => setNotebookMenu(document.getElementById('pd-notebook-menu').hidden));
   const actions = {
@@ -9587,6 +9629,7 @@ async function openNotebook() {
     updateNotebookContextToggle(this, expand);
   });
   list.on('click', '.pd-card-btn', function () {
+    if (!this.classList.contains('pd-copy') && !ensureLearningWritable()) return;
     const id = $(this).closest('.pd-note').data('id');
     const note = settings.notebook.find(item => item.id === id);
     if (!note) return;
@@ -9611,6 +9654,7 @@ async function openNotebook() {
     saveLearningData();
     renderNotebook();
   }).on('change', '.pd-status', function () {
+    if (!ensureLearningWritable()) return;
     const id = $(this).closest('.pd-note').data('id');
     const note = settings.notebook.find(item => item.id === id);
     if (!note) return;
@@ -9625,7 +9669,15 @@ async function openNotebook() {
       (filter.getClientRects().length ? filter : document.querySelector('.pd-notebook .pd-filterbar [aria-pressed=true]'))?.focus();
     }
   });
-  renderNotebook();
+  if (ready) {
+    renderNotebook();
+    return;
+  }
+  const available = await ensureLearningStorageReady();
+  if (request !== notebookOpenRequest || !notebook?.isConnected || !pdChatWorkCurrent(scope)) return;
+  const canEdit = available && learningEditsReady();
+  setReady(canEdit);
+  if (canEdit) renderNotebook();
 }
 function noteCopyText(n={}) {
   const lines = [];
@@ -9674,6 +9726,8 @@ function updateNotebookContextToggle(button, expanded) {
 function renderNotebook({ updateCountsOnly = false, resetPage = false, pageDelta = 0 } = {}){
   const listElement = document.getElementById('pd-list');
   if (!listElement) return;
+  const learningState = listElement.closest('.pd-notebook')?.dataset.pdLearningState;
+  if (learningState === 'loading' || learningState === 'blocked') return;
   const query = document.getElementById('pd-search').value.trim().toLowerCase();
   const statusFilter = document.getElementById('pd-note-status-filter');
   const status = statusFilter.value;
@@ -9847,7 +9901,7 @@ async function enrichNotes(){
     'Items JSON:',
     JSON.stringify(targets.map(compactNoteForAI))
   ].join('\n');
-  const work = pdCaptureModalWork();
+  const work = pdCaptureModalWork(true);
   const out=await callAI(prompt,5000);
   if (!pdModalWorkCurrent(work) || !ensureLearningWritable()) return;
   if(!out){ closeModals(); return; }
@@ -10566,52 +10620,71 @@ function contextWithBlank(note) {
   }
   return replaced ? out + context.slice(cursor) : '';
 }
-function localQuizQuestion(slot, note, referenceNotes) {
-  const otherNotes = (referenceNotes || []).filter(n => n.id !== note.id);
-  const target = norm(note.text);
+function quizNoteEntry(note) {
+  const text = norm(note.text);
   const meaning = norm(note.meaning);
-  const blank = contextWithBlank(note);
+  const sense = meaningSenseKey(meaning);
+  return { note, id:note.id, text, expression:text.toLowerCase(), meaning, sense, tokens:new Set(meaningSenseTokens(sense)) };
+}
+function prepareQuizReference(notes) {
+  const entries = [];
+  const byExpression = new Map();
+  for (const note of notes || []) {
+    const entry = quizNoteEntry(note);
+    entries.push(entry);
+    if (!byExpression.has(entry.expression)) byExpression.set(entry.expression, []);
+    byExpression.get(entry.expression).push(entry);
+  }
+  return { entries, byExpression };
+}
+function quizMeaningMatches(a, b) {
+  if (!a.sense || !b.sense || a.sense.includes(b.sense) || b.sense.includes(a.sense)) return true;
+  for (const token of a.tokens) if (b.tokens.has(token)) return true;
+  return false;
+}
+function quizChoiceDistractors(reference, entry, field, correct, count) {
+  const values = [];
+  const seen = new Set([correct.toLowerCase()]);
+  for (const other of reference) {
+    if (other.id === entry.id || quizMeaningMatches(entry, other)) continue;
+    const value = other[field];
+    const key = value.toLowerCase();
+    if (!value || seen.has(key)) continue;
+    seen.add(key);
+    values.push(value);
+    if (values.length === count - 1) break;
+  }
+  return values;
+}
+function localQuizQuestion(slot, note, reference, entry) {
+  const target = entry.text;
+  const meaning = entry.meaning;
   if (slot.answerMode === 'choice') {
     const requiredCount = Math.max(2, Number(slot.choiceCount) || quizStageRules(slot.stage).choiceCount);
+    let field, correct, prompt;
     if (slot.type === 'meaning') {
-      const duplicateText = otherNotes.some(n =>
-        norm(n.text).toLowerCase() === target.toLowerCase()
-        && !sameMeaningSense(n.meaning, meaning)
-      );
-      if (duplicateText) return null;
-      const choice = shuffledChoices(
-        meaning,
-        otherNotes.filter(n => !sameMeaningSense(n.meaning, meaning)).map(n => n.meaning),
-        requiredCount
-      );
-      if (!choice) return null;
-      return { slotId:slot.slotId, stage:slot.stage, id:note.id, type:'meaning', answerMode:'choice', prompt:pdUi`저장한 “${target}”의 뜻을 고르세요.`, choices:choice.choices, answerIndex:choice.answerIndex, explanation:norm(note.explanation || `${target}: ${meaning}`), targetExpression:target };
-    }
-    if (slot.type === 'expression') {
-      const duplicateMeaning = otherNotes.some(n =>
-        sameMeaningSense(n.meaning, meaning)
-        && norm(n.text).toLowerCase() !== target.toLowerCase()
-      );
-      if (duplicateMeaning) return null;
-      const choice = shuffledChoices(
-        target,
-        otherNotes.filter(n => !sameMeaningSense(n.meaning, meaning)).map(n => n.text),
-        requiredCount
-      );
-      if (!choice) return null;
-      return { slotId:slot.slotId, stage:slot.stage, id:note.id, type:'expression', answerMode:'choice', prompt:pdUi`“${meaning}”로 저장한 표현을 고르세요.`, choices:choice.choices, answerIndex:choice.answerIndex, explanation:norm(note.explanation || `${target}: ${meaning}`), targetExpression:target };
-    }
-    if (slot.type === 'context_blank') {
+      const matches = reference.byExpression.get(entry.expression) || [];
+      if (matches.some(n => n.id !== entry.id && !quizMeaningMatches(entry, n))) return null;
+      field = 'meaning';
+      correct = meaning;
+      prompt = pdUi`저장한 “${target}”의 뜻을 고르세요.`;
+    } else if (slot.type === 'expression') {
+      if (reference.entries.some(n => n.id !== entry.id && n.expression !== entry.expression && quizMeaningMatches(entry, n))) return null;
+      field = 'text';
+      correct = target;
+      prompt = pdUi`“${meaning}”로 저장한 표현을 고르세요.`;
+    } else if (slot.type === 'context_blank') {
+      const blank = contextWithBlank(note);
       if (!blank) return null;
-      const choice = shuffledChoices(
-        target,
-        otherNotes.filter(n => !sameMeaningSense(n.meaning, meaning)).map(n => n.text),
-        requiredCount
-      );
-      if (!choice) return null;
-      return { slotId:slot.slotId, stage:slot.stage, id:note.id, type:'context_blank', answerMode:'choice', prompt:pdUi`저장된 원문의 빈칸에 있던 표현을 고르세요.\n${blank}`, choices:choice.choices, answerIndex:choice.answerIndex, explanation:norm(note.explanation || `${target}: ${meaning}`), targetExpression:target };
-    }
-    return null;
+      field = 'text';
+      correct = target;
+      prompt = pdUi`저장된 원문의 빈칸에 있던 표현을 고르세요.
+${blank}`;
+    } else return null;
+    const choice = shuffledChoices(correct, quizChoiceDistractors(reference.entries, entry, field, correct, requiredCount), requiredCount);
+    if (!choice) return null;
+    return { slotId:slot.slotId, stage:slot.stage, id:note.id, type:slot.type, answerMode:'choice', prompt,
+      choices:choice.choices, answerIndex:choice.answerIndex, explanation:norm(note.explanation || `${target}: ${meaning}`), targetExpression:target };
   }
   if (slot.answerMode === 'reorder') {
     const tokens = phraseTokens(target, note.language || studyLanguage().code);
@@ -10619,6 +10692,7 @@ function localQuizQuestion(slot, note, referenceNotes) {
     const minTokens = Math.max(2, Number(slot.reorderMin) || rules.reorderMin || 2);
     const maxTokens = Math.max(minTokens, Number(slot.reorderMax) || rules.reorderMax || minTokens);
     const requiresStoredContext = slot.stage === 'expert';
+    const blank = requiresStoredContext ? contextWithBlank(note) : '';
     if (tokens.length < minTokens || tokens.length > maxTokens || new Set(tokens).size < 2 || (requiresStoredContext && !blank)) return null;
     const showMeaningHint = slot.showMeaningHint !== false;
     const prompt = requiresStoredContext
@@ -10633,10 +10707,20 @@ function localQuizQuestion(slot, note, referenceNotes) {
 function buildQuizQuestions(sourcePool, referenceNotes, count, difficulty) {
   const notes = Array.from(new Map((sourcePool || []).filter(n => n && norm(n.text) && norm(n.meaning)).map((n, i) => [String(n.id ?? `note_${i}`), n])).values());
   const plan = quizPlanFor(count, difficulty);
-  const optionSets = plan.map(slot => notes.map((note, noteIndex) => ({
-    noteKey:String(note.id ?? `note_${noteIndex}`),
-    question:localQuizQuestion(slot, note, referenceNotes)
-  })).filter(option => option.question));
+  const reference = prepareQuizReference(referenceNotes);
+  const entries = new Map(reference.entries.map(entry => [entry.note, entry]));
+  for (const note of notes) if (!entries.has(note)) entries.set(note, quizNoteEntry(note));
+  // Slots in one plan share a difficulty. Equivalent slots have the same
+  // eligible notes; only the winning question needs its individual slot id.
+  const optionsByType = new Map();
+  const optionSets = plan.map(slot => {
+    const type = `${slot.type}:${slot.answerMode}`;
+    if (!optionsByType.has(type)) optionsByType.set(type, notes.map((note, noteIndex) => ({
+      noteKey:String(note.id ?? `note_${noteIndex}`),
+      question:localQuizQuestion(slot, note, reference, entries.get(note)),
+    })).filter(option => option.question));
+    return optionsByType.get(type);
+  });
   const noteMatches = new Map();
   const slotMatches = Array(plan.length).fill(null);
   const slotOrder = plan.map((_, i) => i).sort((a, b) => optionSets[a].length - optionSets[b].length || a - b);
@@ -10647,7 +10731,7 @@ function buildQuizQuestions(sourcePool, referenceNotes, count, difficulty) {
       const occupied = noteMatches.get(option.noteKey);
       if (!occupied || assign(occupied.slotIndex, seenNotes)) {
         noteMatches.set(option.noteKey, { slotIndex, question:option.question });
-        slotMatches[slotIndex] = option.question;
+        slotMatches[slotIndex] = { ...option.question, slotId:plan[slotIndex].slotId };
         return true;
       }
     }
@@ -10709,7 +10793,11 @@ function openQuiz(options = {}){
   if (!ensureLearningWritable()) return;
   const allNotes = settings.notebook.filter(n => activeStudyNote(n) && norm(n.text) && norm(n.meaning));
   const requestedIds = Array.isArray(options.focusIds) ? Array.from(new Set(options.focusIds.map(String))) : [];
-  const requestedNotes = requestedIds.map(id => allNotes.find(n => String(n.id) === id)).filter(Boolean);
+  const notesById = new Map();
+  if (requestedIds.length) {
+    for (const note of allNotes) if (!notesById.has(String(note.id))) notesById.set(String(note.id), note);
+  }
+  const requestedNotes = requestedIds.map(id => notesById.get(id)).filter(Boolean);
   if (!allNotes.length) return toast(pdT('뜻이 채워진 표현이 1개 이상 필요합니다.'), 'warn');
   if (requestedIds.length && !requestedNotes.length) return toast(pdT('다시 풀 수 있는 오답 표현이 없습니다.'), 'warn');
   const sourcePool = requestedNotes.length ? requestedNotes : allNotes;
@@ -10718,10 +10806,12 @@ function openQuiz(options = {}){
   const difficulty = settings.quizDifficulty || 'normal';
   const focusNotes = prioritizedNotes(sourcePool, sourcePool.length);
   const referenceLimit = Math.max(30, count + 4);
-  const referenceNotes = Array.from(new Map([
-    ...focusNotes,
-    ...prioritizedNotes(allNotes.filter(n => !focusNotes.some(f => f.id === n.id)), Math.max(0, referenceLimit - focusNotes.length))
-  ].map(n => [n.id, n])).values());
+  const additionalCount = Math.max(0, referenceLimit - focusNotes.length);
+  const focusIds = new Set(focusNotes.map(note => note.id));
+  const additional = additionalCount
+    ? prioritizedNotes(allNotes.filter(note => !focusIds.has(note.id)), additionalCount)
+    : [];
+  const referenceNotes = Array.from(new Map([...focusNotes, ...additional].map(note => [note.id, note])).values());
   const title = norm(options.title || (requestedNotes.length ? pdT('오답 집중 복습') : pdT('쪽지 시험')));
   const built = buildQuizQuestions(focusNotes, referenceNotes, count, difficulty);
   if (!built.complete) return toast(built.message, 'warn');
@@ -10801,47 +10891,53 @@ function openQuizHistory(){
   const quizHistory = settings.quizHistory.filter(h => activeStudyNote(h));
   const practiceHistory = (settings.practiceHistory || []).filter(h => activeStudyNote(h));
   const hidden = new Set(settings.hiddenWrongNotes || []);
-  const wrongs=[];
-  for(const h of quizHistory){
-    const results=h.results||[];
-    for(let i=0;i<results.length&&wrongs.length<30;i++){
-      const r=results[i];
-      if(r.ok)continue;
-      const wrong=Object.assign({time:h.time,historyId:h.id,wrongKey:wrongNoteKey(h.id,i)},r);
-      if(!hidden.has(wrong.wrongKey))wrongs.push(wrong);
+  const wrongs = [];
+  for (const history of quizHistory) {
+    for (const [index, result] of (history.results || []).entries()) {
+      const wrongKey = wrongNoteKey(history.id, index);
+      if (!result.ok) {
+        const item = { time:history.time, historyId:history.id, wrongKey, ...result };
+        if (!hidden.has(item.wrongKey)) wrongs.push(item);
+      }
+      if (wrongs.length === 30) break;
     }
-    if(wrongs.length===30)break;
+    if (wrongs.length === 30) break;
   }
   const wrongIds = Array.from(new Set(wrongs.map(r => String(r.id || '')).filter(Boolean)));
   const wrongHtml = wrongs.length
     ? pdUi`<h4>오답노트</h4><button id="pd-review-wrongs" class="pd-primary">오답 표현 다시 풀기 (${wrongIds.length})</button><div class="pd-wrong-list">${wrongs.map(r=>pdUi`<div class="pd-history-item bad" data-wrong-key="${esc(r.wrongKey)}"><div class="pd-history-top"><b>${esc(r.prompt||'')}</b><button class="pd-wrong-del" type="button" title="오답노트에서 삭제">삭제</button></div><small>내 답: ${esc(r.picked||'-')}</small><br><small>정답: ${esc(r.answer||'-')}</small><br><small>${esc(r.time||'')}</small></div>`).join('')}</div>`
     : pdUi`<h4>오답노트</h4><p class="pd-muted-line">아직 오답노트가 없습니다.</p>`;
+  const practicePage = practiceHistory.slice(0,30);
   const historyHtml = quizHistory.length
-    ? quizHistory.map(h=>pdUi`<details class="pd-row pd-history-record" data-history-id="${esc(h.id)}"><summary><span><b>${esc(h.time)}</b><small>${esc(h.title || pdT('쪽지 시험'))}${h.stage ? pdUi` · ${esc(difficultyLabel(h.stage))} 단계` : ''} · ${h.correct}/${h.total}</small></span><button class="pd-history-del" type="button" title="시험 기록 삭제" aria-label="시험 기록 삭제">🗑</button></summary><div data-pd-history-body></div></details>`).join('')
+    ? quizHistory.map((h,index) => pdUi`<details class="pd-row pd-history-record" data-history-id="${esc(h.id)}" data-learning-index="${index}"><summary><span><b>${esc(h.time)}</b><small>${esc(h.title || pdT('쪽지 시험'))}${h.stage ? pdUi` · ${esc(difficultyLabel(h.stage))} 단계` : ''} · ${h.correct}/${h.total}</small></span><button class="pd-history-del" type="button" title="${esc(pdT('시험 기록 삭제'))}" aria-label="${esc(pdT('시험 기록 삭제'))}">🗑</button></summary><div data-learning-history-body></div></details>`).join('')
     : pdT('<p>아직 쪽지 시험 기록이 없습니다.</p>');
-  const practiceHtml = practiceHistory.length
-    ? practiceHistory.slice(0,30).map(p=>pdUi`<details class="pd-row pd-practice-record" data-practice-id="${esc(p.id)}"><summary><span><b>${esc(p.time||'')}</b><small>${esc(p.perfect ? pdT('완벽') : p.usedTarget === false ? pdT('목표 표현 미사용') : pdT('교정'))}</small></span><button class="pd-practice-del" type="button" title="연습 기록 삭제" aria-label="연습 기록 삭제">🗑</button></summary><div data-pd-history-body></div></details>`).join('')
+  const practiceHtml = practicePage.length
+    ? practicePage.map((item,index) => pdUi`<details class="pd-row pd-practice-record" data-practice-id="${esc(item.id)}" data-learning-index="${index}"><summary><span><b>${esc(item.time||'')}</b><small>${esc(item.perfect ? pdT('완벽') : item.usedTarget === false ? pdT('목표 표현 미사용') : pdT('교정'))}</small></span><button class="pd-practice-del" type="button" title="${esc(pdT('연습 기록 삭제'))}" aria-label="${esc(pdT('연습 기록 삭제'))}">🗑</button></summary><div data-learning-history-body></div></details>`).join('')
     : pdT('<p>아직 AI 답변 연습 기록이 없습니다.</p>');
-  showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>이전 학습지</h3>${wrongHtml}<h4>쪽지 시험 기록</h4>${historyHtml}<h4>AI 답변 연습 기록</h4>${practiceHtml}`);
-  const quizById=new Map(quizHistory.map(h=>[String(h.id),h]));
-  const practiceById=new Map(practiceHistory.slice(0,30).map(p=>[String(p.id),p]));
-  for(const detail of document.querySelectorAll('.pd-modal-backdrop .pd-history-record,.pd-modal-backdrop .pd-practice-record')){
-    const render=()=>{
-      if(!detail.open)return;
-      const target=detail.querySelector('[data-pd-history-body]');
-      if(!target||target.dataset.ready)return;
-      const h=quizById.get(detail.dataset.historyId),p=practiceById.get(detail.dataset.practiceId);
-      if(h)target.innerHTML=(h.results||[]).map(r=>`<div class="pd-history-item ${r.ok?'ok':'bad'}">${r.ok?'○':'×'} ${esc(r.prompt||'')}<br>${r.ok ? pdUi`<small>정답: ${esc(r.answer || r.picked || '-')}</small>` : pdUi`<small>내 답: ${esc(r.picked||'-')}</small><br><small>정답: ${esc(r.answer||'-')}</small>`}</div>`).join('');
-      else if(p)target.innerHTML=pdUi`<div class="pd-history-item ${p.perfect?'ok':'bad'}"><b>${esc(p.target||'')}</b><br><small>${esc(p.char||currentChar())}의 질문: ${esc(p.questionEn||'')}</small><br><small>${esc(p.questionKo||'')}</small><br>${p.perfect ? pdUi`<small>답변: ${esc(p.answer || p.corrected || '-')}</small>` : pdUi`<small>내 답: ${esc(p.answer||'-')}</small><br><small>교정: ${esc(p.corrected||'-')}</small>`}${p.characterReplyEn ? pdUi`<br><small>${esc(p.char||currentChar())}의 답변: ${esc(p.characterReplyEn)} ${p.characterReplyKo ? `[${esc(p.characterReplyKo)}]` : ''}</small>` : ''}</div>`;
-      target.dataset.ready='true';
-      detail.removeEventListener('toggle',render);
-    };
-    detail.addEventListener('toggle',render);
-  }
+  const modal = showModal(pdUi`<button class="pd-x" data-close-modal>×</button><h3>이전 학습지</h3>${wrongHtml}<h4>쪽지 시험 기록</h4>${historyHtml}<h4>AI 답변 연습 기록</h4>${practiceHtml}`);
+  const work = pdCaptureModalWork(true);
+  // details toggle does not bubble. Listen only inside this modal in capture.
+  modal[0].addEventListener('toggle', event => {
+    const details = event.target;
+    if (!details.matches('details[data-learning-index]') || !pdModalWorkCurrent(work)) return;
+    if (!details.open) return;
+    const body = details.querySelector('[data-learning-history-body]');
+    if (!body || body.dataset.rendered) return;
+    body.dataset.rendered = 'true';
+    const index = Number(details.dataset.learningIndex);
+    if (details.classList.contains('pd-history-record')) {
+      const h = quizHistory[index];
+      if (h) body.innerHTML = (h.results || []).map(r => `<div class="pd-history-item ${r.ok?'ok':'bad'}">${r.ok?'○':'×'} ${esc(r.prompt||'')}<br>${r.ok ? pdUi`<small>정답: ${esc(r.answer || r.picked || '-')}</small>` : pdUi`<small>내 답: ${esc(r.picked||'-')}</small><br><small>정답: ${esc(r.answer||'-')}</small>`}</div>`).join('');
+    } else {
+      const p = practicePage[index];
+      if (p) body.innerHTML = pdUi`<div class="pd-history-item ${p.perfect?'ok':'bad'}"><b>${esc(p.target||'')}</b><br><small>${esc(p.char||currentChar())}의 질문: ${esc(p.questionEn||'')}</small><br><small>${esc(p.questionKo||'')}</small><br>${p.perfect ? pdUi`<small>답변: ${esc(p.answer || p.corrected || '-')}</small>` : pdUi`<small>내 답: ${esc(p.answer||'-')}</small><br><small>교정: ${esc(p.corrected||'-')}</small>`}${p.characterReplyEn ? pdUi`<br><small>${esc(p.char||currentChar())}의 답변: ${esc(p.characterReplyEn)} ${p.characterReplyKo ? `[${esc(p.characterReplyKo)}]` : ''}</small>` : ''}</div>`;
+    }
+  }, true);
   $('#pd-review-wrongs').on('click', () => openQuiz({ focusIds:wrongIds, title:pdT('오답 집중 복습') }));
   $('.pd-wrong-del').on('click', function(e){
     e.preventDefault();
     e.stopPropagation();
+    if (!pdModalWorkCurrent(work) || !ensureLearningWritable()) return;
     const key = $(this).closest('[data-wrong-key]').data('wrong-key');
     if (!key) return;
     settings.hiddenWrongNotes = Array.from(new Set([...(settings.hiddenWrongNotes || []), String(key)]));
@@ -10852,6 +10948,7 @@ function openQuizHistory(){
   $('.pd-history-del').on('click', function(e){
     e.preventDefault();
     e.stopPropagation();
+    if (!pdModalWorkCurrent(work) || !ensureLearningWritable()) return;
     const id = String($(this).closest('[data-history-id]').data('history-id') || '');
     if (!id) return;
     settings.quizHistory = (settings.quizHistory || []).filter(h => String(h.id) !== id);
@@ -10863,6 +10960,7 @@ function openQuizHistory(){
   $('.pd-practice-del').on('click', function(e){
     e.preventDefault();
     e.stopPropagation();
+    if (!pdModalWorkCurrent(work) || !ensureLearningWritable()) return;
     const id = String($(this).closest('[data-practice-id]').data('practice-id') || '');
     if (!id) return;
     settings.practiceHistory = (settings.practiceHistory || []).filter(p => String(p.id) !== id);
@@ -11141,7 +11239,8 @@ function setupMessageRenderHooks() {
         if (key === 'CHAT_CHANGED') {
           setupInputButtonsOnce();
           pdCancelDelayedChatWork();
-          if (document.querySelector('#pd-correction-send-original')) closeModals();
+          if (document.querySelector('.pd-notebook[data-pd-learning-state="loading"]')) closePhraseDesk();
+          else if (document.querySelector('#pd-correction-send-original,#pd-save-note,#pd-update-note')) closeModals();
           refreshCharacterPromptField(true);
           // Release old metadata targets even when ST reuses the same chat DOM.
           pdButtonHydrationNodes.clear();

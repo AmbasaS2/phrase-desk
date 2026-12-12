@@ -383,8 +383,8 @@
   "phraseDesk.5c4d1ff5": "Corchetes [ ]",
   "phraseDesk.cc029f7a": "Llaves { }",
   "phraseDesk.20afcecc": "Paréntesis ( )",
-  "phraseDesk.2978c248": "<details class=\"pd-row pd-history-record\" data-history-id=\"${0}\"><summary><span><b>${1}</b><small>${2}${3} · ${4}/${5}</small></span><button class=\"pd-history-del\" type=\"button\" title=\"Eliminar registro de prueba\" aria-label=\"Eliminar registro de prueba\">🗑</button></summary><div data-pd-history-body></div></details>",
-  "phraseDesk.948a8537": "<details class=\"pd-row pd-practice-record\" data-practice-id=\"${0}\"><summary><span><b>${1}</b><small>${2}</small></span><button class=\"pd-practice-del\" type=\"button\" title=\"Eliminar registro de práctica\" aria-label=\"Eliminar registro de práctica\">🗑</button></summary><div data-pd-history-body></div></details>",
-  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>Pregunta de ${2}: ${3}</small><br><small>${4}</small><br>${5}${6}</div>",
-  "phraseDesk.5f9a4750": "Cargando…"
+  "phraseDesk.5600cf1e": "Cargando datos de aprendizaje…",
+  "phraseDesk.356852dd": "Eliminar registro de prueba",
+  "phraseDesk.4d082ea": "Eliminar registro de práctica",
+  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>Pregunta de ${2}: ${3}</small><br><small>${4}</small><br>${5}${6}</div>"
 }

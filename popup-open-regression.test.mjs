@@ -6,15 +6,15 @@ const section=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.inde
 test('notebook and save windows precede the first storage wait and prevent stale actions',()=>{
     const notebook=section('async function openNotebook()','function noteCopyText');
     assert.ok(notebook.indexOf("$('body').append(html)")<notebook.indexOf('await ensureLearningStorageReady()'));
-    assert.ok(notebook.indexOf("[data-close-pop]").valueOf()>=0);
-    assert.match(notebook,/body\.inert=true[\s\S]*await ensureLearningStorageReady\(\)[\s\S]*request !== notebookOpenRequest[\s\S]*body\.inert=false/);
+    assert.ok(notebook.includes("[data-close-pop]"));
+    assert.match(notebook,/await ensureLearningStorageReady\(\)[\s\S]*request !== notebookOpenRequest[\s\S]*pdChatWorkCurrent\(scope\)/);
     const save=section('async function openSaveModal(','function openEditNoteModal(');
     assert.ok(save.indexOf('showModal(')<save.indexOf('await ensureLearningStorageReady()'));
-    assert.match(save,/save\.prop\('disabled',true\)[\s\S]*await ensureLearningStorageReady\(\)[\s\S]*pdModalWorkCurrent\(work\)[\s\S]*save\.prop\('disabled',false\)/);
+    assert.match(save,/button\.prop\('disabled', !ready\)[\s\S]*await ensureLearningStorageReady\(\)[\s\S]*pdModalWorkCurrent\(work\)/);
 });
 test('history bodies are rendered only on opening a record',()=>{
     const history=section('function openQuizHistory(){','function payloadFromEventArgs');
-    assert.ok(history.indexOf('showModal(')<history.indexOf('if(!detail.open)return;'));
-    assert.ok(history.indexOf('if(!detail.open)return;')<history.indexOf('if(h)target.innerHTML='));
-    assert.match(history,/detail\.removeEventListener\('toggle',render\)/);
+    assert.ok(history.indexOf('showModal(')<history.indexOf('if (!details.open) return;'));
+    assert.ok(history.indexOf('if (!details.open) return;')<history.indexOf('body.innerHTML'));
+    assert.match(history,/if \(!body \|\| body\.dataset\.rendered\) return;/);
 });

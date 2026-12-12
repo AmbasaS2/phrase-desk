@@ -27,6 +27,7 @@ function notebookHarness() {
   const list = {
     set innerHTML(value) { this.shown = value; writes++; },
     querySelector() { return null; },
+    closest() { return null; },
   };
   const search = { value:'' };
   const status = { value:'all', options:['all','new','starred'].map(value=>({value})) };

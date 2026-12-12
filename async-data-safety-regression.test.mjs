@@ -36,7 +36,7 @@ const cases = [
     "name": "reset releases the write lock after both success and failure",
     "ranges": [
       [
-        "function ensureLearningWritable(",
+        "function learningEditsReady(",
         "function learningStorageMarker("
       ],
       [
@@ -44,7 +44,7 @@ const cases = [
         "function dateKey("
       ]
     ],
-    "pre": "let settings={notebook:['one']},learningMode='file',learningImportBusy=false,learningSaveQueue=Promise.resolve();const PD_LEARNING_KEYS=['notebook'];let fail=false;const toast=()=>{},pdT=x=>x,confirm=()=>true,queueLearningSnapshot=async()=>{if(fail)throw Error('mock fail')},applyLearningData=d=>Object.assign(settings,d),renderNotebook=()=>{},updateSavedCount=()=>{},closeModals=()=>{},saveSettings=()=>{},console={error(){}};",
+    "pre": "let settings={notebook:['one']},learningMode='file',learningInitialization=null,learningImportBusy=false,learningSaveQueue=Promise.resolve();const PD_LEARNING_KEYS=['notebook'];let fail=false;const toast=()=>{},pdT=x=>x,confirm=()=>true,queueLearningSnapshot=async()=>{if(fail)throw Error('mock fail')},applyLearningData=d=>Object.assign(settings,d),renderNotebook=()=>{},updateSavedCount=()=>{},closeModals=()=>{},saveSettings=()=>{},console={error(){}};",
     "body": "await resetLearningData();assert(ensureLearningWritable()&&settings.notebook.length===0,'success locked');settings.notebook=['new'];fail=true;await resetLearningData();assert(ensureLearningWritable()&&settings.notebook[0]==='new','failure corrupted');"
   },
   {
