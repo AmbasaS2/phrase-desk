@@ -15,4 +15,10 @@ jobs:
         with:
           node-version: '22'
       - run: node --check index.js
-      - run: node --test *.test.mjs
+      - run: npm install --no-save --no-package-lock jquery@3 playwright@1.56.1
+      - run: |
+          export PHRASE_DESK_TEST_CHROME="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          export PHRASE_DESK_TEST_JQUERY="$PWD/node_modules/jquery/dist/jquery.js"
+          export PHRASE_DESK_TEST_PLAYWRIGHT="$PWD/node_modules/playwright/index.mjs"
+          test -x "$PHRASE_DESK_TEST_CHROME"
+          node --test *.test.mjs

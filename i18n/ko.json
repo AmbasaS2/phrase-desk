@@ -382,5 +382,9 @@
   "phraseDesk.51c3c2fd": "병기 번역 괄호",
   "phraseDesk.5c4d1ff5": "대괄호 [ ]",
   "phraseDesk.cc029f7a": "중괄호 { }",
-  "phraseDesk.20afcecc": "소괄호 ( )"
+  "phraseDesk.20afcecc": "소괄호 ( )",
+  "phraseDesk.2978c248": "<details class=\"pd-row pd-history-record\" data-history-id=\"${0}\"><summary><span><b>${1}</b><small>${2}${3} · ${4}/${5}</small></span><button class=\"pd-history-del\" type=\"button\" title=\"시험 기록 삭제\" aria-label=\"시험 기록 삭제\">🗑</button></summary><div data-pd-history-body></div></details>",
+  "phraseDesk.948a8537": "<details class=\"pd-row pd-practice-record\" data-practice-id=\"${0}\"><summary><span><b>${1}</b><small>${2}</small></span><button class=\"pd-practice-del\" type=\"button\" title=\"연습 기록 삭제\" aria-label=\"연습 기록 삭제\">🗑</button></summary><div data-pd-history-body></div></details>",
+  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>${2}의 질문: ${3}</small><br><small>${4}</small><br>${5}${6}</div>",
+  "phraseDesk.5f9a4750": "불러오는 중…"
 }

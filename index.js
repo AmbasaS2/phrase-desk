@@ -10801,7 +10801,17 @@ function openQuizHistory(){
   const quizHistory = settings.quizHistory.filter(h => activeStudyNote(h));
   const practiceHistory = (settings.practiceHistory || []).filter(h => activeStudyNote(h));
   const hidden = new Set(settings.hiddenWrongNotes || []);
-  const wrongs = quizHistory.flatMap(h => (h.results||[]).map((r,i)=>Object.assign({time:h.time, historyId:h.id, wrongKey:wrongNoteKey(h.id, i)}, r)).filter(r=>!r.ok && !hidden.has(r.wrongKey))).slice(0,30);
+  const wrongs=[];
+  for(const h of quizHistory){
+    const results=h.results||[];
+    for(let i=0;i<results.length&&wrongs.length<30;i++){
+      const r=results[i];
+      if(r.ok)continue;
+      const wrong=Object.assign({time:h.time,historyId:h.id,wrongKey:wrongNoteKey(h.id,i)},r);
+      if(!hidden.has(wrong.wrongKey))wrongs.push(wrong);
+    }
+    if(wrongs.length===30)break;
+  }
   const wrongIds = Array.from(new Set(wrongs.map(r => String(r.id || '')).filter(Boolean)));
   const wrongHtml = wrongs.length
     ? pdUi`<h4>오답노트</h4><button id="pd-review-wrongs" class="pd-primary">오답 표현 다시 풀기 (${wrongIds.length})</button><div class="pd-wrong-list">${wrongs.map(r=>pdUi`<div class="pd-history-item bad" data-wrong-key="${esc(r.wrongKey)}"><div class="pd-history-top"><b>${esc(r.prompt||'')}</b><button class="pd-wrong-del" type="button" title="오답노트에서 삭제">삭제</button></div><small>내 답: ${esc(r.picked||'-')}</small><br><small>정답: ${esc(r.answer||'-')}</small><br><small>${esc(r.time||'')}</small></div>`).join('')}</div>`
