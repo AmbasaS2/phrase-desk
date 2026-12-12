@@ -23,8 +23,10 @@ test('compact cache keeps compatible fields and independently restorable swipe s
   const serialized = JSON.stringify(extra);
   assert.ok(serialized.length < JSON.stringify(previous).length);
   assert.equal(Object.hasOwn(root,'original'),false);
-  assert.equal(Object.hasOwn(state.canonical,'source'),false);
-  assert.equal(Object.hasOwn(state.canonical,'fallbackKorean'),false);
+  assert.equal(state.canonical.source,source);
+  assert.equal(state.canonical.fallbackKorean,fallback.plainKorean);
+  assert.equal(Object.hasOwn(state.canonical,'pdSharedSource'),false);
+  assert.equal(Object.hasOwn(state.canonical,'pdSharedFallback'),false);
   assert.equal(phraseStoreOriginal(root),source);
   assert.deepEqual(phraseStoreTranslations(root),previous.phraseDesk.translations);
   root.activeKey = 'b';
@@ -64,4 +66,30 @@ test('unequal fields remain distinct and moving to an edited source preserves th
   assert.equal(JSON.parse(JSON.stringify(original)).source,source);
   assert.equal(Object.hasOwn(original,'pdSharedSource'),false);
   assert.equal(api.canonicalForLanguage(state,'full').source,source);
+});
+
+
+test('older compact canonical records read normally and write explicit source and fallback on the next commit', () => {
+  const api = loadPhraseDesk();
+  const korean = '방문객은 봉인된 편지를 촛불 옆에 조용히 내려놓은 뒤 바깥의 발자국 소리에 귀를 기울였다.';
+  const record = cannedCanonical(api, source, [korean]).record;
+  const expected = { ...record, fallbackKorean:record.plainKorean };
+  const compact = { ...record, pdSharedSource:true, pdSharedFallback:true };
+  delete compact.source;
+  delete compact.fallbackKorean;
+  const variant = { original:source, canonical:compact, canonicals:{ en:{ ...compact, targetLanguage:'en', source:other } } };
+  const root = { activeKey:'a', original:source, variants:{ a:variant } };
+  const stored = snapshot(root);
+  assert.equal(api.canonicalForLanguage(variant,'full').source,source);
+  assert.equal(api.canonicalForLanguage(variant,'full').fallbackKorean,expected.fallbackKorean);
+  assert.deepEqual(snapshot(root),stored,'reading alone leaves the persisted record unchanged');
+
+  compactPhraseStore(root);
+  const saved = snapshot(root);
+  assert.deepEqual(saved.variants.a.canonical,snapshot(expected));
+  assert.equal(saved.variants.a.canonicals.en.source,other,'an explicit source takes precedence over a historical alias');
+  assert.equal(saved.variants.a.canonicals.en.fallbackKorean,expected.fallbackKorean);
+  assert.equal(Object.hasOwn(saved.variants.a.canonicals.en,'pdSharedSource'),false);
+  assert.equal(Object.hasOwn(saved.variants.a.canonicals.en,'pdSharedFallback'),false);
+  assert.equal(phraseStoreOriginal(saved),source);
 });
