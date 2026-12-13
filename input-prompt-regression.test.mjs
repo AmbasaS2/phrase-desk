@@ -239,3 +239,15 @@ test('saved custom input is actually sent to the translator, and output selectio
  assert.ok(again.buildInputTranslationPrompt('안녕').includes('NATIVE INPUT French'));
  assert.equal(again.globalPrompt(),'OUTPUT STAYS {{target_language}}');
 });
+
+test('typed visible text and correction labels keep thought and notes out of the composer',()=>{
+ const src=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
+ const fn=name=>Function('return '+src.match(new RegExp('function '+name+'\\([\\s\\S]*?\\n\\}'))[0])();
+ const extract=fn('extractAIText'),correct=fn('parseInputCorrectionResult');
+ assert.equal(extract({candidates:[{content:{parts:[{thought:true,text:'analysis'},{text:'Hi'}]}}]}),'Hi');
+ assert.equal(extract({choices:[{message:{content:[{type:'reasoning',text:'secret'},{type:'text',text:'answer'}]}}]}),'answer');
+ assert.equal(extract({parts:[{thought:true,text:'analysis'}]}),'');
+ assert.deepEqual(correct('**SUGGESTED:** Hi\n**NOTES:** Fine'),{suggested:'Hi',notes:'Fine'});
+ assert.equal(correct('Notes: no edits','Hi').suggested,'Hi');
+ assert.equal(correct('His notes: nothing.').suggested,'His notes: nothing.');
+});

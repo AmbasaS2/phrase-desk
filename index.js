@@ -1316,18 +1316,23 @@ function requireProfile() {
 }
 function extractAIText(res) {
   if (typeof res === 'string') return res;
+  const visible = parts => Array.isArray(parts) ? parts
+    .filter(p => p && p.thought !== true && (!p.type || p.type === 'text' || p.type === 'output_text') && typeof p.text === 'string')
+    .map(p => p.text).join('') : parts;
   const candidates = [
     res?.content,
     res?.text,
     res?.message?.content,
     res?.choices?.[0]?.message?.content,
     res?.choices?.[0]?.text,
-    res?.candidates?.[0]?.content?.parts?.map?.(p => p?.text || '').join(''),
-    res?.candidates?.[0]?.content?.parts?.[0]?.text,
-    res?.parts?.map?.(p => p?.text || '').join(''),
+    res?.candidates?.[0]?.content?.parts,
+    res?.parts,
     res?.output_text,
   ];
-  for (const c of candidates) if (typeof c === 'string' && c.trim()) return c;
+  for (const candidate of candidates) {
+    const c = visible(candidate);
+    if (typeof c === 'string' && c.trim()) return c;
+  }
   return '';
 }
 
@@ -7207,11 +7212,18 @@ function buildInputCorrectionPrompt(text = '') {
   return lines.join('\n');
 }
 function parseInputCorrectionResult(raw = '', original = '') {
-  const text = String(raw || '').trim();
-  const suggested = (text.match(/SUGGESTED:\s*([\s\S]*?)(?:\n\s*NOTES:|$)/i)?.[1] || '').trim();
-  const notes = (text.match(/NOTES:\s*([\s\S]*)$/i)?.[1] || '').trim();
-  const fallback = suggested || text.replace(/^```(?:text|markdown|md)?\s*\n?|```$/gi, '').trim();
-  return { suggested: fallback || String(original || '').trim(), notes };
+  const text = String(raw || '').trim().replace(/^\x60{3}(?:text|markdown|md)?\s*\n([\s\S]*?)\n\x60{3}$/i,'$1').trim();
+  const label = /^[ \t]*(?:\*\*|__)?(SUGGESTED|NOTES)(?:\*\*|__)?[ \t]*[:：](?:\*\*|__)?[ \t]*/gim;
+  let start = null, end = text.length, notes = '';
+  for (const hit of text.matchAll(label)) {
+    if (hit[1].toUpperCase() === 'SUGGESTED') start ??= hit.index + hit[0].length;
+    else {
+      end = hit.index;
+      notes = text.slice(hit.index + hit[0].length).trim();
+      break;
+    }
+  }
+  return { suggested: text.slice(start ?? 0,end).trim() || String(original || '').trim(), notes };
 }
 function sendComposerText(value = '', work = pdCaptureComposerWork()) {
   if (!pdComposerWorkCurrent(work)) return false;
