@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.58
+
+- Let the built-in Korean style follow the speaker’s own way of addressing the listener. Explicit character rules take priority and social conventions help when the scene offers few clues. Saved translations remain unchanged until retranslated.
+
 ## 1.6.57
 
 - Improve Korean translation of dialogue that switches languages and preserve fractional quantities in their original units. Retranslate a message to apply the updated built-in style to a saved translation.

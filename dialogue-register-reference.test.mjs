@@ -103,9 +103,10 @@ test('default Korean dialogue rules work even when no previous translation exist
   const source = 'Andrew turned to his friend Claude. "What if she does not come back?"';
   const prompt = api.buildPrompt(source, 'canonical', {recentContext:'',voiceReference:'',registerReference:''});
   assert.match(prompt, /화자와 청자/);
-  assert.match(prompt, /허물없는 친구끼리는 반말/);
-  assert.match(prompt, /초면에는 자연스러운 해요체/);
-  assert.match(prompt, /위계와 둘만의 관례/);
+  assert.match(prompt, /명시된 캐릭터별 번역 규칙을 우선/);
+  assert.match(prompt, /원문과 설정에 드러난 만큼만/);
+  assert.match(prompt, /단서가 부족할 때만 사회적 관례/);
+  assert.doesNotMatch(prompt, /초면에는|친구끼리는 반말/);
   assert.match(prompt, /상대가 바뀌면 다시 판단/);
   assert.match(prompt, /Message author \(may narrate other speakers\)/);
   assert.doesNotMatch(prompt, /Earlier wording|Primary source speaker|안 돌아오면/);
@@ -120,7 +121,7 @@ test('custom style and explicit character preferences are not silently replaced'
   }});
   const prompt = api.buildPrompt('Hello.', 'canonical', {recentContext:'',voiceReference:'',registerReference:''});
   assert.ok(prompt.startsWith('CUSTOM STYLE: use polite dialogue.'));
-  assert.doesNotMatch(prompt, /허물없는 친구끼리는|한국어 소설의/);
+  assert.doesNotMatch(prompt, /원문과 설정에 드러난 만큼만|한국어 소설의/);
   const withCache = api.buildPrompt('Hello.', 'canonical', {registerReference:'cached sample'});
   assert.match(withCache, /never copy a prior mistranslation/);
   assert.match(withCache, /cached sample/);
@@ -178,7 +179,7 @@ test('only the Korean output default changes with target, keeping user text and 
   for (const code of ['ja','fr','es','en']) {
     api.settings.targetLanguage = code;
     const prompt = api.buildPrompt('Hello.', 'canonical', meta);
-    assert.doesNotMatch(prompt, /준비됐어|허물없는 친구끼리는|한국어 소설의/);
+    assert.doesNotMatch(prompt, /준비됐어|원문과 설정에 드러난 만큼만|한국어 소설의/);
     assert.match(prompt, /PD_FMT/);
   }
   api.settings.targetLanguage = 'ko';
