@@ -57,7 +57,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.59";
+const PD_VERSION = "1.6.60";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -6920,10 +6920,18 @@ function setupSettingsPanel() {
   guideButton.className = 'menu_button menu_button_icon';
   guideButton.innerHTML = '<i class="fa-solid fa-circle-question" aria-hidden="true"></i>';
   guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getUiLocale()) ? '사용 안내' : 'User guide');
-  const guideHeader = document.querySelector('#phrase-desk-settings > .inline-drawer-header');
-  const guideChevron = guideHeader?.querySelector('.inline-drawer-icon');
-  if (guideChevron) guideHeader.insertBefore(guideButton, guideChevron);
-  else document.querySelector('.pd-settings-inner')?.prepend(guideButton);
+  const guideHeader = document.querySelector('#phrase-desk-settings .pd-basic-translation-toggle');
+  if (guideHeader) {
+    const row = document.createElement('div');
+    row.className = 'pd-translation-guide-header';
+    row.style.cssText = 'display:flex;align-items:center;gap:2px;min-width:0;';
+    guideHeader.before(row);
+    guideHeader.style.flex = '1 1 0';
+    guideHeader.style.minWidth = '0';
+    row.append(guideHeader, guideButton);
+  } else {
+    document.querySelector('.pd-settings-inner')?.prepend(guideButton);
+  }
   guideButton.style.cssText = 'flex:0 0 auto;margin-inline-start:auto;margin-block:0;padding:0;min-width:1.8em;width:1.8em;height:1.8em;border:0;background:transparent;box-shadow:none;';
   guideButton.onclick = event => { event.preventDefault(); event.stopPropagation(); return openQuickGuide('settings'); };
   typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(document.getElementById('pd-debug-panel'), slothDebug, {getPopup:()=>({Popup,POPUP_TYPE}),getLocale:()=>getUiLocale()});
