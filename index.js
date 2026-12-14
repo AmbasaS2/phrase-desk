@@ -57,7 +57,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.58";
+const PD_VERSION = "1.6.59";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -6919,9 +6919,13 @@ function setupSettingsPanel() {
   guideButton.id = 'pd-settings-guide';
   guideButton.className = 'menu_button menu_button_icon';
   guideButton.innerHTML = '<i class="fa-solid fa-circle-question" aria-hidden="true"></i>';
-  guideButton.append(/^ko/i.test(getUiLocale()) ? '빠른 안내' : 'Quick guide');
-  guideButton.onclick = () => openQuickGuide('settings');
-  document.querySelector('.pd-settings-inner')?.prepend(guideButton);
+  guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getUiLocale()) ? '사용 안내' : 'User guide');
+  const guideHeader = document.querySelector('#phrase-desk-settings > .inline-drawer-header');
+  const guideChevron = guideHeader?.querySelector('.inline-drawer-icon');
+  if (guideChevron) guideHeader.insertBefore(guideButton, guideChevron);
+  else document.querySelector('.pd-settings-inner')?.prepend(guideButton);
+  guideButton.style.cssText = 'flex:0 0 auto;margin-inline-start:auto;margin-block:0;padding:0;min-width:1.8em;width:1.8em;height:1.8em;border:0;background:transparent;box-shadow:none;';
+  guideButton.onclick = event => { event.preventDefault(); event.stopPropagation(); return openQuickGuide('settings'); };
   typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(document.getElementById('pd-debug-panel'), slothDebug, {getPopup:()=>({Popup,POPUP_TYPE}),getLocale:()=>getUiLocale()});
 }
 
@@ -9637,9 +9641,9 @@ async function openNotebook() {
   const html = `<div class="pd-popover pd-notebook" role="dialog" aria-labelledby="pd-notebook-title">
     <header class="pd-head"><h2 id="pd-notebook-title">Phrase Desk</h2>
       <div class="pd-head-actions">
-        <button type="button" id="pd-notes-guide"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button>
         <button type="button" id="pd-study-calendar" title="${esc(pdT('학습 달력'))}" aria-label="${esc(pdT('학습 달력'))}"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>
         <button type="button" id="pd-gear" title="${esc(pdT('설정'))}" aria-label="${esc(pdT('설정'))}"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>
+        <button type="button" id="pd-notes-guide"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button>
         <button type="button" data-close-pop title="${esc(pdT('닫기'))}" aria-label="${esc(pdT('닫기'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
       </div>
     </header>
@@ -9702,7 +9706,7 @@ async function openNotebook() {
   $('[data-close-pop]').on('click',()=>closePhraseDesk());
   const guideButton = document.querySelector('#pd-notes-guide');
   if (guideButton) {
-      guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getUiLocale()) ? '빠른 안내' : 'Quick guide');
+      guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getUiLocale()) ? '사용 안내' : 'User guide');
       guideButton.onclick = () => openQuickGuide('notes');
   }
   $('#pd-gear').on('click',openManageModal);
@@ -11799,35 +11803,479 @@ if (!pdDuplicateModule) {
 
 function openQuickGuide(topic) {
     const ko = /^ko/i.test(getUiLocale());
-    const [heading, ...lines] = {
-        settings: [
-            ko ? "채팅 번역" : "Chat translation",
-            ko ? "연결 프로필과 번역 언어를 고른 뒤 메시지의 번역 버튼으로 먼저 확인하세요. 매번 번역하고 싶을 때만 자동 번역을 켜세요." : "Choose a profile and target language. Try the translation button on one message before enabling automatic translation.",
-            ko ? "원문을 다시 읽으려면 표시를 전환하세요. 번역 버튼을 길게 누르면 새로 번역하므로 AI 사용량이 추가될 수 있습니다." : "Switch views to reread the original. Holding the translation button requests a fresh translation and may use additional AI credits.",
+    const panel = buildAmbasaGuide(document, {
+  "title": [
+    "Phrase Desk 사용 안내",
+    "Phrase Desk guide"
+  ],
+  "starts": {
+    "settings": "start",
+    "notes": "notes"
+  },
+  "pages": [
+    {
+      "key": "start",
+      "nav": [
+        "번역 시작",
+        "Start"
+      ],
+      "heading": [
+        "번역만 쓸지, 공부도 할지 고르세요",
+        "Translate only or study as well"
+      ],
+      "lead": [
+        "확장 설정의 번역 설정에서 연결, 학습 언어, 번역 언어를 지정합니다. 한 메시지부터 시험해 보세요.",
+        "Set the connection, study language and translation language. Try one message first."
+      ],
+      "steps": [
+        {
+          "icon": "globe",
+          "label": [
+            "번역 엔진",
+            "Translation engine"
+          ],
+          "body": [
+            "구글 간편 번역은 모델 API 없이 빠르게 읽을 때, 연결 프로필은 캐릭터의 말투와 프롬프트를 반영하고 싶을 때 사용합니다.",
+            "Quick Google Translation does not use the model API. Choose a connection profile for voice and prompt-aware translation."
+          ]
+        },
+        {
+          "icon": "language",
+          "label": [
+            "학습 언어와 번역 언어",
+            "Study and target languages"
+          ],
+          "body": [
+            "학습 언어는 입력 번역, 교정과 표현 연습에 사용합니다. 번역 언어는 읽는 번역문과 해설에 사용합니다.",
+            "Study language controls input, corrections and practice. Target language controls reading translations and explanations."
+          ]
+        },
+        {
+          "icon": "comment",
+          "label": [
+            "자동 번역",
+            "Automatic translation"
+          ],
+          "body": [
+            "필요하면 캐릭터만, 유저만, 둘 다 중 선택하세요. 수동 번역만 사용해도 됩니다.",
+            "Choose character only, user only or both if needed. Manual translation works too."
+          ]
+        },
+        {
+          "icon": "pen",
+          "label": [
+            "번역 프롬프트",
+            "Translation prompts"
+          ],
+          "body": [
+            "고급 설정의 입력, 출력, 캐릭터 전용 프롬프트는 연결 프로필 번역에서 사용합니다.",
+            "Input, output and character-specific prompts in Advanced settings apply to profile-based translation."
+          ]
+        }
+      ]
+    },
+    {
+      "key": "display",
+      "nav": [
+        "메시지 번역",
+        "Display"
+      ],
+      "heading": [
+        "원문과 번역을 읽기 편하게 표시하기",
+        "Choose how to read original and translation"
+      ],
+      "lead": [
+        "메시지 옆 지구본으로 번역하고, 번역 버튼을 길게 누르면 새 번역을 요청할 수 있습니다.",
+        "Use the globe beside a message to translate. Holding it requests a fresh translation."
+      ],
+      "steps": [
+        {
+          "icon": "globe",
+          "label": [
+            "채팅 번역 방식",
+            "Chat translation mode"
+          ],
+          "body": [
+            "번역문만, 전체 원문과 번역 병기, 대사만 병기 중에서 선택합니다.",
+            "Choose translation only, full bilingual or dialogue-only bilingual."
+          ]
+        },
+        {
+          "icon": "list",
+          "label": [
+            "병기 스타일",
+            "Bilingual style"
+          ],
+          "body": [
+            "문장 옆, 문장 아래, 줄별, 문단별, 완전 분리 등 읽기 편한 방식을 고르세요.",
+            "Choose side-by-side sentences, below sentences, line, paragraph or separated views."
+          ]
+        },
+        {
+          "icon": "eye",
+          "label": [
+            "뜻 블러와 주석",
+            "Blur and annotations"
+          ],
+          "body": [
+            "고급 설정에서 뜻을 가리거나 해설을 함께 표시하는 학습 옵션을 조절합니다.",
+            "Use Advanced settings for hiding meanings or displaying learning annotations."
+          ]
+        },
+        {
+          "icon": "font",
+          "label": [
+            "입력창 Aa",
+            "Input Aa"
+          ],
+          "body": [
+            "짧게 누르면 불러온 메시지의 원문과 번역 표시를 전환합니다. 길게 누르면 빠른 메뉴를 엽니다.",
+            "Tap to switch loaded messages between original and translated display. Hold for the quick menu."
+          ]
+        }
+      ],
+      "demo": {
+        "type": "choices",
+        "title": [
+          "번역 표시 체험",
+          "Try bilingual display"
         ],
-        notes: [
-            ko ? "표현 노트" : "Phrase notebook",
-            ko ? "병기 번역에서 다시 보고 싶은 표현을 저장하세요. 노트에 보이지 않으면 언어와 학습 상태 필터를 확인하세요." : "Save an expression from a bilingual translation. If you cannot find it in the notebook, check the language and study status filters.",
-            ko ? "아직 헷갈리는 표현을 골라 복습하고 학습 달력에서 기록을 확인하세요." : "Review expressions you still find difficult and check your activity in the study calendar.",
-        ],
-    }[topic];
-    const panel = document.createElement('section');
-    panel.dataset.quickGuide = 'phrase-desk';
-    const title = document.createElement('h3');
-    title.textContent = heading;
-    panel.append(title);
-    for (const line of lines) {
-        const paragraph = document.createElement('p');
-        paragraph.textContent = line;
-        panel.append(paragraph);
+        "options": [
+          {
+            "label": [
+              "원문",
+              "Original"
+            ],
+            "body": [
+              "“You could've told me, you know.”",
+              "“You could've told me, you know.”"
+            ],
+            "icon": "file-lines"
+          },
+          {
+            "label": [
+              "번역문만",
+              "Translation only"
+            ],
+            "body": [
+              "나한테 말해도 됐잖아.",
+              "나한테 말해도 됐잖아."
+            ],
+            "icon": "language"
+          },
+          {
+            "label": [
+              "병기",
+              "Bilingual"
+            ],
+            "body": [
+              "“You could've told me, you know.”\n나한테 말해도 됐잖아.",
+              "“You could've told me, you know.”\n나한테 말해도 됐잖아."
+            ],
+            "icon": "comments"
+          }
+        ]
+      }
+    },
+    {
+      "key": "input",
+      "nav": [
+        "입력과 교정",
+        "Input"
+      ],
+      "heading": [
+        "보낼 문장을 직접 고르기",
+        "Choose what to send"
+      ],
+      "lead": [
+        "입력 번역과 보내기 전 입력 교정은 별개 기능입니다. 고급 설정에서 필요한 것만 켜세요.",
+        "Input translation and pre-send correction are separate. Enable only what you need."
+      ],
+      "steps": [
+        {
+          "icon": "language",
+          "label": [
+            "입력 번역",
+            "Input translation"
+          ],
+          "body": [
+            "입력창에 쓴 글을 학습 언어로 번역합니다. 출력 번역 프롬프트와 따로 관리합니다.",
+            "Translate what you type into the study language. Its prompt is separate from the output prompt."
+          ]
+        },
+        {
+          "icon": "pen",
+          "label": [
+            "입력 교정",
+            "Input correction"
+          ],
+          "body": [
+            "추천문과 교정 이유를 확인하고 원문 그대로 보내거나 추천문으로 보내세요.",
+            "Review the suggestion and explanation, then send your original or suggested sentence."
+          ]
+        },
+        {
+          "icon": "floppy-disk",
+          "label": [
+            "표현 저장",
+            "Save expression"
+          ],
+          "body": [
+            "교정 추천문을 표현 노트에 저장할 수 있습니다. 저장 자체는 추가 모델 요청을 하지 않습니다.",
+            "Save the suggested expression to the notebook. Saving itself does not call the model again."
+          ]
+        },
+        {
+          "icon": "circle-info",
+          "label": [
+            "프롬프트 저장",
+            "Save prompts"
+          ],
+          "body": [
+            "커스텀 입력 및 출력 프롬프트를 편집한 후 저장해야 실제 번역에 반영됩니다. 기존 번역은 그대로 남습니다.",
+            "Save edited custom input and output prompts before they apply. Existing translations remain."
+          ]
+        }
+      ]
+    },
+    {
+      "key": "notes",
+      "nav": [
+        "표현 노트",
+        "Notebook"
+      ],
+      "heading": [
+        "롤플에서 만난 표현 모으기",
+        "Collect expressions from roleplay"
+      ],
+      "lead": [
+        "원문 표현을 드래그한 뒤 나타나는 Aa를 누르세요.",
+        "Select an original expression, then press the Aa button."
+      ],
+      "steps": [
+        {
+          "icon": "floppy-disk",
+          "label": [
+            "표현 저장",
+            "Save expression"
+          ],
+          "body": [
+            "선택한 표현을 바로 노트에 추가합니다. AI 요청은 발생하지 않습니다.",
+            "Add the selection to the notebook directly without an AI call."
+          ]
+        },
+        {
+          "icon": "brain",
+          "label": [
+            "표현 알아보기",
+            "Explore expression"
+          ],
+          "body": [
+            "문맥에 맞는 뜻과 뉘앙스, 문법 설명을 연결 프로필로 요청합니다. 결과는 저장 전에 수정할 수 있습니다.",
+            "Request context-aware meaning, nuance and grammar through your profile. Edit the result before saving."
+          ]
+        },
+        {
+          "icon": "magnifying-glass",
+          "label": [
+            "노트 검색과 필터",
+            "Search and filters"
+          ],
+          "body": [
+            "표현, 뜻, 태그로 검색하고 언어 및 학습 상태 필터로 원하는 표현을 찾아보세요.",
+            "Search expressions, meanings and tags, then filter by language and study status."
+          ]
+        },
+        {
+          "icon": "pen",
+          "label": [
+            "AI 어휘 교정",
+            "Vocabulary review"
+          ],
+          "body": [
+            "어색한 표현이나 반복되는 표현을 검토하고 필요한 기록만 수정합니다.",
+            "Review awkward or repeated expressions and change the records you need."
+          ]
+        }
+      ]
+    },
+    {
+      "key": "practice",
+      "nav": [
+        "복습과 연습",
+        "Practice"
+      ],
+      "heading": [
+        "모은 표현을 실제로 써보기",
+        "Practice the expressions you saved"
+      ],
+      "lead": [
+        "표현 노트에서 공부할 항목을 고르고 쪽지 시험이나 AI 답변 연습을 사용하세요.",
+        "Select expressions in the notebook and use quizzes or AI response practice."
+      ],
+      "steps": [
+        {
+          "icon": "file-lines",
+          "label": [
+            "쪽지 시험",
+            "Quiz"
+          ],
+          "body": [
+            "저장한 표현을 떠올려 답을 확인합니다. 학습 상태를 조절해 복습할 항목을 정리하세요.",
+            "Recall saved expressions and check the answers. Use study status to organize review."
+          ]
+        },
+        {
+          "icon": "comments",
+          "label": [
+            "AI 답변 연습",
+            "AI response practice"
+          ],
+          "body": [
+            "표현을 사용해 답변하고 피드백을 받습니다. AI가 필요한 기능은 선택한 모델 연결을 사용합니다.",
+            "Write a response using the expression and receive feedback. AI tools use your selected profile."
+          ]
+        },
+        {
+          "icon": "calendar-days",
+          "label": [
+            "학습 달력",
+            "Learning calendar"
+          ],
+          "body": [
+            "공부한 날짜와 활동 기록을 확인합니다.",
+            "Review study dates and activity."
+          ]
+        },
+        {
+          "icon": "shield-halved",
+          "label": [
+            "저장과 백업",
+            "Data and backup"
+          ],
+          "body": [
+            "번역 캐시 삭제와 표현 노트 데이터 정리는 별개입니다. 필요한 기록을 먼저 백업하세요.",
+            "Translation cache and notebook cleanup are separate. Back up records you want to keep."
+          ]
+        }
+      ]
     }
-    const manual = document.createElement('a');
-    manual.href = 'https://ambasas2.github.io/' + (ko ? 'ko' : 'en') + '/phrase-desk.html';
-    manual.target = '_blank';
-    manual.rel = 'noopener noreferrer';
-    manual.textContent = ko ? '사용 설명서' : 'User guide';
-    panel.append(manual);
+  ]
+}, ko, topic, 'phrase-desk');
     return new Popup(panel, POPUP_TYPE.TEXT, '', {
-        leftAlign: true, allowVerticalScrolling: true, okButton: ko ? '닫기' : 'Close',
+        leftAlign:true, allowVerticalScrolling:true, okButton:ko?'닫기':'Close',
     }).show();
 }
+
+function buildAmbasaGuide(doc, guide, ko, topic, slug, options = {}) {
+    const lang = ko ? 0 : 1, tr = pair => pair[lang], pages = guide.pages;
+    const start = guide.starts?.[topic] || topic;
+    let active = Math.max(0, pages.findIndex(p => p.key === start));
+    const panel = doc.createElement("section");
+    panel.dataset.quickGuide = slug;
+    panel.className = "ambasa-guide";
+    const add = (parent, tag, cls, text) => {
+        const el = doc.createElement(tag);
+        if (cls) el.className = cls;
+        if (text != null) el.textContent = text;
+        if (parent) parent.append(el);
+        return el;
+    };
+    const btn = (parent, label, cls, action) => {
+        const b = add(parent, "button", cls, label); b.type = "button"; b.addEventListener("click", action); return b;
+    };
+    const icons = {"wand-magic-sparkles":"\ue2ca","book-open":"\uf518","book":"\uf02d","brain":"\uf5dc","sliders":"\uf1de","circle-info":"\uf05a","magnifying-glass":"\uf002","link":"\uf0c1","circle":"\uf111","ban":"\uf05e","code-merge":"\uf387","scissors":"\uf0c4","compress":"\uf066","pen":"\uf304","floppy-disk":"\uf0c7","arrow-rotate-left":"\uf2ea","clock":"\uf017","file-lines":"\uf15c","users":"\uf0c0","user":"\uf007","user-plus":"\uf234","globe":"\uf0ac","language":"\uf1ab","calendar-days":"\uf073","comment":"\uf075","comments":"\uf086","shuffle":"\uf074","map-location-dot":"\uf5a0","location-dot":"\uf3c5","rotate":"\uf2f1","list":"\uf03a","tag":"\uf02b","thumbtack":"\uf08d","gear":"\uf013","display":"\ue163","shield-halved":"\uf3ed","bars":"\uf0c9","calculator":"\uf1ec","chart-simple":"\ue473","scale-balanced":"\uf24e","plug":"\uf1e6","code-branch":"\uf126","gift":"\uf06b","eye":"\uf06e","font":"\uf031","sort":"\uf0dc","external-link":"\uf35d","chevron-left":"\uf053","chevron-right":"\uf054"};
+    const icon = (parent, name, color) => {
+        if (!name) return;
+        const i = add(parent, options.web ? "span" : "i", options.web ? "ag-glyph" : "fa-solid fa-" + name);
+        if (options.web) i.textContent = icons[name] || "\uf05a";
+        i.setAttribute("aria-hidden", "true"); if (color) i.style.color = color;
+        return i;
+    };
+    const style = add(panel, "style");
+    style.textContent = (options.web ? "@font-face{font-family:AmbasaGuideGlyphs;src:url('../assets/iriver-native/webfonts/fa-solid-900.woff2') format('woff2');font-weight:900}.ambasa-guide .ag-glyph{font-family:AmbasaGuideGlyphs;font-weight:900;font-style:normal}" : "") +
+        `.ambasa-guide{width:100%;max-width:36rem;box-sizing:border-box;margin:0 auto;text-align:start;line-height:1.5;overflow-wrap:anywhere;--ag-line:color-mix(in srgb,currentColor 20%,transparent);--ag-soft:color-mix(in srgb,currentColor 6%,transparent)}
+        .ambasa-guide *{box-sizing:border-box}
+        .ambasa-guide :is(h3,h4,p){margin:0}
+        .ambasa-guide .ag-title{font-size:1.13em;font-weight:650;text-align:start;margin:0 0 .6em}
+        .ambasa-guide .ag-nav{display:flex;flex-wrap:wrap;gap:3px 5px;border-bottom:1px solid var(--ag-line);padding-bottom:7px;margin-bottom:12px}
+        .ambasa-guide .ag-button{appearance:none;font:inherit;color:inherit;background:transparent;border:1px solid transparent;box-shadow:none;border-radius:5px;padding:4px 8px;min-height:30px;min-width:30px;max-width:100%;cursor:pointer;text-align:center}
+        .ambasa-guide .ag-nav .ag-button,.ambasa-guide .ag-demo-choices .ag-button{font-size:.88em;line-height:1.3;white-space:normal}
+        .ambasa-guide .ag-button:is(:hover,:focus-visible){background:var(--ag-soft);border-color:var(--ag-line)}
+        .ambasa-guide .ag-button[aria-pressed=true]{background:var(--ag-soft);border-color:var(--ag-line);font-weight:650}
+        .ambasa-guide .ag-button:disabled{opacity:.35;cursor:default}
+        .ambasa-guide .ag-body{display:grid;gap:10px;min-width:0}
+        .ambasa-guide .ag-body h4{font-size:1.06em;line-height:1.35;font-weight:650}
+        .ambasa-guide .ag-lead{opacity:.87;font-size:.94em}
+        .ambasa-guide .ag-steps{display:grid;gap:0;min-width:0}
+        .ambasa-guide .ag-step{display:grid;grid-template-columns:27px minmax(0,1fr);align-items:start;gap:8px;padding:9px 0;border-top:1px solid var(--ag-line)}
+        .ambasa-guide .ag-step:first-child{border-top:0}
+        .ambasa-guide .ag-step-icon{display:grid;place-items:center;border-radius:5px;background:var(--ag-soft);height:27px}
+        .ambasa-guide .ag-step strong{display:block;font-weight:650;font-size:.95em;margin:0 0 2px}
+        .ambasa-guide .ag-step p{font-size:.92em;line-height:1.48}
+        .ambasa-guide .ag-demo{border:1px solid var(--ag-line);padding:10px;border-radius:7px;display:grid;gap:8px;min-width:0}
+        .ambasa-guide .ag-demo strong{font-size:.93em}
+        .ambasa-guide .ag-demo-choices{display:flex;flex-wrap:wrap;gap:4px}
+        .ambasa-guide .ag-demo-choices i,.ambasa-guide .ag-demo-choices .ag-glyph{margin-inline-end:5px}
+        .ambasa-guide .ag-example{white-space:pre-line;background:var(--ag-soft);padding:8px;border-radius:5px;font-size:.92em;line-height:1.5;min-width:0}
+        .ambasa-guide .ag-demo-note{font-size:.79em;opacity:.68}
+        .ambasa-guide .ag-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:12px;border-top:1px solid var(--ag-line);padding-top:9px}
+        .ambasa-guide .ag-manual{display:inline-flex;align-items:center;gap:5px;color:inherit;font-size:.87em;text-decoration:underline;text-underline-offset:2px}
+        .ambasa-guide .ag-controls{display:flex;align-items:center;gap:4px;margin-inline-start:auto;flex-shrink:0}
+        .ambasa-guide .ag-count{font-size:.82em;font-variant-numeric:tabular-nums;min-width:3.2em;text-align:center;opacity:.8}
+        .ambasa-guide .ag-budget-bar{height:12px;border-radius:4px;display:flex;overflow:hidden;background:var(--ag-soft)}
+        .ambasa-guide .ag-budget-bar>span:first-child{background:#5995ed}
+        .ambasa-guide .ag-budget-bar>span:last-child{flex:1;background:#36a269}
+        .ambasa-guide input[type=range]{width:100%;max-width:100%;margin:0}
+        .ambasa-guide .ag-budget-caption{font-variant-numeric:tabular-nums;font-size:.88em;white-space:pre-line}
+        @media(max-width:360px){.ambasa-guide .ag-button{padding:4px 6px}.ambasa-guide .ag-step{grid-template-columns:24px minmax(0,1fr);gap:6px}.ambasa-guide .ag-step-icon{height:24px}}`;
+    add(panel,"h3","ag-title",tr(guide.title));
+    const nav = add(panel,"nav","ag-nav"); nav.setAttribute("aria-label",ko?"사용 안내 목차":"Guide contents");
+    const body = add(panel,"div","ag-body");
+    const footer = add(panel,"div","ag-footer");
+    const manual = add(footer,"a","ag-manual");
+    manual.href = "https://ambasas2.github.io/"+(ko?"ko":"en")+"/"+slug+".html";
+    manual.target="_blank"; manual.rel="noopener noreferrer"; icon(manual,"external-link");
+    manual.append(doc.createTextNode(ko?"사용설명서 바로가기":"Open user guide"));
+    const controls = add(footer,"div","ag-controls");
+    const previous = btn(controls,"","ag-button",()=>show(active-1)); icon(previous,"chevron-left"); previous.setAttribute("aria-label",ko?"이전 페이지":"Previous page");
+    const count = add(controls,"span","ag-count"); count.setAttribute("role","status");
+    const next = btn(controls,"","ag-button",()=>show(active+1)); icon(next,"chevron-right"); next.setAttribute("aria-label",ko?"다음 페이지":"Next page");
+    const tabs = pages.map((p,i)=>{const b=btn(nav,tr(p.nav),"ag-button",()=>show(i)); b.dataset.guidePage=p.key; return b;});
+    function renderDemo(parent,demo) {
+        const sample=add(parent,"section","ag-demo"); add(sample,"strong","",tr(demo.title));
+        if(demo.type==="choices"){
+            const group=add(sample,"div","ag-demo-choices"); group.setAttribute("role","group"); group.setAttribute("aria-label",tr(demo.title));
+            const example=add(sample,"div","ag-example"); example.setAttribute("aria-live","polite");
+            const buttons=demo.options.map((o,i)=>{const b=btn(group,"","ag-button",()=>select(i)); b.dataset.guideDemoChoice=String(i); icon(b,o.icon,o.color); b.append(doc.createTextNode(tr(o.label))); return b;});
+            function select(i){buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));example.textContent=tr(demo.options[i].body);}
+            select(0);
+        } else if(demo.type==="budget"){
+            add(sample,"p","ag-lead",tr(demo.lead));
+            const range=add(sample,"input"); range.type="range";range.min="2000";range.max="6000";range.step="500";range.value="3000";range.setAttribute("aria-label",ko?"책별 예산 예시":"Example book cap");
+            const bar=add(sample,"div","ag-budget-bar"); bar.setAttribute("aria-hidden","true"); const used=add(bar,"span"); add(bar,"span");
+            const caption=add(sample,"p","ag-budget-caption"); caption.setAttribute("aria-live","polite");
+            const render=()=>{const n=Number(range.value);used.style.width=(2000/n*100)+"%";caption.textContent=ko?`최대 ${n.toLocaleString("ko-KR")}토큰\n상시 2,000 / 추가 가능 ${(n-2000).toLocaleString("ko-KR")}`:`Cap ${n.toLocaleString("en-US")} tokens\nAlways on 2,000 / Remaining ${(n-2000).toLocaleString("en-US")}`;};
+            range.addEventListener("input",render);render();
+        }
+        add(sample,"small","ag-demo-note",ko?"연습용 예시입니다. 실제 설정이나 데이터는 바뀌지 않습니다.":"Practice example. No actual settings or data are changed.");
+    }
+    function show(index){
+        if(index<0||index>=pages.length)return;
+        active=index;const p=pages[index];panel.dataset.guideActive=p.key;
+        tabs.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
+        body.replaceChildren();add(body,"h4","",tr(p.heading));add(body,"p","ag-lead",tr(p.lead));
+        const steps=add(body,"div","ag-steps");
+        for(const step of p.steps){
+            const item=add(steps,"div","ag-step");icon(add(item,"span","ag-step-icon"),step.icon,step.color);
+            const text=add(item,"div");add(text,"strong","",tr(step.label));add(text,"p","",tr(step.body));
+        }
+        if(p.demo)renderDemo(body,p.demo);
+        previous.disabled=index===0;next.disabled=index===pages.length-1;count.textContent=(index+1)+" / "+pages.length;
+        const scroller = panel.closest(".popup-content, .lm-popup-body, dialog");
+        if (scroller) scroller.scrollTop = 0;
+    }
+    show(active);
+    return panel;
+}
+
