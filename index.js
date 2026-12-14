@@ -6914,6 +6914,14 @@ function setupSettingsPanel() {
   setupBasicTranslationSettingsGroup();
   setupAdvancedSettingsGroup();
   $('#pd-clear-chat-cache').on('click', clearCurrentChatTranslationCache);
+  const guideButton = document.createElement('button');
+  guideButton.type = 'button';
+  guideButton.id = 'pd-settings-guide';
+  guideButton.className = 'menu_button menu_button_icon';
+  guideButton.innerHTML = '<i class="fa-solid fa-circle-question" aria-hidden="true"></i>';
+  guideButton.append(/^ko/i.test(getUiLocale()) ? '빠른 안내' : 'Quick guide');
+  guideButton.onclick = () => openQuickGuide('settings');
+  document.querySelector('.pd-settings-inner')?.prepend(guideButton);
   typeof mountSlothDebugPanel !== "undefined" && mountSlothDebugPanel(document.getElementById('pd-debug-panel'), slothDebug, {getPopup:()=>({Popup,POPUP_TYPE}),getLocale:()=>getUiLocale()});
 }
 
@@ -9629,6 +9637,7 @@ async function openNotebook() {
   const html = `<div class="pd-popover pd-notebook" role="dialog" aria-labelledby="pd-notebook-title">
     <header class="pd-head"><h2 id="pd-notebook-title">Phrase Desk</h2>
       <div class="pd-head-actions">
+        <button type="button" id="pd-notes-guide"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></button>
         <button type="button" id="pd-study-calendar" title="${esc(pdT('학습 달력'))}" aria-label="${esc(pdT('학습 달력'))}"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></button>
         <button type="button" id="pd-gear" title="${esc(pdT('설정'))}" aria-label="${esc(pdT('설정'))}"><i class="fa-solid fa-sliders" aria-hidden="true"></i></button>
         <button type="button" data-close-pop title="${esc(pdT('닫기'))}" aria-label="${esc(pdT('닫기'))}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
@@ -9691,6 +9700,11 @@ async function openNotebook() {
   bindPhraseDeskViewportPlacement();
   placePhraseDeskPopover();
   $('[data-close-pop]').on('click',()=>closePhraseDesk());
+  const guideButton = document.querySelector('#pd-notes-guide');
+  if (guideButton) {
+      guideButton.setAttribute('aria-label', guideButton.title = /^ko/i.test(getUiLocale()) ? '빠른 안내' : 'Quick guide');
+      guideButton.onclick = () => openQuickGuide('notes');
+  }
   $('#pd-gear').on('click',openManageModal);
   $('#pd-notebook-menu-button').on('click', () => setNotebookMenu(document.getElementById('pd-notebook-menu').hidden));
   const actions = {
@@ -11781,4 +11795,39 @@ function scheduleBoot(){
 if (!pdDuplicateModule) {
   if (typeof jQuery === 'function') jQuery(scheduleBoot);
   else document.addEventListener('DOMContentLoaded', scheduleBoot, { once:true });
+}
+
+function openQuickGuide(topic) {
+    const ko = /^ko/i.test(getUiLocale());
+    const [heading, ...lines] = {
+        settings: [
+            ko ? "채팅 번역" : "Chat translation",
+            ko ? "연결 프로필과 번역 언어를 고른 뒤 메시지의 번역 버튼으로 먼저 확인하세요. 매번 번역하고 싶을 때만 자동 번역을 켜세요." : "Choose a profile and target language. Try the translation button on one message before enabling automatic translation.",
+            ko ? "원문을 다시 읽으려면 표시를 전환하세요. 번역 버튼을 길게 누르면 새로 번역하므로 AI 사용량이 추가될 수 있습니다." : "Switch views to reread the original. Holding the translation button requests a fresh translation and may use additional AI credits.",
+        ],
+        notes: [
+            ko ? "표현 노트" : "Phrase notebook",
+            ko ? "병기 번역에서 다시 보고 싶은 표현을 저장하세요. 노트에 보이지 않으면 언어와 학습 상태 필터를 확인하세요." : "Save an expression from a bilingual translation. If you cannot find it in the notebook, check the language and study status filters.",
+            ko ? "아직 헷갈리는 표현을 골라 복습하고 학습 달력에서 기록을 확인하세요." : "Review expressions you still find difficult and check your activity in the study calendar.",
+        ],
+    }[topic];
+    const panel = document.createElement('section');
+    panel.dataset.quickGuide = 'phrase-desk';
+    const title = document.createElement('h3');
+    title.textContent = heading;
+    panel.append(title);
+    for (const line of lines) {
+        const paragraph = document.createElement('p');
+        paragraph.textContent = line;
+        panel.append(paragraph);
+    }
+    const manual = document.createElement('a');
+    manual.href = 'https://ambasas2.github.io/' + (ko ? 'ko' : 'en') + '/phrase-desk.html';
+    manual.target = '_blank';
+    manual.rel = 'noopener noreferrer';
+    manual.textContent = ko ? '사용 설명서' : 'User guide';
+    panel.append(manual);
+    return new Popup(panel, POPUP_TYPE.TEXT, '', {
+        leftAlign: true, allowVerticalScrolling: true, okButton: ko ? '닫기' : 'Close',
+    }).show();
 }

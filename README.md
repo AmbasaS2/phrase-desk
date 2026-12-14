@@ -18,6 +18,8 @@ https://github.com/AmbasaS2/phrase-desk
 
 ## English
 
+Open Quick guide in extension settings for chat translation. For study tools, select the question mark at the top of the notebook.
+
 - Translate RP messages and switch between original and translated text.
 - Study with bilingual text, selectable brackets ([ ], { }, ( )), blurred meanings and numbered notes.
 - Translate and correct your input before sending.
@@ -28,6 +30,8 @@ Choose your translation engine, languages and display mode in the extension sett
 [Read the full guide](https://ambasas2.github.io/en/phrase-desk.html)
 
 ## 한국어
+
+확장 설정의 빠른 안내에서 채팅 번역 방법을 확인하세요. 표현 노트에서는 상단 물음표를 누르세요.
 
 - RP 메시지 번역 및 원문과 번역문 전환
 - 원문·번역 병기, 괄호 선택([ ], { }, ( )), 뜻 블러, 주석
