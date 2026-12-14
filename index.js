@@ -57,7 +57,7 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.58";
+const PD_VERSION = "1.6.59";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -12272,6 +12272,8 @@ function buildAmbasaGuide(doc, guide, ko, topic, slug, options = {}) {
         }
         if(p.demo)renderDemo(body,p.demo);
         previous.disabled=index===0;next.disabled=index===pages.length-1;count.textContent=(index+1)+" / "+pages.length;
+        const scroller = panel.closest(".popup-content, .lm-popup-body, dialog");
+        if (scroller) scroller.scrollTop = 0;
     }
     show(active);
     return panel;
