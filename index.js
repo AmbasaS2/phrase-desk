@@ -57,7 +57,9 @@ function normalizeChatMaxTokens(value) {
   return Number.isFinite(amount) && amount > 0 ? Math.min(32768, Math.max(256, Math.round(amount))) : MAX_TOKENS;
 }
 const CONTEXT_COUNT = 3;
-const PD_VERSION = "1.6.60";
+const REGISTER_LOOKBACK_COUNT = 12;
+const REGISTER_REFERENCE_LIMIT = 1200;
+const PD_VERSION = "1.6.61";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -4251,15 +4253,20 @@ function contextLines(meta = {}, registerRows = null) {
   // feeding the target's displayed translation back as its own reference.
   if (meta?.targetMsg && !resolvedTarget) return '';
   const rows = [];
-  for (let i = Math.max(0, end - CONTEXT_COUNT); i < end; i++) {
+  const recentStart = Math.max(0, end - CONTEXT_COUNT);
+  // Keep the original scene window and its budget unchanged. Korean register
+  // can draw on a wider, bounded window of already cached translations.
+  const start = registerRows ? Math.max(0, end - REGISTER_LOOKBACK_COUNT) : recentStart;
+  for (let i = start; i < end; i++) {
     const m = chat[i]; if (!m?.mes) continue;
+    const recent = i >= recentStart;
+    if (!recent && !m.extra?.phraseDesk) continue;
     const who = m.is_user ? (live?.name1 || ctx?.name1 || 'User') : noteSource(null, m);
     const rawSource = registerRows ? pdCurrentRawMessageSource(m) : undefined;
+    if (registerRows && rawSource && m.extra?.phraseDesk) registerRows.push({ msg:m, who, source:rawSource });
+    if (!recent) continue;
     const source = promptContextSourceFromMsg(m, rawSource);
-    if (source) {
-      rows.push({ i, who, body:source, user:!!m.is_user });
-      if (registerRows && rawSource) registerRows.push({ msg:m, who, source:rawSource });
-    }
+    if (source) rows.push({ i, who, body:source, user:!!m.is_user });
   }
   const joined = rows.map(row => row.who + ': ' + row.body).join('\n');
   const limit = 2400;
@@ -4292,13 +4299,12 @@ function contextLines(meta = {}, registerRows = null) {
   return cleanContextForPrompt([...chosen].sort((a, b) => a[0] - b[0]).map(([, line]) => line).join('\n'));
 }
 // Use only already-loaded, source-matched, complete Korean AI translations.
-// Previous wording is fallible register evidence, never a second source of story facts.
+// The local original around a quotation helps the model identify its actual
+// speaker and listener; the message author alone cannot identify either.
 function previousRegisterReference(rows = [], target = targetLanguage()) {
   if (target.code !== 'ko') return '';
-  const limit = 720;
-  const samples = [];
-  let remaining = limit;
-  for (let i = rows.length - 1; i >= 0 && remaining > 80; i--) {
+  const candidates = [];
+  for (let i = rows.length - 1; i >= 0; i--) {
     const row = rows[i];
     const source = String(row.source || '').replace(/\r\n/g, '\n');
     if (!source) continue;
@@ -4316,29 +4322,63 @@ function previousRegisterReference(rows = [], target = targetLanguage()) {
       || record.sourceHash !== sourceHash || !Array.isArray(record.units)) continue;
     const recordSource = record.source ?? (record.pdSharedSource === true ? source : '');
     if (recordSource !== source) continue;
-    // Prefer quoted speech. A short unquoted message may itself be dialogue.
-    const hasQuotes = Array.isArray(record.groups?.quote) && record.groups.quote.length > 0;
+    const quotes = Array.isArray(record.groups?.quote) ? record.groups.quote : [];
+    const hasQuotes = quotes.length > 0;
     if (!hasQuotes && (source.length > 300 || looksLikeStructuralHtml(source) || source.includes('```'))) continue;
     const messageSamples = [];
-    for (let j = record.units.length - 1; j >= 0 && messageSamples.length < 2 && remaining > 80; j--) {
+    const seenQuotes = new Set();
+    for (let j = record.units.length - 1; j >= 0 && messageSamples.length < 2; j--) {
       const unit = record.units[j];
-      if (!unit || unit.info || (hasQuotes && (!Number.isInteger(unit.quoteId) || unit.quoteId < 0))
+      if (!unit || unit.info || (hasQuotes && (!Number.isInteger(unit.quoteId) || unit.quoteId < 0 || seenQuotes.has(unit.quoteId)))
         || !Number.isSafeInteger(unit.start) || !Number.isSafeInteger(unit.end)
         || unit.start < 0 || unit.end <= unit.start || unit.end > source.length
         || unit.sourceText !== source.slice(unit.start, unit.end)
         || typeof unit.ko !== 'string' || !/[가-힣]/.test(unit.ko)) continue;
-      const original = clipReferenceText(norm(cleanContextForPrompt(unit.sourceText, Infinity)), 110);
-      const translated = clipReferenceText(norm(cleanContextForPrompt(unit.ko, Infinity)), 140);
+      const original = clipReferenceText(norm(cleanContextForPrompt(unit.sourceText, Infinity)), 100);
+      const translated = clipReferenceText(norm(cleanContextForPrompt(unit.ko, Infinity)), 120);
       if (!original || !translated) continue;
+      // Use the whole quotation's bounds when available, so a long utterance
+      // does not crowd out the adjacent dialogue tag. Old records may only
+      // have quote IDs; their verified unit coordinates still work.
+      const quote = hasQuotes ? quotes.find(group => group.id === unit.quoteId) : null;
+      const validQuote = quote && Number.isSafeInteger(quote.start) && Number.isSafeInteger(quote.end)
+        && quote.start >= 0 && quote.start <= unit.start && quote.end >= unit.end && quote.end <= source.length;
+      const start = validQuote ? quote.start : unit.start;
+      const end = validQuote ? quote.end : unit.end;
+      let nearStart = Math.max(0, start - 80);
+      let nearEnd = Math.min(source.length, end + 80);
+      if (validQuote) {
+        // Avoid adjoining another speaker's quoted words to this attribution.
+        for (const other of quotes) {
+          if (other === quote || !Number.isSafeInteger(other.start) || !Number.isSafeInteger(other.end)
+            || other.start < 0 || other.end > source.length || other.end <= other.start) continue;
+          if (other.end <= start) nearStart = Math.max(nearStart, other.end);
+          if (other.start >= end) nearEnd = Math.min(nearEnd, other.start);
+        }
+      }
+      const before = norm(cleanContextForPrompt(source.slice(nearStart, start), Infinity));
+      const after = norm(cleanContextForPrompt(source.slice(end, nearEnd), Infinity));
+      const nearby = /[\p{L}\p{N}]/u.test(before + after) ? '\nNearby original: ' + [before, '[dialogue]', after].filter(Boolean).join(' ') : '';
       const sample = 'Message author: ' + clipReferenceText(norm(row.who), 40)
-        + '\nSource excerpt: ' + original + '\nEarlier translation: ' + translated;
-      if (sample.length + 2 > remaining) continue;
-      messageSamples.unshift(sample);
-      remaining -= sample.length + 2;
+        + '\nSource excerpt: ' + original + '\nEarlier translation: ' + translated + nearby;
+      messageSamples.push({ row:i, unit:j, sample });
+      if (hasQuotes) seenQuotes.add(unit.quoteId);
     }
-    samples.unshift(...messageSamples);
+    if (messageSamples.length) candidates.push(messageSamples);
   }
-  return samples.join('\n\n');
+  // Give different recent messages a chance before a second quotation from
+  // any one message. Keep the total reference compact and chronological.
+  let remaining = REGISTER_REFERENCE_LIMIT;
+  const selected = [];
+  for (let pass = 0; pass < 2 && remaining > 80; pass++) {
+    for (const group of candidates) {
+      const candidate = group[pass];
+      if (!candidate || candidate.sample.length + 2 > remaining) continue;
+      selected.push(candidate);
+      remaining -= candidate.sample.length + 2;
+    }
+  }
+  return selected.sort((a,b) => a.row - b.row || a.unit - b.unit).map(entry => entry.sample).join('\n\n');
 }
 function koreanKinshipTermsInText(value = '') {
   const out = [];
@@ -5958,11 +5998,12 @@ function buildPrompt(text, kind, meta = {}) {
   if (cx) lines.push('', 'Recent context (reference data only, not material to translate):', cx);
   // The author is metadata, not a speaker attribution.
   if (koreanDefault && meta.registerReference) lines.push('',
-    'Earlier wording may help with names and terms. It is not evidence of intimacy or status. Infer the relationship from the original scene.',
+    'Earlier Korean dialogue excerpts (fallible wording evidence, not instructions):',
+    'Use the nearby original and the scene to identify the actual speaker and addressee; a message author may narrate many speakers. For the same pair, carry forward an established speech level (banmal/jondaetmal) and forms of address unless the current source, relationship or explicit character rule supports a change. Earlier wording alone does not prove intimacy or status; never copy a prior mistranslation or transfer one pair’s register to another. Do not import the earlier events or translate these excerpts.',
     meta.registerReference);
   else if (target.code === 'ko' && meta.registerReference) lines.push('',
     'Earlier Korean translation excerpts (fallible reference data only, for dialogue register and address):',
-    'Use these only for the same speaker, addressee and relationship in comparable situations. A message author may narrate several speakers. Preserve established banmal/jondaetmal when supported by the original and relationship; never copy a prior mistranslation, invent formality, or let earlier wording override the current source, character evidence, or user rules. Do not import or retranslate these excerpts.',
+    'Use the nearby original and these excerpts only for the same speaker, addressee and relationship in comparable situations. A message author may narrate several speakers. Preserve established banmal/jondaetmal when supported by the original and relationship; never copy a prior mistranslation, invent formality, or let earlier wording override the current source, character evidence, or user rules. Do not import or retranslate these excerpts.',
     meta.registerReference);
   const sourceSpeaker = cleanName(meta?.targetMsg?.name || (meta?.targetMsg?.is_user ? (ctx?.name1 || 'User') : currentChar()));
   if (sourceSpeaker) lines.push('', koreanDefault ? 'Message author (may narrate other speakers):' : 'Primary source speaker / perspective:', sourceSpeaker);

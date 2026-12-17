@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.61
+
+- Preserve established Korean speech levels and forms of address for the same speaker and listener unless the source or explicit character rules support a change. Use cached dialogue together with nearby original attribution, not as proof of a relationship.
+- Look back up to twelve messages for matched Korean dialogue excerpts with a capped 1,200-character reference, while keeping the three-message original scene window unchanged. Existing translations and custom prompts remain intact; no additional API requests.
+
 ## 1.6.58
 
 - Let the built-in Korean style follow the speaker’s own way of addressing the listener. Explicit character rules take priority and social conventions help when the scene offers few clues. Saved translations remain unchanged until retranslated.
