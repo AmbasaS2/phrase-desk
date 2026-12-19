@@ -20,7 +20,7 @@ test('displaced inline code preserves underscores, word order and the rest of th
     assert.equal(fixed.partial,true);
     assert.equal(fixed.missingUnits,1);
     assert.ok(api.canonicalRecordValid(fixed,plan.source,'profile'));
-    for (const style of styles) assert.equal(api.renderCanonicalTranslation(fixed,style),expected);
+    for (const style of styles) assert.equal(api.renderCanonicalTranslation(fixed,style),style.startsWith('full:') ? [expected,'---',plan.source].join('\n\n') : expected);
     assert.match(api.renderCanonicalTranslation(record,'full:separate'),/---/);
   }
 });
@@ -56,7 +56,7 @@ test('nested link markers keep the visible translation order and stay partially 
   assert.equal(fixed.partial,true);
   assert.deepEqual(Array.from(fixed.units,unit=>unit.id),[last.id]);
   const view = '[경로 카드](https://example.org/route)를 읽어. 그다음 노크해.';
-  for (const style of styles) assert.equal(api.renderCanonicalTranslation(fixed,style),view);
+  for (const style of styles) assert.equal(api.renderCanonicalTranslation(fixed,style),style.startsWith('full:') ? [view,'---',source].join('\n\n') : view);
 });
 
 test('a punctuation-only response for a word remains missing and the complete payload is shown', () => {
@@ -70,5 +70,5 @@ test('a punctuation-only response for a word remains missing and the complete pa
   const fallback = parse(markerless,plan);
   assert.equal(fallback.complete,false);
   assert.equal(fallback.partial,false);
-  assert.equal(api.renderCanonicalTranslation(fallback,'full:separate'),markerless);
+  for (const style of styles) assert.equal(api.renderCanonicalTranslation(fallback,style),style.startsWith('full:') ? [markerless,'---',source].join('\n\n') : markerless);
 });

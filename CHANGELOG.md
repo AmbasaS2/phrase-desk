@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.62
+
+- Keep both the original and the complete sanitized translation in every full-bilingual display when unit alignment cannot be trusted. Fall back to the separated layout rather than hiding the original or inventing sentence pairs.
+- Preserve verified pairs for complete records and the existing translation-only/dialogue modes. Previously saved canonical translations can be displayed again without retranslation; no extra API requests, prompt changes, or relaxed format validation.
+
 ## 1.6.61
 
 - Preserve established Korean speech levels and forms of address for the same speaker and listener unless the source or explicit character rules support a change. Use cached dialogue together with nearby original attribution, not as proof of a relationship.

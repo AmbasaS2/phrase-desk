@@ -59,7 +59,7 @@ function normalizeChatMaxTokens(value) {
 const CONTEXT_COUNT = 3;
 const REGISTER_LOOKBACK_COUNT = 12;
 const REGISTER_REFERENCE_LIMIT = 1200;
-const PD_VERSION = "1.6.61";
+const PD_VERSION = "1.6.62";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -3823,13 +3823,23 @@ function canonicalEngineFromKey(key = '') {
   return String(key || '').startsWith('google:') ? 'google' : 'profile';
 }
 
+// Alignment determines whether individual pairs can be trusted, not whether
+// the original may be displayed. Sanitize the model payload before composing
+// the two sections; never sanitize the joined projection or strip source literals.
+function renderCanonicalFallbackSeparate(record, translated) {
+  const target = String(translated || '');
+  const original = String(record?.source || '').trimEnd();
+  if (!target.trim() || !original.trim() || target.trim() === original.trim()) return target;
+  return [target, '---', original].join('\n\n');
+}
+
 function renderCanonicalTranslation(record = null, key = translationCacheKey(settings.chatMode || 'full'), bracketStyle = settings.bilingualBracket) {
   if (!record) return '';
   const spec = canonicalDisplaySpecFromKey(key);
   if (record?.partial === true && String(record?.fallbackKorean || '').trim()) {
-    return spec.kind === 'dialogue'
-      ? renderCanonicalPartialDialogue(record, bracketStyle)
-      : normalizeTranslatedDoubleQuotes(record.fallbackKorean || record.plainKorean || '');
+    if (spec.kind === 'dialogue') return renderCanonicalPartialDialogue(record, bracketStyle);
+    const translated = normalizeTranslatedDoubleQuotes(record.fallbackKorean || record.plainKorean || '');
+    return spec.kind === 'full' ? renderCanonicalFallbackSeparate(record, translated) : translated;
   }
   const aligned = canonicalRecordAligned(record);
   // Fresh and cached aligned records have already passed per-unit token checks.
@@ -3839,7 +3849,10 @@ function renderCanonicalTranslation(record = null, key = translationCacheKey(set
   const finish = value => aligned
     ? String(value || '')
     : normalizeTranslatedDoubleQuotes(sanitizeCanonicalFallback(String(value || ''), fallbackPlan));
-  if (!aligned) return finish(record.plainKorean || '');
+  if (!aligned) {
+    const translated = finish(record.plainKorean || '');
+    return spec.kind === 'full' ? renderCanonicalFallbackSeparate(record, translated) : translated;
+  }
   if (!Array.isArray(record.units) || !record.units.length) return finish(record.source || record.plainKorean || '');
   if (spec.kind === 'ko') return finish(renderCanonicalTranslatedRange(record, 0, record.source.length));
   if (spec.kind === 'dialogue') return finish(renderCanonicalDialogue(record, bracketStyle));
@@ -4685,9 +4698,13 @@ function pdBilingualBracketMatches(value = '', style = settings.bilingualBracket
   }
   return matches.sort((a,b) => a.index - b.index || b.end - a.end);
 }
-function bilingualTranslationCandidates(record = null, style = settings.bilingualBracket) {
+function bilingualTranslationCandidates(record = null, style = settings.bilingualBracket, kind = '') {
   const candidates = new Set();
   if (!record) return candidates;
+  const spec = kind ? canonicalDisplaySpecFromKey(kind) : null;
+  // Neither explicit separation nor an incomplete full-bilingual projection
+  // generates paired brackets; do not interpret literal brackets as learning notes.
+  if (spec?.kind === 'full' && (spec.style === 'separate' || record.complete !== true)) return candidates;
   const add = value => { const key = bilingualVisibleKey(normalizeTranslatedDoubleQuotes(value)); if (key) candidates.add(key); };
   for (const unit of record.units || []) add(unit.ko);
   if (canonicalRecordAligned(record)) {
@@ -4716,7 +4733,7 @@ function bilingualDecorationCandidates(root, kind) {
     const record = canonicalForLanguage(data?.state, key);
     // Null is reserved for v1.5.x legacy display strings; an empty set means
     // there are no trusted translated brackets and must not trigger guessing.
-    return record ? bilingualTranslationCandidates(record) : null;
+    return record ? bilingualTranslationCandidates(record, settings.bilingualBracket, key) : null;
   } catch { return new Set(); }
 }
 function bilingualBracketAllowed(body, allowed = null, language = targetLanguage().key) {
@@ -5619,7 +5636,7 @@ function pdRunBilingualDecoration(job) {
       && (extra?.phraseDeskBracketStyle || 'square') === settings.bilingualBracket) {
     return bracketDisplayChanged;
   }
-  const allowed = kind === 'none' ? new Set() : record ? bilingualTranslationCandidates(record) : null;
+  const allowed = kind === 'none' ? new Set() : record ? bilingualTranslationCandidates(record, settings.bilingualBracket, kind) : null;
   if (!decorateBilingualTranslationDom(el, kind, allowed)) return bracketDisplayChanged;
   pdBilingualDecorationState.set(el, { state:pdBilingualRenderState(job).signature, first:el.firstChild, last:el.lastChild,
     count:el.childNodes.length, marker:el.querySelector('.pd-bilingual-blur,.pd-bilingual-note-marker') });
@@ -8336,7 +8353,8 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     if (String(rawResult || '').trim()) {
       if (!canonicalRecord.complete && !canonicalRecord.partial) {
         // If nothing can be aligned, keep the first response as one sanitized
-        // Korean-only fallback. This never triggers another translation request.
+        // translation payload. Full bilingual modes display it with the exact original.
+        // This never triggers another translation request.
         canonicalFallbackUsed = true;
         logDebug({
           type:'canonical-assembly-fallback',
@@ -8379,7 +8397,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     });
     // Quality findings choose the safe representation; they never discard a
     // non-empty first response or trigger another request. If alignment is not
-    // trustworthy, store and show the sanitized payload as one Korean fallback.
+    // trustworthy, store the sanitized payload as one unaligned translation.
     if (canonicalQualityNeedsRepresentationFallback(quality, canonicalRecord, canonicalPlan)) {
       canonicalFallbackUsed = true;
       const keepPartial = canonicalRecord?.partial === true
@@ -8858,7 +8876,7 @@ function getSelectionPayload() {
   const data = payload ? variantForPayload(payload, false) : null;
   const record = canonicalForLanguage(data?.state, data?.state?.activeMode || translationCacheKey(settings.chatMode || 'full'));
   const unwrapped = text.replace(/^["“「『«]|["”」』»]$/g, '').trim();
-  const candidates = record ? bilingualTranslationCandidates(record) : null;
+  const candidates = record ? bilingualTranslationCandidates(record, settings.bilingualBracket, data?.state?.activeMode || translationCacheKey(settings.chatMode || 'full')) : null;
   const pair = record ? pdBilingualBracketMatches(unwrapped).find(match => match.end === unwrapped.length
     && /\s/.test(unwrapped[match.index - 1] || '') && String(record.source || '').includes(unwrapped.slice(0,match.index).trim())
     && candidates.has(bilingualVisibleKey(match.body))) : null;
@@ -9256,7 +9274,13 @@ function pdOwnsDisplay(extra) {
     const key = state.activeMode || root.activeMode;
     if (!key || !(state.canonical || state.canonicals)) return false;
     const picked = pickCachedMessageTranslation(state, key);
-    return !!picked.text && displayTranslationText(picked.text, picked.key || key) === extra.display_text;
+    if (picked.text && displayTranslationText(picked.text, picked.key || key) === extra.display_text) return true;
+    if (canonicalDisplaySpecFromKey(key).kind !== 'full') return false;
+    const record = canonicalRecordForState(state, key);
+    // Earlier releases projected incomplete full records as target-only.
+    // Recognize only that exact validated previous view for unstamped caches.
+    return !!record && record.complete !== true
+      && displayTranslationText(renderCanonicalTranslation(record, 'ko'), key) === extra.display_text;
   } catch { return false; }
 }
 function pdSetDisplay(extra, value, bracketStyle = 'square') {

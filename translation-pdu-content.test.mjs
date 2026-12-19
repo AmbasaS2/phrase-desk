@@ -16,7 +16,7 @@ function assertVisibleFallback(raw, plan, expected) {
   assert.ok(api.canonicalRecordValid(record,plan.source,'profile'));
   for (const style of styles) {
     const shown = api.renderCanonicalTranslation(record,style);
-    assert.equal(shown,expected,style);
+    assert.equal(shown,style.startsWith('full:') ? [expected,'---',plan.source].join('\n\n') : expected,style);
     assert.doesNotMatch(shown,/\[\[\/?PDU-|PD_FMT_/);
   }
 }
