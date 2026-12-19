@@ -1485,28 +1485,43 @@ async function translateViaGoogleDirectOnce(text = '', target = 'ko', signal = n
   const data = await res.json();
   return Array.isArray(data?.[0]) ? data[0].map(item => item?.[0] || '').join('') : '';
 }
-async function translateViaGoogleSimple(text = '', target = 'ko', signal = null) {
+async function translateViaGoogleSimple(text = '', target = 'ko', signal = null, progress = {}) {
   const source = String(text || '');
   if (!source.trim()) return '';
   const out = [];
+  progress.succeeded = 0;
+  progress.failed = 0;
   const startedAt = Date.now();
   for (const part of splitGoogleChunks(source)) {
     if (signal?.aborted) return '';
     const chunk = String(part?.text || '');
     const separator = String(part?.separator || '');
     if (!chunk.trim()) { out.push(chunk + separator); continue; }
+    let translated = '';
     try {
-      // Direct gtx is the fast path for the simple Google engine. The ST route is kept only as fallback.
-      out.push((await translateViaGoogleDirectOnce(chunk, target, signal)) + separator);
+      // Empty direct responses need the same route fallback as network errors.
+      translated = String(await translateViaGoogleDirectOnce(chunk, target, signal) || '');
+      if (!translated.trim()) throw new Error('empty Google direct response');
     } catch (directError) {
       if (signal?.aborted) return '';
       logDebug({ type:'google-route-fallback', target, error: directError?.message || String(directError), chunkLength:chunk.length });
-      out.push((await translateViaGoogleRouteOnce(chunk, target, signal)) + separator);
+      try { translated = String(await translateViaGoogleRouteOnce(chunk, target, signal) || ''); }
+      catch (routeError) {
+        translated = '';
+        logDebug({ type:'google-chunk-failed', target, error:routeError?.message || String(routeError), chunkLength:chunk.length });
+      }
+    }
+    if (translated.trim()) {
+      progress.succeeded++;
+      out.push(translated + separator);
+    } else {
+      progress.failed++;
+      out.push((progress.preserveSource ? progress.preserveSource(chunk) : chunk) + separator);
     }
     if (signal?.aborted) return '';
     await new Promise(resolve => setTimeout(resolve, 5));
   }
-  const result = out.join('');
+  const result = progress.succeeded ? out.join('') : '';
   logDebug({ type:'google', target, sourceLength:source.length, resultLength:result.length, chunks:out.length, elapsedMs:Date.now() - startedAt });
   return result;
 }
@@ -3027,7 +3042,7 @@ function canonicalFallbackAnchorsFromIntervals(value = '', plan = null, interval
   text += cleaned.slice(cursor);
   if (text !== plain) return { text:plain, anchors:[] };
   const unitById = new Map(usable.map(interval => [String(interval.item?.id || ''), String(interval.ko || '')]));
-  const valid = anchors.every((anchor, index) => {
+  const valid = anchors.filter((anchor, index) => {
     const previous = anchors[index - 1];
     return !!anchor.id
       && Number.isSafeInteger(anchor.start)
@@ -3038,7 +3053,7 @@ function canonicalFallbackAnchorsFromIntervals(value = '', plan = null, interval
       && (!previous || anchor.start >= previous.end)
       && text.slice(anchor.start, anchor.end) === unitById.get(anchor.id);
   });
-  return valid ? { text, anchors } : { text:plain, anchors:[] };
+  return { text, anchors:valid };
 }
 
 function canonicalUnalignedFallbackRecord(value = '', plan = null, engine = '', seed = null) {
@@ -3074,42 +3089,66 @@ function canonicalUnalignedFallbackRecord(value = '', plan = null, engine = '', 
   };
 }
 
-function canonicalHasTextOutsideUnits(received, plan, placements) {
+function canonicalUnsafeOutsideUnitIds(received, plan, placements) {
   let rawCursor = 0;
   let sourceCursor = 0;
   let visible = '';
   const changedGaps = [];
-  const collectGap = (rawEnd, sourceEnd) => {
+  let previousIndex = -1;
+  const collectGap = (rawEnd, sourceEnd, nextIndex) => {
     const gap = received.slice(rawCursor, rawEnd);
     const expected = plan.source.slice(sourceCursor, sourceEnd);
-    if (gap !== expected && /[\p{L}\p{N}]/u.test(gap)) {
+    if (nextIndex === previousIndex + 1 && gap !== expected && /[\p{L}\p{N}]/u.test(gap)) {
       const prefix = expected && gap.endsWith(expected) ? gap.slice(0, -expected.length) : gap;
       const responseLabel = rawCursor === 0
         && /^\s*(?:translation|translated text|korean translation|번역(?:문| 결과)?)\s*[:：]\s*$/i.test(prefix);
       if (!responseLabel && !canonicalInfoGapMatches(gap, plan, sourceCursor, sourceEnd)) {
-        changedGaps.push({ start:visible.length, end:visible.length + gap.length });
+        // An unchanged line boundary isolates added prose from the adjacent
+        // intact paragraph. Otherwise both neighboring units are uncertain.
+        let prefixLength = 0;
+        let suffixLength = 0;
+        while (prefixLength < Math.min(gap.length, expected.length) && gap[prefixLength] === expected[prefixLength]) prefixLength++;
+        while (suffixLength < Math.min(gap.length, expected.length) - prefixLength
+          && gap[gap.length - 1 - suffixLength] === expected[expected.length - 1 - suffixLength]) suffixLength++;
+        const prefixLine = expected.slice(0, prefixLength).includes('\n');
+        const suffixLine = suffixLength > 0 && expected.slice(-suffixLength).includes('\n');
+        const previousId = plan.items[previousIndex]?.id;
+        const nextId = plan.items[nextIndex]?.id;
+        const ids = previousId == null || nextId == null || prefixLine === suffixLine
+          ? [previousId, nextId] : prefixLine ? [nextId] : [previousId];
+        changedGaps.push({ start:visible.length, end:visible.length + gap.length, ids });
       }
     }
     visible += gap;
   };
-  for (const [index, placement] of placements.entries()) {
+  for (const [position, placement] of placements.entries()) {
+    const index = placement.index ?? position;
     const item = plan.items[index];
-    collectGap(placement.start, item.start);
+    collectGap(placement.start, item.start, index);
     visible += placement.text;
     rawCursor = placement.end;
     sourceCursor = item.end;
+    previousIndex = index;
   }
-  collectGap(received.length, plan.source.length);
-  if (!changedGaps.length) return false;
+  collectGap(received.length, plan.source.length, plan.items.length);
+  const unsafe = new Set();
+  if (!changedGaps.length) return unsafe;
 
   // Inspect the marker-free text as a whole so link wrappers, HTML and code
   // are recognized even when they surround a translated unit.
   const mask = canonicalLiteralMask(visible, [], true);
-  return changedGaps.some(({ start, end }) => {
+  for (const { start, end, ids } of changedGaps) {
     let prose = '';
     for (let index = start; index < end; index++) prose += mask[index] ? ' ' : visible[index];
-    return /[\p{L}\p{N}]/u.test(cleanCanonicalInternalFormatTokens(prose));
-  });
+    if (/[\p{L}\p{N}]/u.test(cleanCanonicalInternalFormatTokens(prose))) {
+      for (const id of ids) if (id != null) unsafe.add(id);
+    }
+  }
+  return unsafe;
+}
+
+function canonicalHasTextOutsideUnits(received, plan, placements) {
+  return canonicalUnsafeOutsideUnitIds(received, plan, placements).size > 0;
 }
 
 function salvageCanonicalTranslationResult(received = '', plan = null, base = null, unsafeUnits = null) {
@@ -3219,7 +3258,7 @@ function salvageCanonicalTranslationResult(received = '', plan = null, base = nu
     if (!canonicalMarkdownDelimiterSequenceMatches(structuralBody, promptText)) continue;
     const tokenizedKo = cleanCanonicalInternalFormatTokens(structuralBody, promptText).trim();
     const ko = restoreCanonicalItemFormatTokens(tokenizedKo, item).trim();
-    if (!ko || !canonicalUnitTranslationUsable(item.sourceText, ko) || selectedFamilyFragment.test(body)) continue;
+    if (!ko || !canonicalUnitTranslationUsable(item.sourceText, ko) || extremeUnbackedLetterRepeat(item.sourceText, ko) || selectedFamilyFragment.test(body)) continue;
     const expectedLiterals = canonicalLiteralPduMarkers(item.sourceText);
     const receivedLiterals = canonicalLiteralPduMarkers(structuralBody);
     if (expectedLiterals.length !== receivedLiterals.length
@@ -3266,9 +3305,11 @@ function salvageCanonicalTranslationResult(received = '', plan = null, base = nu
   // Desk restores source punctuation/Markdown locally for aligned views and
   // keeps the sanitized whole response separately for missing beats.
   const candidates = intervals.filter(interval => interval.candidate && !interval.invalid);
-  const recoveredCandidates = candidates
-    .filter(candidate => !candidate.invalid)
-    .sort((a, b) => a.index - b.index);
+  const ordered = candidates.sort((a, b) => a.index - b.index);
+  const outsideUnsafe = canonicalUnsafeOutsideUnitIds(response, plan, ordered.map(interval => ({
+    index:interval.index, start:interval.open.start, end:interval.close.end, text:interval.ko,
+  })));
+  const recoveredCandidates = ordered.filter(candidate => !outsideUnsafe.has(candidate.item.id));
   const recovered = recoveredCandidates.map(({ item, ko }) => ({
       id:item.id,
       start:item.start,
@@ -3284,9 +3325,6 @@ function salvageCanonicalTranslationResult(received = '', plan = null, base = nu
   if (!recovered.length) return base;
   const fullyRecovered = recovered.length === items.length
     && recovered.every((unit, index) => String(unit.id) === String(items[index].id));
-  if (fullyRecovered && canonicalHasTextOutsideUnits(response, plan, recoveredCandidates.map(interval => ({
-    start:interval.open.start, end:interval.close.end, text:interval.ko,
-  })))) return base;
   const aligned = Object.assign({}, base, {
     complete:fullyRecovered,
     partial:!fullyRecovered,
@@ -3451,7 +3489,7 @@ function parseCanonicalTranslationResult(value = '', plan = null, engine = trans
       || expectedFormatTokens.some((token, markerIndex) => token !== receivedFormatTokens[markerIndex])) return salvage();
     const tokenizedKo = cleanCanonicalInternalFormatTokens(structuralBody, promptText).trim();
     const ko = restoreCanonicalItemFormatTokens(tokenizedKo, item).trim();
-    if (!ko || !canonicalUnitTranslationUsable(item.sourceText, ko)) return salvage();
+    if (!ko || !canonicalUnitTranslationUsable(item.sourceText, ko) || extremeUnbackedLetterRepeat(item.sourceText, ko)) return salvage();
     placements.push({ start:openAt, end:closeAt + item.closeMarker.length, text:ko });
     translatedUnits.push({
       id:item.id,
@@ -3468,7 +3506,7 @@ function parseCanonicalTranslationResult(value = '', plan = null, engine = trans
     cursor = closeAt + item.closeMarker.length;
     expectedCursor = expectedCloseAt + item.closeMarker.length;
   }
-  if (canonicalHasTextOutsideUnits(received, plan, placements)) return base;
+  if (canonicalHasTextOutsideUnits(received, plan, placements)) return salvage();
   const complete = Object.assign(base, {
     complete:true,
     partial:false,
@@ -3640,19 +3678,31 @@ function pdEncloseBilingual(value, style = settings.bilingualBracket) {
   const [open, close] = pdBilingualBrackets(style);
   return open + value + close;
 }
+function appendUnpairedSourceDialogue(record, translated, paired = new Set()) {
+  const source = String(record?.source || '');
+  const plan = createCanonicalTranslationPlan(source, record?.infoFieldProtection || false, record?.nestedEmphasisProtection === true);
+  const quotes = plan.groups?.quote || [];
+  const remaining = quotes.filter(quote => !paired.has(quote.start))
+    .map(quote => source.slice(quote.start, quote.end));
+  if (!remaining.length) return translated;
+  // These are explicitly separate originals, not guessed dialogue matches.
+  return [translated, '---', remaining.join('\n\n')].filter(Boolean).join('\n\n');
+}
+
 function renderCanonicalPartialDialogue(record = null, bracketStyle = settings.bilingualBracket) {
   const fallback = String(record?.fallbackKorean || record?.plainKorean || '');
   const displayedFallback = normalizeTranslatedDoubleQuotes(fallback);
-  if (!fallback || record?.partial !== true) return displayedFallback;
+  if (!fallback || record?.partial !== true) return appendUnpairedSourceDialogue(record, displayedFallback);
   const plan = createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
-  if (!canonicalPartialFallbackValid(record, plan)) return displayedFallback;
+  if (!canonicalPartialFallbackValid(record, plan)) return appendUnpairedSourceDialogue(record, displayedFallback);
   const anchors = Array.isArray(record?.fallbackAnchors) ? record.fallbackAnchors : [];
-  if (!anchors.length) return displayedFallback;
+  if (!anchors.length) return appendUnpairedSourceDialogue(record, displayedFallback);
   const anchorById = new Map(anchors.map(anchor => [String(anchor?.id || ''), anchor]));
   const recoveredIds = new Set((Array.isArray(record?.units) ? record.units : []).map(unit => String(unit?.id || '')));
   const outputQuotes = orderedQuotationSpans(fallback);
   const replacements = [];
   const usedOutputQuotes = new Set();
+  const pairedSourceQuotes = new Set();
   const hasHumanText = value => /[\p{L}\p{N}]/u.test(String(value || ''));
 
   for (const quote of Array.isArray(record?.groups?.quote) ? record.groups.quote : []) {
@@ -3696,13 +3746,14 @@ function renderCanonicalPartialDialogue(record = null, bracketStyle = settings.b
       text:`${normalizeTranslatedDoubleQuotes(quote.open)}${sourceBody}${separator}${pdEncloseBilingual(koreanBody, bracketStyle)}${normalizeTranslatedDoubleQuotes(quote.close)}`,
     });
     usedOutputQuotes.add(index);
+    pairedSourceQuotes.add(quote.start);
   }
 
   let out = displayedFallback;
   for (const replacement of replacements.sort((a, b) => b.start - a.start || b.end - a.end)) {
     out = out.slice(0, replacement.start) + replacement.text + out.slice(replacement.end);
   }
-  return out;
+  return appendUnpairedSourceDialogue(record, out, pairedSourceQuotes);
 }
 
 function renderCanonicalDialogue(record = null, bracketStyle = settings.bilingualBracket) {
@@ -3793,6 +3844,22 @@ function renderCanonicalGrouped(record = null, groupKind = 'paragraph', below = 
   return out;
 }
 
+function renderCanonicalReadableInfo(value = '') {
+  // The other section retains the live original panel. Keep translated field
+  // values as readable text instead of rendering a second active HTML panel.
+  return String(value || '').replace(/<\/?[A-Za-z][\w:-]*(?:\s[^<>]*?)?\s*\/?>/g, tag =>
+    /^<\/?(?:br|p|div|tr|li)\b/i.test(tag) ? '\n' : '').trim();
+}
+
+function renderCanonicalSeparatedInfoCopies(translated, original) {
+  const source = String(original || '');
+  const target = String(translated || '');
+  return target.replace(/<(infoblock|info_panel|status_box|memo)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, (block, tag) => {
+    if (!new RegExp('<' + tag + '\\b', 'i').test(source)) return block;
+    return source.includes(block) ? '' : renderCanonicalReadableInfo(block);
+  }).trim();
+}
+
 function renderCanonicalWithoutInfo(record = null) {
   const source = String(record?.source || '');
   const ranges = (Array.isArray(record?.infoRanges) ? record.infoRanges : [])
@@ -3802,7 +3869,16 @@ function renderCanonicalWithoutInfo(record = null) {
   let out = '';
   let cursor = 0;
   for (const range of ranges) {
-    if (range.start > cursor) out += renderCanonicalRange(record, cursor, range.start);
+    const start = Math.max(cursor, range.start);
+    if (start > cursor) out += renderCanonicalRange(record, cursor, start);
+    if (range.end > start) {
+      const translated = renderCanonicalRange(record, start, range.end);
+      const raw = source.slice(start, range.end);
+      if (translated.trim() !== raw.trim()) {
+        const readable = renderCanonicalReadableInfo(translated);
+        if (readable) out += '\n\n' + readable + '\n\n';
+      }
+    }
     cursor = Math.max(cursor, range.end);
   }
   if (cursor < source.length) out += renderCanonicalRange(record, cursor, source.length);
@@ -3830,7 +3906,7 @@ function renderCanonicalFallbackSeparate(record, translated) {
   const target = String(translated || '');
   const original = String(record?.source || '').trimEnd();
   if (!target.trim() || !original.trim() || target.trim() === original.trim()) return target;
-  return [target, '---', original].join('\n\n');
+  return [renderCanonicalSeparatedInfoCopies(target, original), '---', original].filter(Boolean).join('\n\n');
 }
 
 // Recover only groups whose source units AND exact contiguous model payload
@@ -3914,8 +3990,8 @@ function renderCanonicalPartialFull(record, spec, bracketStyle = settings.biling
       out += belowGap ? '\n' : sourceGap;
       return;
     }
-    const translated = normalizeTranslatedDoubleQuotes(targetGap).trim();
     const raw = sourceGap.trim();
+    const translated = renderCanonicalSeparatedInfoCopies(normalizeTranslatedDoubleQuotes(targetGap), raw);
     // If a span has no counterpart, show it standalone, not as a false pair.
     const unresolved = translated && raw ? [translated, '---', raw].join('\n\n') : translated || raw;
     if (!unresolved) return;
@@ -3949,7 +4025,8 @@ function renderCanonicalTranslation(record = null, key = translationCacheKey(set
     : normalizeTranslatedDoubleQuotes(sanitizeCanonicalFallback(String(value || ''), fallbackPlan));
   if (!aligned) {
     const translated = finish(record.plainKorean || '');
-    return spec.kind === 'full' ? renderCanonicalFallbackSeparate(record, translated) : translated;
+    return spec.kind === 'full' ? renderCanonicalFallbackSeparate(record, translated)
+      : spec.kind === 'dialogue' ? appendUnpairedSourceDialogue(record, translated) : translated;
   }
   if (!Array.isArray(record.units) || !record.units.length) return finish(record.source || record.plainKorean || '');
   if (spec.kind === 'ko') return finish(renderCanonicalTranslatedRange(record, 0, record.source.length));
@@ -4011,7 +4088,7 @@ function canonicalExactMachineValuePreserved(sourceText = '', translatedText = '
   if (/^\d{2}:\d{2}(?::\d{2})?\s+(?:UTC|GMT)$/.test(source)) return true;
   // Narrowly accept machine/status labels whose value is numeric punctuation.
   // Human-readable English, changed values, and non-exact whitespace remain invalid.
-  return /^[A-Z][A-Z0-9_]{0,15}\s*:\s*[0-9][0-9\s.,/%:+-]*$/.test(source);
+  return /^[A-Z][A-Z0-9_]{0,15}(?:\s*:\s*|\s+)[0-9][0-9\s.,/%:+-]*$/.test(source);
 }
 
 // Only detect pathological contiguous letter runs in a fresh chat response.
@@ -4268,7 +4345,7 @@ async function callTranslationEngine(prompt, maxTokens = MAX_TOKENS, meta = {}) 
   if (settings.translationEngine === 'google') {
     return callGoogleTranslationEngine(meta?.sourceText || '', meta?.kind || settings.chatMode || 'full', meta?.signal || null);
   }
-  return callAI(prompt, maxTokens, { sourceText: meta?.sourceText || '', kind: meta?.kind || '', signal:meta?.signal || null });
+  return callAI(prompt, maxTokens, { sourceText: meta?.sourceText || '', kind: meta?.kind || '', signal:meta?.signal || null, preserveNonEmptyResponse:meta?.preserveNonEmptyResponse === true });
 }
 function translationEngineLabel() {
   return settings.translationEngine === 'google' ? pdT('구글 간편 번역') : pdT('연결 프로필');
@@ -6009,6 +6086,52 @@ function schedulePhraseDeskRenderDecoration(payload, reason = 'render') {
   if (!pdButtonHasSavedTranslation(payload.msg)) return;
   scheduleBilingualDomDecoration(payload, kind);
 }
+function pdMountedProjectionNeedsRefresh(mes) {
+  const raw = mes?.getAttribute?.('mesid') ?? mes?.getAttribute?.('data-mesid');
+  if (!/^\d+$/.test(String(raw ?? ''))) return false;
+  const msg = liveContext()?.chat?.[Number(raw)];
+  const extra = msg?.extra;
+  const root = extra?.phraseDesk;
+  const state = root?.variants?.[root.activeKey] || root;
+  if (!state?.showing) return false;
+  const key = translationCacheKey(settings.chatMode || 'full');
+  const modeChanged = (state.activeMode || root.activeMode) !== key;
+  const lang = cacheLanguageKey(key);
+  const record = state.canonical?.targetLanguage === lang || (!state.canonical?.targetLanguage && lang === 'ko' && state.canonical)
+    ? state.canonical : state.canonicals?.[lang];
+  const oldProjection = !!extra.display_text && !!record && extra.phraseDeskDisplayProjection !== PD_DISPLAY_PROJECTION
+    && (record.complete !== true || canonicalDisplaySpecFromKey(key).style === 'separate');
+  return (modeChanged || oldProjection) && (!extra.display_text || pdOwnsDisplay(extra));
+}
+
+function pdReconcileMountedProjection(mes) {
+  if (!pdMountedProjectionNeedsRefresh(mes) || mes.querySelector?.(PD_EDIT_FIELD_SELECTOR)) return false;
+  const idx = Number(mes.getAttribute('mesid') ?? mes.getAttribute('data-mesid'));
+  const msg = liveContext()?.chat?.[idx];
+  const extra = msg?.extra;
+  const root = extra?.phraseDesk;
+  const source = pdBestOriginalSource(msg);
+  const currentKey = hash(source);
+  const state = root?.variants?.[currentKey] || (!root?.variants ? root : null);
+  if (!source || !state?.showing || state.original !== source || (state.originalHash && state.originalHash !== currentKey)) return false;
+  const textEl = pdTextElementForRenderedMessage(mes);
+  if (!textEl?.length) return false;
+  const key = translationCacheKey(settings.chatMode || 'full');
+  const picked = pickCachedMessageTranslation(state, key);
+  const display = picked.text ? displayTranslationText(picked.text, key) : '';
+  const payload = { mes, msg, idx, textEl, source:noteSource(mes, msg) };
+  if (display && !sameDisplayedText(display, source)) pdSetDisplay(extra, display, settings.bilingualBracket);
+  else pdClearDisplay(extra);
+  state.activeMode = key;
+  root.activeMode = key;
+  if (root.variants) root.activeKey = currentKey;
+  root.showing = !!extra.display_text && pdOwnsDisplay(extra);
+  textEl.html(renderMessageHtml(extra.display_text || source, payload));
+  $(mes).find('.pd-message-translate-btn').toggleClass('translated', root.showing);
+  if (root.showing) schedulePhraseDeskRenderDecoration(payload, 'mounted-projection');
+  return true;
+}
+
 function pdDecorateMountedTranslation(mes) {
   if (!settings.translateReasoning && !settings.bilingualBlur && !settings.bilingualNotes && !settings.bilingualBracketCustomized) return;
   const chatEl = document.getElementById('chat') || document.getElementById('chat_container');
@@ -6060,15 +6183,13 @@ function canonicalRecordForState(state = null, preferredKey = '') {
       && record?.source === source
       && record?.sourceHash === hash(source)
       && fallback.trim()) {
-      const plan = createCanonicalTranslationPlan(source);
+      const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
       if (sanitizeCanonicalFallback(fallback, plan) === fallback) {
         return canonicalUnalignedFallbackRecord(fallback, plan, record.engine, record);
       }
     }
     return null;
   }
-  if (record?.complete === true && Array.isArray(record?.units)
-    && record.units.some(unit => !canonicalUnitTranslationUsable(unit?.sourceText, unit?.ko, record.targetCode || record.targetLanguage || 'ko'))) return null;
   // Damaged alignment metadata is never trusted as coordinates. Preserve its
   // non-empty first-response text as one unaligned fallback instead; source/hash
   // mismatch is still rejected outright so swipe caches cannot cross messages.
@@ -6078,7 +6199,7 @@ function canonicalRecordForState(state = null, preferredKey = '') {
     && record?.sourceHash === hash(source)
     && typeof record?.plainKorean === 'string'
     && record.plainKorean.trim()) {
-    const plan = createCanonicalTranslationPlan(source);
+    const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
     return canonicalUnalignedFallbackRecord(record.plainKorean, plan, record.engine, record);
   }
   return null;
@@ -7267,7 +7388,9 @@ function buildInputTranslationPrompt(text = '', strict = false) {
 }
 
 function normalizeInputEnglishResult(raw = '', original = '') {
-  return normalizeTranslatedDoubleQuotes(cleanTranslationArtifacts(String(raw || ''), original, { detectFailure:false }).replace(/\r\n/g, '\n').trim());
+  const received = String(raw || '');
+  const cleaned = cleanTranslationArtifacts(received, original, { detectFailure:false });
+  return normalizeTranslatedDoubleQuotes((cleaned.trim() ? cleaned : received).replace(/\r\n/g, '\n').trim());
 }
 
 function inputEnglishResultIssues(result = '') {
@@ -7281,7 +7404,7 @@ async function translateInputToEnglish(source = '', signal = null) {
   if (!languagesReady(true)) return '';
   const inputSource = String(source || '').trim();
   const run = async (strict = false) => {
-    const raw = await callTranslationEngine(buildInputTranslationPrompt(inputSource, strict), 3000, { kind:'input-en', sourceText: inputSource, signal });
+    const raw = await callTranslationEngine(buildInputTranslationPrompt(inputSource, strict), 3000, { kind:'input-en', sourceText: inputSource, signal, preserveNonEmptyResponse:true });
     return normalizeInputEnglishResult(raw, source);
   };
   const result = await run(false);
@@ -7864,6 +7987,7 @@ function pdScheduleButtonHydrationFrame() {
     // frame. A read/write/read/write sequence can force repeated style flushes
     // on large chats and visibly stagger globe appearance.
     const prepared = [];
+    const projections = [];
     let processed = 0;
     while (pdButtonHydrationNodes.size && processed < PD_MESSAGE_BUTTON_FRAME_LIMIT) {
       if (processed && performance.now() - start >= PD_MESSAGE_BUTTON_FRAME_BUDGET_MS) break;
@@ -7872,10 +7996,13 @@ function pdScheduleButtonHydrationFrame() {
       processed++;
       if (!mes?.isConnected || !chatEl.contains(mes)) continue;
       try {
+        if (pdMountedProjectionNeedsRefresh(mes)) projections.push(mes);
         const entry = pdPrepareMessageTranslateButton(mes);
         if (entry) prepared.push(entry);
         else pdGlobalState.observeMessageButtonMetadata?.(mes);
       } catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
+      // Bound expensive cached re-projections independently of button count.
+      if (projections.length >= 4) break;
       // Not ready? Drop this attempt. Only a *new metadata/render event* retries.
     }
     for (const entry of prepared) {
@@ -7886,6 +8013,13 @@ function pdScheduleButtonHydrationFrame() {
         // a pending label deeply only if mounting did not actually complete.
         pdGlobalState.observeMessageButtonMetadata?.(entry.element);
       } catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
+    }
+    // Refresh only mounted stale projections. Do not save the chat on open;
+    // ST's next normal save will persist the local display metadata.
+    for (const mes of projections) {
+      if (!mes?.isConnected || !chatEl.contains(mes)) continue;
+      try { pdReconcileMountedProjection(mes); }
+      catch (error) { console.warn('[Phrase Desk] cached projection skipped', error); }
     }
     if (pdButtonHydrationNodes.size) pdScheduleButtonHydrationFrame();
   });
@@ -8339,8 +8473,11 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       ensureOriginalBackup(payload, state, original);
       setMessageText(payload, displayTranslationText(activeCached.text, activeCached.key || state.activeMode || tKey), activeCached.key || state.activeMode || tKey);
       state.showing = true;
+      state.activeMode = activeCached.key || tKey;
       state.updatedAt = Date.now();
       root.activeKey = data.key;
+      root.activeMode = state.activeMode;
+      root.showing = true;
       commitMessageTranslation(payload, root);
       btn.addClass('translated').removeClass('busy');
     } else {
@@ -8392,6 +8529,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   let renderedKey = tKey;
   let canonicalRecord = null;
   let canonicalFallbackUsed = false;
+  let failedParts = 0;
   try {
     const canonicalPlan = createCanonicalTranslationPlan(original);
     const sourceForPrompt = canonicalPlan.promptSource || original;
@@ -8406,7 +8544,12 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     if (settings.translationEngine === 'google') {
       // The Google path receives the same protected canonical source. Once translated,
       // every visible mode is assembled locally from the single stored record.
-      rawResult = await translateViaGoogleSimple(sourceForPrompt, googleTargetForKind(), controller?.signal || null);
+      const progress = { failed:0, succeeded:0, preserveSource:chunk => stripCanonicalResponseMarkersPreservingSourceWrappers(chunk, canonicalPlan) };
+      rawResult = await translateViaGoogleSimple(sourceForPrompt, googleTargetForKind(), controller?.signal || null, progress);
+      failedParts = progress.failed;
+      if (failedParts && progress.succeeded && !controller?.signal?.aborted && !options.silent) {
+        toast(pdT('긴 메시지의 일부 구간을 번역하지 못했습니다. 받은 번역 결과라도 유지할게요. 죄송합니다...'), 'warn');
+      }
     } else {
       promptMeta.voiceReference = currentCharacterVoiceReference();
       const registerRows = targetLanguage().code === 'ko' ? [] : null;
@@ -8423,23 +8566,23 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
         // Each chunk retains the original passage's unique PDU IDs, so the existing
         // full-message canonical parser can validate the concatenated first responses.
         const received = [];
-        let failedParts = 0;
         for (const chunk of aiChunks) {
           if (controller?.signal?.aborted || runId !== messageTranslationRunId) return { status:'skipped', reason:'cancelled' };
           const chunkPrompt = buildPrompt(chunk.text, 'canonical', { ...promptMeta, canonicalUnitCount:chunk.unitCount });
           const part = await callAI(chunkPrompt, settings.chatMaxTokens, {
             sourceText:chunk.text, preserveNonEmptyResponse:true, signal:controller?.signal || null,
           });
-          if (part.trim()) received.push(part);
+          if (String(part || '').trim()) received.push(part);
           else {
             failedParts++;
-            // Keep this original span rather than silently dropping it. No paid retry.
-            received.push(chunk.text);
+            // No valid PDU markers for an untranslated span: keep the original
+            // as a fallback gap, never pretend it was translated.
+            received.push(stripCanonicalResponseMarkersPreservingSourceWrappers(chunk.text, canonicalPlan));
           }
         }
-        rawResult = joinCanonicalAIChunkResponses(aiChunks, received);
+        rawResult = failedParts === aiChunks.length ? '' : joinCanonicalAIChunkResponses(aiChunks, received);
         logDebug({ type:'chat-long-split', pieces:aiChunks.length, failedParts, sourceLength:sourceForPrompt.length });
-        if (failedParts && !controller?.signal?.aborted) {
+        if (failedParts && failedParts < aiChunks.length && !controller?.signal?.aborted && !options.silent) {
           toast(pdT('긴 메시지의 일부 구간을 번역하지 못했습니다. 받은 번역 결과라도 유지할게요. 죄송합니다...'), 'warn');
         }
       }
@@ -8453,8 +8596,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     const runaway = settings.translationEngine !== 'google' ? extremeUnbackedLetterRepeat(original, rawResult) : 0;
     if (runaway) {
       logDebug({ type:'translation-warning', warning:'runaway-repetition', repeatLength:runaway });
-      if (!options.silent) toast(pdT("번역 응답에 원문에 없는 비정상 반복이 발생했습니다. 기존 표시를 유지합니다. 연결 프로필을 바꿔 다시 번역해 보세요."), 'warn');
-      return { status:'failed', reason:'runaway-repetition' };
+      if (!options.silent) toast(pdT('번역 응답의 비정상 반복 구간은 분리하고 정상 번역은 유지합니다.'), 'warn');
     }
     canonicalRecord = parseCanonicalTranslationResult(rawResult, canonicalPlan, requestTarget.engineKey);
     if (String(rawResult || '').trim()) {
@@ -8571,14 +8713,14 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   setMessageText(payload, displayTranslationText(result, renderedKey), renderedKey);
   btn.addClass('translated');
   commitMessageTranslation(payload, root);
-  if (!options.silent && !canonicalFallbackUsed) {
+  if (!options.silent && !canonicalFallbackUsed && !failedParts) {
     toast(forceRetranslate ? pdT('메시지 재번역 완료!') : (options.auto ? pdT('새 메시지를 자동 번역했습니다.') : pdT('메시지 번역이 완료되었습니다.')), 'success');
   }
   if (settings.translateReasoning) {
     pdSyncReasoningForPayload(payload);
     await pdTranslateReasoningForPayload(payload, forceRetranslate, options);
   }
-  return { status:'processed', reason:'translated' };
+  return { status:'processed', reason:failedParts ? 'partial' : 'translated' };
 }
 function messagePayloadFromButtonDirect(button) {
   const btn = $(button || []).closest('.pd-message-translate-btn');
@@ -8764,31 +8906,23 @@ function renderedTextForBatchPayload(payload) {
 }
 function payloadAlreadyTranslatedOnScreen(payload) {
   const msg = payload?.msg;
-  const display = String(msg?.extra?.display_text || '').trim();
-  const hasRenderedMes = !!(payload?.mes && document.documentElement.contains(payload.mes));
-
-  // Hidden-from-prompt messages are not always reliable through the rendered DOM. If there is
-  // no rendered message block, only skip when stored translation data already exists.
-  if (!hasRenderedMes) {
-    return !!display;
-  }
-
+  const extra = msg?.extra;
+  const display = String(extra?.display_text || '');
+  if (!display.trim() || !pdOwnsDisplay(extra)) return false;
+  const original = pdBestOriginalSource(msg);
+  const root = extra.phraseDesk;
+  const state = root?.variants?.[hash(original)] || (!root?.variants ? root : null);
+  if (!original || !state?.showing || String(state.original || phraseStoreOriginal(root)) !== original) return false;
+  const key = translationCacheKey(settings.chatMode || 'full');
+  const picked = pickCachedMessageTranslation(state, key);
+  if (!picked.text || display !== displayTranslationText(picked.text, key)) return false;
+  if (!payload?.mes || !document.documentElement.contains(payload.mes)) return true;
   const rendered = renderedTextForBatchPayload(payload);
   if (!norm(rendered)) return false;
-
   try {
     if (payload?.textEl?.find?.('.pd-bilingual-note-marker,.pd-bilingual-notes,.pd-bilingual-blur').length) return true;
   } catch {}
-
-  if (!display) return false;
-
-  const displayPlain = messageSourceText(display, null) || plain(display);
-  if (sameDisplayedText(rendered, displayPlain)) return true;
-
-  // Do not treat any Korean text inside a message as proof that Phrase Desk translated it.
-  // Hidden/unhidden messages can contain mixed UI/status text, so broad Hangul heuristics
-  // caused untranslated hidden messages to be skipped as "already translated".
-  return false;
+  return sameDisplayedText(rendered, messageSourceText(display, null) || plain(display));
 }
 async function translateRenderedChatFromSlash(namedArgs = {}, unnamedArgs = '') {
   if (chatTranslateBusy || messageBusy) {
@@ -8816,6 +8950,7 @@ async function translateRenderedChatFromSlash(namedArgs = {}, unnamedArgs = '') 
   chatTranslateCancelRequested = false;
   let processed = 0;
   let failed = 0;
+  let partial = 0;
   let busySkipped = 0;
   toast(pdUi`현재 화면 메시지 ${payloads.length}개를 번역합니다.${skipped ? pdUi` (${skipped}개 건너뜀)` : ''}`, 'info', { timeOut: 2600 });
   try {
@@ -8827,7 +8962,8 @@ async function translateRenderedChatFromSlash(namedArgs = {}, unnamedArgs = '') 
         const outcome = await translateMessagePayload(payload, force, { auto:true, silent:true, batch:true });
         if (!pdChatWorkCurrent(scope) || outcome?.reason === 'cancelled') chatTranslateCancelRequested = true;
         if (chatTranslateCancelRequested) break;
-        if (outcome?.status === 'processed') processed += 1;
+        if (outcome?.status === 'processed' && outcome?.reason === 'partial') partial += 1;
+        else if (outcome?.status === 'processed') processed += 1;
         else if (outcome?.status === 'failed') failed += 1;
         else busySkipped += 1;
       } catch (e) {
@@ -8847,10 +8983,11 @@ async function translateRenderedChatFromSlash(namedArgs = {}, unnamedArgs = '') 
   }
   const suffix = skipped && !force ? pdUi`, ${skipped}개 이미 번역됨` : '';
   const busySuffix = busySkipped ? pdUi`, ${busySkipped}개 처리 중 충돌로 건너뜀` : '';
-  const msg = (failed || busySkipped)
-    ? pdUi`전체 번역 완료: ${processed}개 처리, ${failed}개 실패${busySuffix}${suffix}`
+  const partialSuffix = partial ? pdUi`, ${partial}개 부분 번역` : '';
+  const msg = (failed || busySkipped || partial)
+    ? pdUi`전체 번역 완료: ${processed}개 처리, ${failed}개 실패${partialSuffix}${busySuffix}${suffix}`
     : pdUi`전체 번역 완료: ${processed}개 처리${suffix}`;
-  toast(msg, (failed || busySkipped) ? 'warn' : 'success');
+  toast(msg, (failed || busySkipped || partial) ? 'warn' : 'success');
   return `Phrase Desk: ${msg}`;
 }
 function lastMessagePayloadForSlash() {
@@ -8888,6 +9025,7 @@ async function translateLastMessageFromSlash() {
   const hasCachedTranslation = !!pickCachedMessageTranslation(data?.state, preferredKey).text;
   const outcome = await translateMessagePayload(payload, hasCachedTranslation, { auto:false, silent:false });
   if (outcome?.status !== 'processed') return `Phrase Desk: last message ${outcome?.status || 'failed'} (${outcome?.reason || 'unknown'}).`;
+  if (outcome?.reason === 'partial') return 'Phrase Desk: last message partially translated; untranslated spans retained.';
   return `Phrase Desk: last message ${hasCachedTranslation ? 'retranslated' : 'translated'}.`;
 }
 
@@ -9392,6 +9530,7 @@ function pdOwnsDisplay(extra) {
       || displayTranslationText(renderCanonicalFallbackSeparate(record, target), key) === extra.display_text;
   } catch { return false; }
 }
+const PD_DISPLAY_PROJECTION = 2;
 function pdSetDisplay(extra, value, bracketStyle = 'square') {
   const text = String(value ?? '');
   if (!text) return pdClearDisplay(extra);
@@ -9400,6 +9539,7 @@ function pdSetDisplay(extra, value, bracketStyle = 'square') {
   }
   extra.display_text = text;
   extra.phraseDeskDisplayHash = pdDisplayStamp(text);
+  extra.phraseDeskDisplayProjection = PD_DISPLAY_PROJECTION;
   if (bracketStyle === 'curly' || bracketStyle === 'round') extra.phraseDeskBracketStyle = bracketStyle;
   else delete extra.phraseDeskBracketStyle;
 }
@@ -9411,6 +9551,7 @@ function pdClearDisplay(extra) {
     else delete extra.display_text;
   }
   delete extra.phraseDeskDisplayHash;
+  delete extra.phraseDeskDisplayProjection;
   delete extra.phraseDeskBracketStyle;
   delete extra.phraseDeskPreviousDisplayText;
   return owned;

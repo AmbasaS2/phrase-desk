@@ -386,5 +386,8 @@
   "phraseDesk.5600cf1e": "学習データを読み込み中…",
   "phraseDesk.356852dd": "テスト履歴を削除",
   "phraseDesk.4d082ea": "練習履歴を削除",
-  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>${2}の質問：${3}</small><br><small>${4}</small><br>${5}${6}</div>"
+  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>${2}の質問：${3}</small><br><small>${4}</small><br>${5}${6}</div>",
+  "phraseDesk.773bb201": "異常な繰り返し部分を分離し、正常な翻訳は維持します。",
+  "phraseDesk.726e5842": ", ${0}件は部分翻訳",
+  "phraseDesk.e919d3cc": "一括翻訳完了: ${0}件処理、${1}件失敗${2}${3}${4}"
 }

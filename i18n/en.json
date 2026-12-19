@@ -386,5 +386,8 @@
   "phraseDesk.5600cf1e": "Loading learning data…",
   "phraseDesk.356852dd": "Delete quiz record",
   "phraseDesk.4d082ea": "Delete practice record",
-  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>${2} asks: ${3}</small><br><small>${4}</small><br>${5}${6}</div>"
+  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>${2} asks: ${3}</small><br><small>${4}</small><br>${5}${6}</div>",
+  "phraseDesk.773bb201": "Separate abnormal repetition and keep the valid translations.",
+  "phraseDesk.726e5842": ", ${0} partially translated",
+  "phraseDesk.e919d3cc": "Translation complete: ${0} processed, ${1} failed${2}${3}${4}"
 }

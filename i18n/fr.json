@@ -386,5 +386,8 @@
   "phraseDesk.5600cf1e": "Chargement des données d’apprentissage…",
   "phraseDesk.356852dd": "Supprimer le résultat du quiz",
   "phraseDesk.4d082ea": "Supprimer l’exercice",
-  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>Question de ${2} : ${3}</small><br><small>${4}</small><br>${5}${6}</div>"
+  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>Question de ${2} : ${3}</small><br><small>${4}</small><br>${5}${6}</div>",
+  "phraseDesk.773bb201": "Les répétitions anormales sont séparées et les traductions valides conservées.",
+  "phraseDesk.726e5842": ", ${0} partiellement traduits",
+  "phraseDesk.e919d3cc": "Traduction terminée : ${0} traités, ${1} échecs${2}${3}${4}"
 }

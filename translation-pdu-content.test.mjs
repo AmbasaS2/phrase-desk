@@ -12,13 +12,22 @@ const parse = (raw,plan,engine='profile') => api.parseCanonicalTranslationResult
 function assertVisibleFallback(raw, plan, expected) {
   const record = parse(raw,plan);
   assert.equal(record.complete,false);
-  assert.equal(record.partial,false);
+  assert.equal(record.partial,true);
+  assert.ok(record.recoveredUnits > 0 && record.recoveredUnits < plan.items.length);
   assert.ok(api.canonicalRecordValid(record,plan.source,'profile'));
+  const normalized = api.normalizeTranslatedDoubleQuotes(expected);
+  assert.equal(api.renderCanonicalTranslation(record,'ko'),normalized);
+  assert.equal(api.renderCanonicalTranslation(record,'full:separate'),[normalized,'---',plan.source].join('\n\n'));
   for (const style of styles) {
     const shown = api.renderCanonicalTranslation(record,style);
-    assert.equal(shown,style.startsWith('full:') ? [expected,'---',plan.source].join('\n\n') : expected,style);
     assert.doesNotMatch(shown,/\[\[\/?PDU-|PD_FMT_/);
+    if (style.startsWith('full:') && style !== 'full:separate') {
+      assert.match(shown,/Mira set down a cup\./);
+      assert.match(shown,/미라가 컵을 놓았다\./);
+      assert.ok(api.canonicalPartialFullGroups(record,style.slice(5)).length > 0);
+    }
   }
+  return record;
 }
 
 test('nine valid PDUs plus an outside verb preserve the whole translation', () => {

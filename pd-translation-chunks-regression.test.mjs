@@ -126,7 +126,8 @@ test('integration remains opt-in by length, uses existing parser and never retri
   assert.match(src, /const aiChunks = splitCanonicalAIInput\(canonicalPlan, settings.chatMaxTokens\)/);
   assert.match(src, /if \(aiChunks.length === 1\)/);
   assert.match(src, /canonicalRecord = parseCanonicalTranslationResult\(rawResult, canonicalPlan, requestTarget\.engineKey\)/);
-  assert.match(src, /received\.push\(chunk\.text\)/);
+  assert.match(src, /received\.push\(stripCanonicalResponseMarkersPreservingSourceWrappers\(chunk\.text, canonicalPlan\)\)/);
+  assert.match(src, /failedParts === aiChunks.length \? '' : joinCanonicalAIChunkResponses/);
   assert.doesNotMatch(src, /function splitGoogleChunks\(text = ''/);
   const manifest = JSON.parse(fs.readFileSync(new URL('./manifest.json', import.meta.url), 'utf8'));
   assert.ok(src.includes('const PD_VERSION = "' + manifest.version + '"'));

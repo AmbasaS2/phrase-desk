@@ -27,6 +27,8 @@ const payloadIsUserMessage = payload => payload.msg.is_user === true;
 const pdShouldIncludeHiddenChatRecord = () => true;
 const messagePayloadFromTarget = () => { throw Error('unexpected slow lookup'); };
 const pdGlobalState = {};
+const pdMountedProjectionNeedsRefresh = () => false;
+const pdReconcileMountedProjection = () => false;
 const frames = [];
 window.requestIdleCallback = undefined;
 window.requestAnimationFrame = callback => { frames.push(callback); return frames.length; };

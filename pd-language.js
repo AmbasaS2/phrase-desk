@@ -66,7 +66,7 @@ export function sourceNeedsTargetScript(value = '', language = 'ko') {
   if (!stats.hasScriptRule || stats.otherLetters < 2 || stats.targetLetters > stats.otherLetters) return false;
   // Standalone Latin proper names may legitimately stay unchanged. This is only a
   // validation hint, never a filter deciding which source spans are translated.
-  if (/^(?:[A-Z][\p{L}'’-]*)(?:\s+[A-Z][\p{L}'’-]*){0,7}$/u.test(text)) return false;
+  if (/^(?:[A-Z][\p{L}'’-]*)(?:\s+[A-Z][\p{L}'’-]*){0,7}$/u.test(text.replace(/[.!?。！？…]+$/u, '').trimEnd())) return false;
   return /[.!?。！？…]/u.test(text) || /\s/u.test(text) || stats.otherLetters >= 4;
 }
 

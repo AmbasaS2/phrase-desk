@@ -109,7 +109,7 @@ test('unproven protected HTML blocks stay intact while neighboring groups remain
   const shown=api.renderCanonicalTranslation(record,'full:by_line');
   assert.equal(shown,[
     'First came the rain.\n[비가 먼저 내렸다.]',
-    '<infoblock>\n[Energy: 아주 피곤함]\n[Location: 대연회장]\n</infoblock>',
+    '[Energy: 아주 피곤함]\n[Location: 대연회장]',
     '---',
     '<infoblock>\n[Energy: very tired]\n[Location: Great Hall]\n</infoblock>',
     'The visitor left.\n[방문객이 떠났다.]'

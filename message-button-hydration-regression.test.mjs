@@ -112,6 +112,9 @@ function fixture(count = 30, styleCost = 0) {
     liveContext: () => context,
     getComputedStyle: () => { stats.styleReads++; stats.ops.push('style-read'); clock += styleCost; return { display: 'block' }; },
     pdGlobalState: {},
+    // Mounted stale projection rendering has separate integration fixtures.
+    pdMountedProjectionNeedsRefresh: () => false,
+    pdReconcileMountedProjection: () => false,
     MutationObserver,
     requestAnimationFrame: callback => { rafQueue.push(callback); return rafQueue.length; },
     performance: { now: () => clock },

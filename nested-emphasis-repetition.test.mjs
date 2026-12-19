@@ -66,7 +66,7 @@ test('extreme unbacked repetition is detected without truncating ordinary expres
  assert.equal(detect('source','𐐀'.repeat(128)),128);
  assert.equal(detect('source','a'.repeat(127)),0);
 });
-test('fresh chat repeat rejection returns before parsing or committing and adds no request',()=>{
+test('fresh chat repeat warning does not discard the response or add a request',()=>{
  const source=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
  const start=source.indexOf('async function translateMessagePayload('),end=source.indexOf('function messagePayloadFromButtonDirect(',start);
  const body=source.slice(start,end);
@@ -76,7 +76,7 @@ test('fresh chat repeat rejection returns before parsing or committing and adds 
  let warnings=0;
  const args=['original','으'.repeat(800),()=>{},()=>warnings++,x=>x,{}];
  const result=run({translationEngine:'profile'},api.extremeUnbackedLetterRepeat,...args);
- assert.deepEqual(result,{status:'failed',reason:'runaway-repetition'});
+ assert.deepEqual(result,{status:'normal'});
  assert.equal(warnings,1);
  assert.equal(run({translationEngine:'google'},api.extremeUnbackedLetterRepeat,...args).status,'normal');
  assert.equal(run({translationEngine:'profile'},api.extremeUnbackedLetterRepeat,'source','정상 번역',()=>{},()=>{},x=>x,{}).status,'normal');

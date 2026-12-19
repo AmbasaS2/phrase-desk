@@ -386,5 +386,8 @@
   "phraseDesk.5600cf1e": "학습 데이터를 불러오는 중…",
   "phraseDesk.356852dd": "시험 기록 삭제",
   "phraseDesk.4d082ea": "연습 기록 삭제",
-  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>${2}의 질문: ${3}</small><br><small>${4}</small><br>${5}${6}</div>"
+  "phraseDesk.9d8f6c72": "<div class=\"pd-history-item ${0}\"><b>${1}</b><br><small>${2}의 질문: ${3}</small><br><small>${4}</small><br>${5}${6}</div>",
+  "phraseDesk.773bb201": "번역 응답의 비정상 반복 구간은 분리하고 정상 번역은 유지합니다.",
+  "phraseDesk.726e5842": ", ${0}개 부분 번역",
+  "phraseDesk.e919d3cc": "전체 번역 완료: ${0}개 처리, ${1}개 실패${2}${3}${4}"
 }
