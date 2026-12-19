@@ -1394,8 +1394,8 @@ async function callAI(prompt, maxTokens = MAX_TOKENS, meta = {}) {
     const rawText = String(text || '');
     // Let the cleaner distinguish a model-added outer fence from one that was
     // already part of the source. This preserves fenced panels and code blocks.
-    const cleaned = cleanTranslationArtifacts(rawText, String(meta?.sourceText || ''));
-    const normalized = meta?.preserveNonEmptyResponse && rawText.trim() ? rawText : cleaned;
+    const normalized = meta?.preserveNonEmptyResponse
+      ? rawText : cleanTranslationArtifacts(rawText, String(meta?.sourceText || ''));
     // Keep debug logs safe: record lengths/status only, never prompt or translated content.
     logDebug({
       type:'ai',
@@ -3258,7 +3258,7 @@ function salvageCanonicalTranslationResult(received = '', plan = null, base = nu
     if (!canonicalMarkdownDelimiterSequenceMatches(structuralBody, promptText)) continue;
     const tokenizedKo = cleanCanonicalInternalFormatTokens(structuralBody, promptText).trim();
     const ko = restoreCanonicalItemFormatTokens(tokenizedKo, item).trim();
-    if (!ko || !canonicalUnitTranslationUsable(item.sourceText, ko) || extremeUnbackedLetterRepeat(item.sourceText, ko) || selectedFamilyFragment.test(body)) continue;
+    if (!ko || selectedFamilyFragment.test(body)) continue;
     const expectedLiterals = canonicalLiteralPduMarkers(item.sourceText);
     const receivedLiterals = canonicalLiteralPduMarkers(structuralBody);
     if (expectedLiterals.length !== receivedLiterals.length
@@ -3489,7 +3489,7 @@ function parseCanonicalTranslationResult(value = '', plan = null, engine = trans
       || expectedFormatTokens.some((token, markerIndex) => token !== receivedFormatTokens[markerIndex])) return salvage();
     const tokenizedKo = cleanCanonicalInternalFormatTokens(structuralBody, promptText).trim();
     const ko = restoreCanonicalItemFormatTokens(tokenizedKo, item).trim();
-    if (!ko || !canonicalUnitTranslationUsable(item.sourceText, ko) || extremeUnbackedLetterRepeat(item.sourceText, ko)) return salvage();
+    if (!ko) return salvage();
     placements.push({ start:openAt, end:closeAt + item.closeMarker.length, text:ko });
     translatedUnits.push({
       id:item.id,
@@ -3523,9 +3523,14 @@ function canonicalPartialFallbackValid(record = null, plan = null) {
   if (record?.partial !== true) return false;
   const fallback = String(record?.fallbackKorean || '');
   if (!fallback || String(record?.plainKorean || '') !== fallback) return false;
-  if (sanitizeCanonicalFallback(fallback, plan) !== fallback) return false;
+  return sanitizeCanonicalFallback(fallback, plan) === fallback;
+}
+
+function canonicalUsableFallbackAnchors(record = null) {
+  const fallback = String(record?.fallbackKorean || '');
   const anchors = Array.isArray(record?.fallbackAnchors) ? record.fallbackAnchors : [];
-  if (!anchors.length) return true;
+  const valid = [];
+  if (!anchors.length) return valid;
   const unitById = new Map((Array.isArray(record?.units) ? record.units : []).map(unit => [String(unit?.id || ''), unit]));
   const seen = new Set();
   let cursor = 0;
@@ -3537,11 +3542,12 @@ function canonicalPartialFallbackValid(record = null, plan = null) {
     if (!id || seen.has(id) || !unit
       || !Number.isSafeInteger(start) || !Number.isSafeInteger(end)
       || start < cursor || end <= start || end > fallback.length
-      || fallback.slice(start, end) !== String(unit.ko || '')) return false;
+      || fallback.slice(start, end) !== String(unit.ko || '')) continue;
+    valid.push({ id, start, end });
     seen.add(id);
     cursor = end;
   }
-  return true;
+  return valid;
 }
 
 function canonicalRecordValid(record = null, original = '', engine = '') {
@@ -3586,8 +3592,7 @@ function canonicalRecordValid(record = null, original = '', engine = '') {
     if (unit.id !== item.id || unit.start !== item.start || unit.end !== item.end || unit.sourceText !== item.sourceText) return false;
     if (unit.sourceText !== source.slice(unit.start, unit.end)
       || typeof unit.ko !== 'string'
-      || !unit.ko.trim()
-      || !canonicalUnitTranslationUsable(item.sourceText, unit.ko, record.targetCode || record.targetLanguage || 'ko')) return false;
+      || !unit.ko.trim()) return false;
     const expectedLiterals = canonicalLiteralPduMarkers(item.sourceText);
     const translatedLiterals = canonicalLiteralPduMarkers(unit.ko);
     const expectedFormatTokens = canonicalInternalFormatTokens(item.sourceText);
@@ -3695,7 +3700,7 @@ function renderCanonicalPartialDialogue(record = null, bracketStyle = settings.b
   if (!fallback || record?.partial !== true) return appendUnpairedSourceDialogue(record, displayedFallback);
   const plan = createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
   if (!canonicalPartialFallbackValid(record, plan)) return appendUnpairedSourceDialogue(record, displayedFallback);
-  const anchors = Array.isArray(record?.fallbackAnchors) ? record.fallbackAnchors : [];
+  const anchors = canonicalUsableFallbackAnchors(record);
   if (!anchors.length) return appendUnpairedSourceDialogue(record, displayedFallback);
   const anchorById = new Map(anchors.map(anchor => [String(anchor?.id || ''), anchor]));
   const recoveredIds = new Set((Array.isArray(record?.units) ? record.units : []).map(unit => String(unit?.id || '')));
@@ -3919,16 +3924,19 @@ function canonicalPartialFullGroups(record = null, style = 'side_sentence') {
   const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
   if (!plan.supported || !canonicalPartialFallbackValid(record, plan) || !record.fallbackAnchors?.length) return [];
   const units = new Map((record.units || []).map(unit => [String(unit.id), unit]));
-  const anchors = new Map(record.fallbackAnchors.map(anchor => [String(anchor.id), anchor]));
+  const validAnchors = canonicalUsableFallbackAnchors(record);
+  const anchors = new Map(validAnchors.map(anchor => [anchor.id, anchor]));
   const sourceProtected = canonicalSentenceProtectionRanges(source, plan.groups.quote, plan.infoRanges);
   const targetProtected = canonicalSentenceProtectionRanges(fallback, orderedQuotationSpans(fallback), canonicalInfoRanges(fallback));
   const splitsProtected = (ranges, start, end) => ranges.some(range =>
     (range.start < start && start < range.end) || (range.start < end && end < range.end));
   const cleanEdge = (text, at) => at === 0 || at === text.length
     || /[\s\p{P}]/u.test(text[at - 1] || '') || /[\s\p{P}]/u.test(text[at] || '');
-  // Straight/curly double quotes are already normalized for translated prose.
-  // Accept only that length-preserving display equivalence, not added prose.
+  // The anchors determine their actual offsets; horizontal spacing around an
+  // unchanged literal does not invalidate the neighboring translation.
   const exactGap = (a,b) => a === b || normalizeTranslatedDoubleQuotes(a) === normalizeTranslatedDoubleQuotes(b);
+  const equivalentGap = (a,b) => exactGap(a,b)
+    || (normalizeTranslatedDoubleQuotes(a).replace(/^[ \t]+|[ \t]+$/g, '') === normalizeTranslatedDoubleQuotes(b).replace(/^[ \t]+|[ \t]+$/g, ''));
   const kinds = style === 'by_paragraph' ? ['paragraph','line','sentence']
     : style === 'by_line' ? ['line','sentence'] : ['sentence'];
   const matches = [];
@@ -3950,8 +3958,9 @@ function canonicalPartialFullGroups(record = null, style = 'side_sentence') {
         const anchor = anchors.get(String(item.id));
         const gap = source.slice(sourceAt, item.start);
         if (!unit || !anchor || unit.start !== item.start || unit.end !== item.end || unit.sourceText !== item.sourceText
-          || !exactGap(fallback.slice(targetAt, targetAt + gap.length), gap)
-          || anchor.start !== targetAt + gap.length || fallback.slice(anchor.start, anchor.end) !== unit.ko) {
+          || anchor.start < targetAt
+          || !(sourceAt === group.start ? exactGap(fallback.slice(targetAt, anchor.start), gap)
+            : equivalentGap(fallback.slice(targetAt, anchor.start), gap))) {
           valid = false; break;
         }
         targetAt = anchor.end;
@@ -3964,7 +3973,7 @@ function canonicalPartialFullGroups(record = null, style = 'side_sentence') {
         || splitsProtected(targetProtected, start, end)) continue;
       // No unrelated recovered anchor may be swallowed by a reconstructed group.
       const ids = new Set(expected.map(item => String(item.id)));
-      if (record.fallbackAnchors.some(anchor => anchor.start < end && start < anchor.end && !ids.has(String(anchor.id)))) continue;
+      if (validAnchors.some(anchor => anchor.start < end && start < anchor.end && !ids.has(anchor.id))) continue;
       matches.push({ group, start, end });
     }
   }
@@ -4080,17 +4089,6 @@ function canonicalSourceUnitNeedsKorean(sourceText = '', language = targetLangua
   return sourceNeedsTargetScript(chatTranslationQualityVisibleText(sourceText), language);
 }
 
-function canonicalExactMachineValuePreserved(sourceText = '', translatedText = '') {
-  const source = String(sourceText || '').replace(/\r\n/g, '\n').trim();
-  const translated = String(translatedText || '').replace(/\r\n/g, '\n').trim();
-  if (!source || source !== translated || !/\d/.test(source)) return false;
-  // Exact timestamps with an explicit machine timezone are data, not prose.
-  if (/^\d{2}:\d{2}(?::\d{2})?\s+(?:UTC|GMT)$/.test(source)) return true;
-  // Narrowly accept machine/status labels whose value is numeric punctuation.
-  // Human-readable English, changed values, and non-exact whitespace remain invalid.
-  return /^[A-Z][A-Z0-9_]{0,15}(?:\s*:\s*|\s+)[0-9][0-9\s.,/%:+-]*$/.test(source);
-}
-
 // Only detect pathological contiguous letter runs in a fresh chat response.
  // Do not truncate legitimate source elongation, machine text, or ordinary prose.
 function extremeUnbackedLetterRepeat(source = '', response = '') {
@@ -4108,15 +4106,6 @@ function extremeUnbackedLetterRepeat(source = '', response = '') {
   const max = longest(response);
   if (max < 128) return 0;
   return max > 8 * longest(source) ? max : 0;
-}
-
-function canonicalUnitTranslationUsable(sourceText = '', translatedText = '', language = targetLanguage().code) {
-  const translated = chatTranslationQualityVisibleText(translatedText);
-  if (!translated) return false;
-  if (canonicalExactMachineValuePreserved(sourceText, translatedText)) return true;
-  if (!canonicalSourceUnitNeedsKorean(sourceText, language)) return true;
-  const script = languageScriptPattern(language);
-  return !script || script.test(translated);
 }
 
 function analyzeChatTranslationQuality(record = null, plan = null, rawResult = '') {
@@ -4217,29 +4206,6 @@ function analyzeChatTranslationQuality(record = null, plan = null, rawResult = '
   };
 }
 
-function chatTranslationQualityNeedsFallback(quality = null, record = null) {
-  const warnings = Array.isArray(quality?.warnings) ? quality.warnings : [];
-  const fallbackWarnings = new Set([
-    'empty-output', 'target-language-missing', 'excessive-source-language', 'long-source-prefix',
-    'meta-preamble', 'refusal', 'roleplay-continuation', 'internal-token-leak',
-    'unaligned-structured-output',
-  ]);
-  if (warnings.some(code => fallbackWarnings.has(code))) return true;
-  return record?.partial === true
-    && Number(quality?.unitCoverage || 0) < CHAT_TRANSLATION_QUALITY_LIMITS.degradedCoverageMin;
-}
-function canonicalQualityNeedsRepresentationFallback(quality = null, record = null, plan = null) {
-  if (!chatTranslationQualityNeedsFallback(quality, record)) return false;
-  const canonicalPlan = plan || createCanonicalTranslationPlan(String(record?.source || ''), record?.infoFieldProtection || false, record?.nestedEmphasisProtection === true);
-  // Complete records have already passed structural and gap-text validation.
-  // Quality warnings about harmless wrappers remain diagnostic.
-  if (record?.complete === true
-    && canonicalRecordValid(record, String(record?.source || ''), record?.engine)) return false;
-  // A valid partial already carries the sanitized whole response. Its guarded
-  // renderer decides which anchored quotes can be bilingual without data loss.
-  if (record?.partial === true && canonicalPartialFallbackValid(record, canonicalPlan)) return false;
-  return true;
-}
 function buildGoogleDialogueFromWholeTranslation(source = '', korean = '') {
   const src = String(source || '').replace(/\r\n/g, '\n');
   const ko = String(korean || '').replace(/\r\n/g, '\n');
@@ -5403,7 +5369,7 @@ async function pdRequestReasoningTranslation(payload, force, options) {
       result = await translateViaGoogleSimple(source, target.code, signal);
     } else {
       result = await callAI(pdBuildReasoningPrompt(source, target), settings.chatMaxTokens,
-        { sourceText:source, kind:'reasoning', signal, silentFailure:true });
+        { sourceText:source, kind:'reasoning', signal, silentFailure:true, preserveNonEmptyResponse:true });
     }
     if (!current()) return false;
     const translated = normalizeTranslatedDoubleQuotes(String(result || '').trim());
@@ -5926,8 +5892,7 @@ function synchronizeStoredCanonicalViews(preferredKey = translationCacheKey(sett
     let display = '';
     let displayMode = preferredKey;
     if (state?.showing) {
-      if (canonicalRecordForState(state, preferredKey)) display = materializeCanonicalView(state, preferredKey);
-      else display = pickCachedMessageTranslation(state, preferredKey).text;
+      display = pickCachedMessageTranslation(state, preferredKey).text;
       if (state.activeMode !== preferredKey) { state.activeMode = preferredKey; changed = true; }
     }
     const nextDisplay = display ? displayTranslationText(display, displayMode) : '';
@@ -6099,9 +6064,16 @@ function pdMountedProjectionNeedsRefresh(mes) {
   const lang = cacheLanguageKey(key);
   const record = state.canonical?.targetLanguage === lang || (!state.canonical?.targetLanguage && lang === 'ko' && state.canonical)
     ? state.canonical : state.canonicals?.[lang];
-  const oldProjection = !!extra.display_text && !!record && extra.phraseDeskDisplayProjection !== PD_DISPLAY_PROJECTION
-    && (record.complete !== true || canonicalDisplaySpecFromKey(key).style === 'separate');
-  return (modeChanged || oldProjection) && (!extra.display_text || pdOwnsDisplay(extra));
+  const projection = extra.phraseDeskDisplayProjection;
+  const oldProjection = !!extra.display_text && !!record && (
+    (record.partial === true && projection !== PD_DISPLAY_PROJECTION)
+    || ((projection == null || projection < 2)
+      && (record.complete !== true || canonicalDisplaySpecFromKey(key).style === 'separate'))
+  );
+  // Unstamped legacy ownership can require reconstruction. Defer that work
+  // to the separate projection frame, never the globe hydration frame.
+  return (modeChanged || oldProjection)
+    && (!extra.display_text || !extra.phraseDeskDisplayHash || pdDisplayStampMatches(extra));
 }
 
 function pdReconcileMountedProjection(mes) {
@@ -6110,6 +6082,7 @@ function pdReconcileMountedProjection(mes) {
   const msg = liveContext()?.chat?.[idx];
   const extra = msg?.extra;
   const root = extra?.phraseDesk;
+  if (extra?.display_text && !pdOwnsDisplay(extra)) return false;
   const source = pdBestOriginalSource(msg);
   const currentKey = hash(source);
   const state = root?.variants?.[currentKey] || (!root?.variants ? root : null);
@@ -6166,12 +6139,7 @@ function canonicalRecordForState(state = null, preferredKey = '') {
   const record = canonicalForLanguage(state, preferredKey);
   if (!record) return null;
   const source = String(state?.original || record?.source || '').replace(/\r\n/g, '\n');
-  if (canonicalRecordValid(record, source)) {
-    const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
-    const quality = analyzeChatTranslationQuality(record, plan, String(record?.plainKorean || ''));
-    if (!canonicalQualityNeedsRepresentationFallback(quality, record, plan)) return record;
-    return canonicalUnalignedFallbackRecord(record.plainKorean, plan, record.engine, record);
-  }
+  if (canonicalRecordValid(record, source)) return record;
   // New partial records retain the sanitized whole model response separately.
   // If only their alignment/anchor metadata is damaged, preserve that payload as
   // an unaligned Korean fallback. Old gapped partial caches have no such payload
@@ -7387,10 +7355,8 @@ function buildInputTranslationPrompt(text = '', strict = false) {
   return lines.join('\n');
 }
 
-function normalizeInputEnglishResult(raw = '', original = '') {
-  const received = String(raw || '');
-  const cleaned = cleanTranslationArtifacts(received, original, { detectFailure:false });
-  return normalizeTranslatedDoubleQuotes((cleaned.trim() ? cleaned : received).replace(/\r\n/g, '\n').trim());
+function normalizeInputEnglishResult(raw = '') {
+  return normalizeTranslatedDoubleQuotes(String(raw || '').replace(/\r\n/g, '\n').trim());
 }
 
 function inputEnglishResultIssues(result = '') {
@@ -7951,8 +7917,43 @@ const PD_MESSAGE_BUTTON_FRAME_BUDGET_MS = 12;
 const PD_MESSAGE_BUTTON_FRAME_LIMIT = 96;
 const pdButtonHydrationNodes = new Set();
 const pdButtonHydrationScopes = new Set();
+const pdProjectionHydrationNodes = new Set();
+let projectionRaf = 0;
 let hydrateRaf = 0;
 let pdButtonHydrationChatRef = null;
+
+function pdScheduleMountedProjectionFrame() {
+  if (projectionRaf || !pdProjectionHydrationNodes.size) return;
+  const schedule = typeof requestIdleCallback === 'function'
+    ? callback => requestIdleCallback(callback, { timeout: 150 })
+    : (typeof requestAnimationFrame === 'function' ? requestAnimationFrame : callback => setTimeout(callback, 16));
+  projectionRaf = schedule(() => {
+    projectionRaf = 0;
+    if (liveContext()?.chat !== pdButtonHydrationChatRef) {
+      pdProjectionHydrationNodes.clear();
+      return;
+    }
+    // Pending metadata/globes take precedence. They never wait on a projection.
+    if (pdButtonHydrationNodes.size || pdButtonHydrationScopes.size) {
+      pdScheduleButtonHydrationFrame();
+      return;
+    }
+    const chatEl = document.getElementById('chat') || document.getElementById('chat_container');
+    if (!chatEl) { pdProjectionHydrationNodes.clear(); return; }
+    const start = performance.now();
+    let processed = 0;
+    while (pdProjectionHydrationNodes.size && processed < 4) {
+      if (processed && performance.now() - start >= PD_MESSAGE_BUTTON_FRAME_BUDGET_MS) break;
+      const mes = pdProjectionHydrationNodes.values().next().value;
+      pdProjectionHydrationNodes.delete(mes);
+      processed++;
+      if (!mes?.isConnected || !chatEl.contains(mes)) continue;
+      try { pdReconcileMountedProjection(mes); }
+      catch (error) { console.warn('[Phrase Desk] cached projection skipped', error); }
+    }
+    pdScheduleMountedProjectionFrame();
+  });
+}
 
 function pdScheduleButtonHydrationFrame() {
   if (hydrateRaf) return;
@@ -7964,6 +7965,7 @@ function pdScheduleButtonHydrationFrame() {
     if (liveContext()?.chat !== pdButtonHydrationChatRef) {
       pdButtonHydrationNodes.clear();
       pdButtonHydrationScopes.clear();
+      pdProjectionHydrationNodes.clear();
       return;
     }
     const chatEl = document.getElementById('chat') || document.getElementById('chat_container');
@@ -7987,7 +7989,6 @@ function pdScheduleButtonHydrationFrame() {
     // frame. A read/write/read/write sequence can force repeated style flushes
     // on large chats and visibly stagger globe appearance.
     const prepared = [];
-    const projections = [];
     let processed = 0;
     while (pdButtonHydrationNodes.size && processed < PD_MESSAGE_BUTTON_FRAME_LIMIT) {
       if (processed && performance.now() - start >= PD_MESSAGE_BUTTON_FRAME_BUDGET_MS) break;
@@ -7996,13 +7997,11 @@ function pdScheduleButtonHydrationFrame() {
       processed++;
       if (!mes?.isConnected || !chatEl.contains(mes)) continue;
       try {
-        if (pdMountedProjectionNeedsRefresh(mes)) projections.push(mes);
+        if (pdMountedProjectionNeedsRefresh(mes)) pdProjectionHydrationNodes.add(mes);
         const entry = pdPrepareMessageTranslateButton(mes);
         if (entry) prepared.push(entry);
         else pdGlobalState.observeMessageButtonMetadata?.(mes);
       } catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
-      // Bound expensive cached re-projections independently of button count.
-      if (projections.length >= 4) break;
       // Not ready? Drop this attempt. Only a *new metadata/render event* retries.
     }
     for (const entry of prepared) {
@@ -8014,14 +8013,9 @@ function pdScheduleButtonHydrationFrame() {
         pdGlobalState.observeMessageButtonMetadata?.(entry.element);
       } catch (error) { console.warn('[Phrase Desk] button hydration skipped', error); }
     }
-    // Refresh only mounted stale projections. Do not save the chat on open;
-    // ST's next normal save will persist the local display metadata.
-    for (const mes of projections) {
-      if (!mes?.isConnected || !chatEl.contains(mes)) continue;
-      try { pdReconcileMountedProjection(mes); }
-      catch (error) { console.warn('[Phrase Desk] cached projection skipped', error); }
-    }
+    // Correct stale views separately, under their own measured budget.
     if (pdButtonHydrationNodes.size) pdScheduleButtonHydrationFrame();
+    else pdScheduleMountedProjectionFrame();
   });
 }
 
@@ -8033,6 +8027,7 @@ function queueMessageButtonHydration(scope = document) {
     pdButtonHydrationChatRef = currentChat;
     pdButtonHydrationNodes.clear();
     pdButtonHydrationScopes.clear();
+    pdProjectionHydrationNodes.clear();
   }
   const target = scope === document ? chatEl : (scope?.nodeType ? scope : scope?.[0]);
   if (!target) return;
@@ -8596,7 +8591,6 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     const runaway = settings.translationEngine !== 'google' ? extremeUnbackedLetterRepeat(original, rawResult) : 0;
     if (runaway) {
       logDebug({ type:'translation-warning', warning:'runaway-repetition', repeatLength:runaway });
-      if (!options.silent) toast(pdT('번역 응답의 비정상 반복 구간은 분리하고 정상 번역은 유지합니다.'), 'warn');
     }
     canonicalRecord = parseCanonicalTranslationResult(rawResult, canonicalPlan, requestTarget.engineKey);
     if (String(rawResult || '').trim()) {
@@ -8644,33 +8638,8 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       lengthRatio:Number(quality.lengthRatio.toFixed(3)),
       warnings:quality.warnings.slice(),
     });
-    // Quality findings choose the safe representation; they never discard a
-    // non-empty first response or trigger another request. If alignment is not
-    // trustworthy, store the sanitized payload as one unaligned translation.
-    if (canonicalQualityNeedsRepresentationFallback(quality, canonicalRecord, canonicalPlan)) {
-      canonicalFallbackUsed = true;
-      const keepPartial = canonicalRecord?.partial === true
-        && canonicalPartialFallbackValid(canonicalRecord, canonicalPlan);
-      const fallbackText = !canonicalRecord?.complete && !canonicalRecord?.partial
-        ? (canonicalRecord?.plainKorean || rawResult)
-        : rawResult;
-      const fallbackRecord = keepPartial
-        ? canonicalRecord
-        : canonicalUnalignedFallbackRecord(fallbackText, canonicalPlan, translationEngineKey(), canonicalRecord);
-      logDebug({
-        type:'translation-quality-fallback',
-        status:quality.status,
-        totalUnits:quality.totalUnits,
-        recoveredUnits:quality.recoveredUnits,
-        missingUnits:quality.missingUnits,
-        warnings:quality.warnings.slice(),
-      });
-      if (fallbackRecord) {
-        canonicalRecord = fallbackRecord;
-        renderedKey = translationCacheKey(settings.chatMode || 'full');
-        result = renderCanonicalTranslation(canonicalRecord, renderedKey);
-      }
-    }
+    // Quality findings are diagnostic only. The parser has already preserved
+    // the response and chosen its representation from structural evidence.
   } catch (e) {
     if (controller?.signal?.aborted || runId !== messageTranslationRunId) return { status:'skipped', reason:'cancelled' };
     logDebug({ type:'translation-error', engine:translationEngineLabel(), kind, error:e?.message || String(e), sourceLength:String(original || '').length });
@@ -8908,14 +8877,26 @@ function payloadAlreadyTranslatedOnScreen(payload) {
   const msg = payload?.msg;
   const extra = msg?.extra;
   const display = String(extra?.display_text || '');
-  if (!display.trim() || !pdOwnsDisplay(extra)) return false;
+  if (!display.trim()) return false;
+  const stamped = pdDisplayStampMatches(extra);
+  if (!stamped && !pdOwnsDisplay(extra)) return false;
   const original = pdBestOriginalSource(msg);
   const root = extra.phraseDesk;
-  const state = root?.variants?.[hash(original)] || (!root?.variants ? root : null);
+  const sourceKey = hash(original);
+  // A valid stamp identifies the display, not which swipe it belongs to.
+  // Only the active source variant can use the cheap unchanged-view path.
+  if (root?.variants && root.activeKey !== sourceKey) return false;
+  const state = root?.variants?.[sourceKey] || (!root?.variants ? root : null);
   if (!original || !state?.showing || String(state.original || phraseStoreOriginal(root)) !== original) return false;
   const key = translationCacheKey(settings.chatMode || 'full');
-  const picked = pickCachedMessageTranslation(state, key);
-  if (!picked.text || display !== displayTranslationText(picked.text, key)) return false;
+  if ((state.activeMode || root.activeMode) !== key) return false;
+  if (shouldDecorateBilingualTranslation(key)
+    && (extra.phraseDeskBracketStyle || 'square') !== (settings.bilingualBracket || 'square')) return false;
+  if (!stamped) {
+    // Unstamped historical displays have no ownership stamp for this projection.
+    const picked = pickCachedMessageTranslation(state, key);
+    if (!picked.text || display !== displayTranslationText(picked.text, key)) return false;
+  }
   if (!payload?.mes || !document.documentElement.contains(payload.mes)) return true;
   const rendered = renderedTextForBatchPayload(payload);
   if (!norm(rendered)) return false;
@@ -9530,7 +9511,7 @@ function pdOwnsDisplay(extra) {
       || displayTranslationText(renderCanonicalFallbackSeparate(record, target), key) === extra.display_text;
   } catch { return false; }
 }
-const PD_DISPLAY_PROJECTION = 2;
+const PD_DISPLAY_PROJECTION = 3;
 function pdSetDisplay(extra, value, bracketStyle = 'square') {
   const text = String(value ?? '');
   if (!text) return pdClearDisplay(extra);

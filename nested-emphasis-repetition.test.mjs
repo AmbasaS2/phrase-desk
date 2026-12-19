@@ -66,18 +66,19 @@ test('extreme unbacked repetition is detected without truncating ordinary expres
  assert.equal(detect('source','𐐀'.repeat(128)),128);
  assert.equal(detect('source','a'.repeat(127)),0);
 });
-test('fresh chat repeat warning does not discard the response or add a request',()=>{
+test('fresh chat repeat diagnostic does not discard the response or add a request',()=>{
  const source=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
  const start=source.indexOf('async function translateMessagePayload('),end=source.indexOf('function messagePayloadFromButtonDirect(',start);
  const body=source.slice(start,end);
  const branch=body.slice(body.indexOf('    const runaway ='),body.indexOf('    canonicalRecord = parseCanonicalTranslationResult'));
  const run=new Function('settings','extremeUnbackedLetterRepeat','original','rawResult','logDebug','toast','pdT','options',branch+'\nreturn {status:"normal"};');
  const api=loadPhraseDesk();
- let warnings=0;
- const args=['original','으'.repeat(800),()=>{},()=>warnings++,x=>x,{}];
+ let warnings=0, toasts=0;
+ const args=['original','으'.repeat(800),()=>warnings++,()=>toasts++,x=>x,{}];
  const result=run({translationEngine:'profile'},api.extremeUnbackedLetterRepeat,...args);
  assert.deepEqual(result,{status:'normal'});
  assert.equal(warnings,1);
+ assert.equal(toasts,0);
  assert.equal(run({translationEngine:'google'},api.extremeUnbackedLetterRepeat,...args).status,'normal');
  assert.equal(run({translationEngine:'profile'},api.extremeUnbackedLetterRepeat,'source','정상 번역',()=>{},()=>{},x=>x,{}).status,'normal');
  assert.ok(body.indexOf('const runaway =')<body.indexOf('rememberCanonicalLanguage(state, canonicalRecord)'));

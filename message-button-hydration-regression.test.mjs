@@ -11,13 +11,13 @@ const end = source.indexOf('function messageIndexForPayload(payload) {', start);
 assert.ok(start >= 0 && end > start, 'Globe hydration section missing');
 const snippet = source.slice(start, end);
 
-function fixture(count = 30, styleCost = 0) {
+function fixture(count = 30, styleCost = 0, projectionCost = 0) {
   const rafQueue = [];
   const observers = [];
   const timers = [];
   const messages = [];
   const context = { chat: [] };
-  const stats = { buttons: 0, heavyResolverCalls: 0, styleReads: 0, bodyReads: 0, ops: [] };
+  const stats = { buttons: 0, heavyResolverCalls: 0, styleReads: 0, bodyReads: 0, projections: 0, ops: [] };
   let clock = 0;
 
   const chatElement = {
@@ -113,8 +113,8 @@ function fixture(count = 30, styleCost = 0) {
     getComputedStyle: () => { stats.styleReads++; stats.ops.push('style-read'); clock += styleCost; return { display: 'block' }; },
     pdGlobalState: {},
     // Mounted stale projection rendering has separate integration fixtures.
-    pdMountedProjectionNeedsRefresh: () => false,
-    pdReconcileMountedProjection: () => false,
+    pdMountedProjectionNeedsRefresh: () => projectionCost > 0,
+    pdReconcileMountedProjection: () => { stats.projections++; clock += projectionCost; return true; },
     MutationObserver,
     requestAnimationFrame: callback => { rafQueue.push(callback); return rafQueue.length; },
     performance: { now: () => clock },
@@ -356,4 +356,18 @@ test('ready globe ignores repeated metadata text updates; pending globe still wa
   t.textMutation(pending);t.flush();
   assert.equal(t.stats.buttons,2);
   assert.deepEqual(observer.targets.get(pending.metadata.meta),{childList:true});
+});
+
+
+test('stale cached projections never throttle ready globes and have a separate measured frame budget', () => {
+  const t = fixture(30, 0, 8);
+  t.api.setupMessageButtonObserver();
+  t.step();
+  assert.equal(t.stats.buttons,30);
+  assert.equal(t.stats.projections,0);
+  t.step();
+  assert.equal(t.stats.projections,2);
+  t.flush();
+  assert.equal(t.stats.projections,30);
+  assert.equal(t.stats.buttons,30);
 });

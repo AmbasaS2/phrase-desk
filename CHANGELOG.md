@@ -2,10 +2,11 @@
 
 ## 1.6.63
 
-- Keep unaffected bilingual pairs when a response has out-of-marker prose, an individual mismatched fallback anchor, or pathological repetition. Preserve the whole sanitized first response; only ambiguous spans become separated.
+- Keep unaffected bilingual pairs when a response has out-of-marker prose, or an individual mismatched fallback anchor. Preserve the whole sanitized first response; only ambiguous spans become separated.
 - Retain successful long-message chunks and unchanged source spans for failed chunks; never save an all-failed request as translated. Google empty responses can use its existing route fallback. Preserve refusal-like dialogue in input translation.
 - Keep unmatched source dialogue separately, retain translated status-field values without duplicate live panels, and accept legitimate proper names and exact machine values.
-- Batch translation skips only exact Phrase Desk-owned current views. Refresh stale mounted cached projections within the existing frame budget, without chat-wide reads, chat-open saves, or new model requests.
+- Keep language/script and repeated-letter findings diagnostic only; preserve structurally matched units, intact cached anchors, harmless spacing around protected literals, and translated input/reasoning headings.
+- Skip stamped current views without reparsing or rerendering; do not reanalyze cached quality. Materialize stale mounted views separately from globe hydration within their own frame budget, without chat-open saves or new model requests.
 
 - Keep verified full-bilingual groups in the selected sentence, line, or paragraph layout when another group is incomplete. Use smaller verified groups inside a damaged line or paragraph, preserving unaligned original and translated spans separately.
 - Require exact source coordinates, ordered fallback anchors and protected-boundary evidence before matching a group; do not invent alignments, drop model text, or make additional requests. Explicit separated mode and fully unaligned fallback remain unchanged.

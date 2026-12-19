@@ -71,12 +71,12 @@ test('nested link markers keep the visible translation order and stay partially 
   }
 });
 
-test('a punctuation-only response for a word remains missing and the complete payload is shown', () => {
+test('a punctuation-only response with proven markers is preserved without language guessing', () => {
   const source = 'Try `gate_lock` again. Tell Mira.';
   const {plan,output} = cannedCanonical(api,source,['실행해','.','미라에게 알려.']);
   const result = parse(output,plan);
-  assert.equal(result.partial,true);
-  assert.equal(result.missingUnits,1);
+  assert.equal(result.complete,true);
+  assert.equal(result.missingUnits,0);
   assert.equal(api.renderCanonicalTranslation(result,'ko'),'실행해 `gate_lock` . 미라에게 알려.');
   const markerless = '먼저 `gate_lock`을 실행해. 미라에게 알려.';
   const fallback = parse(markerless,plan);

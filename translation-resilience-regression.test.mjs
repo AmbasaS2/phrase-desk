@@ -7,10 +7,10 @@ const korean = ['미라가 문을 열었다.','그녀가 컵을 내려놓았다.
 const newApi = (seed={}) => loadPhraseDesk({seed:{profile:'test',targetLanguage:'ko',studyLanguage:'en',chatMode:'full',...seed}});
 const plain = value => JSON.parse(JSON.stringify(value));
 
-test('one outside-prose or repetition defect does not discard eight verified units', () => {
+test('one outside-prose defect does not discard eight verified units', () => {
   const api = newApi();
   const {plan,output}=cannedCanonical(api,english.join('\n\n'),korean);
-  for(const raw of [output+' 추가 문장.',output.replace(korean[4],'아'.repeat(200)),output.replace(plan.items[4].closeMarker,plan.items[4].closeMarker+' 설명 추가.')]){
+  for(const raw of [output+' 추가 문장.',output.replace(plan.items[4].closeMarker,plan.items[4].closeMarker+' 설명 추가.')]){
     const record=api.parseCanonicalTranslationResult(raw,plan,'profile');
     assert.equal(record.recoveredUnits,8);
     assert.equal(record.fallbackAnchors.length,8);
@@ -133,13 +133,22 @@ test('dialogue fallback keeps unmatched original quotes without inventing a coun
   assert.doesNotMatch(separated,/She whispered|He replied/);
 });
 
-test('proper names and exact numeric machine labels are not rejected solely for lacking target script',()=>{
+test('language and repetition diagnostics never disqualify a structurally matched translation',()=>{
   const api=newApi();
-  for(const name of ['Draco!','Slytherin.','HTTP 404','UTC: 12:30']){
-    assert.ok(api.canonicalUnitTranslationUsable(name,name),name);
+  for(const name of ['Draco!','Slytherin.','HTTP 404','UTC: 12:30','iPhone 15','eBay','Dr. Watson']){
+    const source='Mira smiled.\n\n'+name+'\n\nShe waited.';
+    const {record}=cannedCanonical(api,source,['미라가 미소 지었다.',name,'그녀가 기다렸다.']);
+    assert.equal(record.complete,true,name);
+    assert.ok(api.canonicalRecordValid(record,source),name);
+    assert.ok(api.renderCanonicalTranslation(record,'full:side_sentence').includes(name),name);
   }
-  assert.equal(api.canonicalUnitTranslationUsable('She opened the door.','She opened the door.'),false);
-  assert.equal(api.canonicalUnitTranslationUsable('HTTP 404','HTTP 500'),false);
+  const source=english.join('\n\n');
+  const repeated='아'.repeat(200);
+  const {record}=cannedCanonical(api,source,korean.map((value,i)=>i===4?repeated:value));
+  assert.equal(record.complete,true);
+  assert.equal(record.recoveredUnits,9);
+  assert.ok(api.renderCanonicalTranslation(record,'ko').includes(repeated));
+  assert.ok(api.canonicalRecordValid(record,source));
 });
 
 test('separated info keeps translated field values and exactly one live status panel',()=>{
@@ -196,4 +205,116 @@ test('mounted stale cache uses current display mode without network, save, or fo
   assert.equal(api.pdMountedProjectionNeedsRefresh(mes),false);
   assert.equal(api.pdReconcileMountedProjection(mes),false);
   assert.equal(msg.extra.display_text,'Foreign display');
+  delete msg.extra.phraseDeskDisplayHash;
+  // Legacy detection is cheap; the deferred reconciliation still checks ownership.
+  assert.equal(api.pdMountedProjectionNeedsRefresh(mes),true);
+  assert.equal(api.pdReconcileMountedProjection(mes),false);
+  assert.equal(msg.extra.display_text,'Foreign display');
+});
+
+
+test('one damaged persisted anchor does not invalidate the other exact pairs or rewrite the record',()=>{
+  const api=newApi();
+  const {plan,output}=cannedCanonical(api,english.join('\n\n'),korean);
+  const missing=plan.items[4];
+  const record=api.parseCanonicalTranslationResult(output.replace(missing.openMarker,'').replace(missing.closeMarker,''),plan,'profile');
+  record.fallbackAnchors[0].start++;
+  const before=plain(record);
+  const state={original:plan.source,canonical:record};
+  assert.ok(api.canonicalRecordValid(record,plan.source));
+  assert.equal(api.canonicalUsableFallbackAnchors(record).length,7);
+  for(const style of ['side_sentence','below_sentence','by_line','by_paragraph']){
+    assert.equal(api.canonicalPartialFullGroups(record,style).length,7);
+    const shown=api.pickCachedMessageTranslation(state,'full:'+style+':lang:ko').text;
+    for(const text of korean) assert.ok(shown.includes(text),text);
+    assert.match(shown,/She set down the cup\.[ \n]\[그녀가 컵을 내려놓았다\.\]/);
+  }
+  assert.deepEqual(plain(record),before);
+});
+
+test('spaces around a protected literal do not split another healthy group when one marker is missing',()=>{
+  const api=newApi();
+  const source='Keep `gate_lock` sealed.\n\nShe heard a bell.\n\nMira lit a candle.';
+  const {plan,output}=cannedCanonical(api,source,['유지해','봉인된 상태로.','그녀는 종소리를 들었다.','미라가 촛불을 켰다.']);
+  const missing=plan.items[2],raw=output.replace(missing.openMarker,'').replace(missing.closeMarker,'');
+  for(const gap of ['`gate_lock` ','  `gate_lock`  ']){
+    const record=api.parseCanonicalTranslationResult(raw.replace(' `gate_lock` ',gap),plan,'profile');
+    assert.equal(record.recoveredUnits,3);
+    for(const style of ['side_sentence','below_sentence','by_line','by_paragraph']){
+      assert.equal(api.canonicalPartialFullGroups(record,style).length,2);
+      const shown=api.renderCanonicalTranslation(record,'full:'+style);
+      assert.match(shown,/Keep `gate_lock` sealed\.[ \n]\[유지해 `gate_lock` 봉인된 상태로\.\]/);
+      assert.match(shown,/그녀는 종소리를 들었다\./);
+    }
+  }
+  const changed=api.parseCanonicalTranslationResult(raw.replace(' `gate_lock` ',' extra `gate_lock` '),plan,'profile');
+  assert.ok(api.renderCanonicalTranslation(changed,'full:by_paragraph').includes('extra'));
+  assert.equal(api.canonicalPartialFullGroups(changed,'by_paragraph').length,1);
+});
+
+test('input translation preserves real translated headings and invokes no discarded cleaner',async()=>{
+  const api=newApi();
+  api.sandbox.cleanTranslationArtifacts=()=>{throw Error('unnecessary cleaner');};
+  for(const [source,response] of [['번역문:\n그는 웃었다.','Translation:\nHe laughed.'],['답변:\n그는 웃었다.','Answer:\nHe laughed.']]){
+    let requests=0;
+    api.context.ConnectionManagerRequestService={async sendRequest(){requests++;return {content:response};}};
+    assert.equal(await api.translateInputToEnglish(source),response);
+    assert.equal(requests,1);
+  }
+});
+
+test('optional reasoning translation preserves a genuine refusal-like sentence',async()=>{
+  const api=newApi({chatMode:'ko',translateReasoning:true});
+  const source=english[0],{record}=cannedCanonical(api,source,[korean[0]]);
+  const key=api.hash(source),mode=api.translationCacheKey('ko');
+  const state={original:source,originalHash:key,activeMode:mode,showing:true,canonical:record};
+  const msg={name:'Mira',mes:source,extra:{reasoning:'I cannot fulfill that request.',phraseDesk:{activeKey:key,activeMode:mode,variants:{[key]:state},showing:true}}};
+  api.pdSetDisplay(msg.extra,korean[0]); api.context.chat=[msg]; api.context.chatId='reasoning-fixture';
+  api.sandbox.document.getElementById=()=>null;
+  api.sandbox.pdSyncReasoningForPayload=()=>false;
+  let requests=0;
+  const reply='그 요청을 수행할 수 없습니다.';
+  api.context.ConnectionManagerRequestService={async sendRequest(){requests++;return {content:reply};}};
+  assert.equal(await api.pdRequestReasoningTranslation({idx:0,msg,source:'Mira'},false,{silent:true}),true);
+  assert.equal(requests,1);
+  assert.equal(api.pdReasoningCachedText(api.pdReasoningCacheFor(msg,msg.extra.reasoning),'ko'),reply);
+  assert.equal(msg.extra.display_text,korean[0]);
+});
+
+test('confirmed current stamped batches do zero canonical plan, quality, or projection work',()=>{
+  const api=newApi({chatMode:'full'});
+  const source=english.join('\n\n'),{record}=cannedCanonical(api,source,korean);
+  const key=api.hash(source),mode=api.translationCacheKey('full');
+  const display=api.displayTranslationText(api.renderCanonicalTranslation(record,mode),mode);
+  const payloads=Array.from({length:100},(_,idx)=>{
+    const state={original:source,originalHash:key,activeMode:mode,showing:true,canonical:structuredClone(record)};
+    const msg={mes:source,extra:{phraseDesk:{activeKey:key,activeMode:mode,variants:{[key]:state},showing:true}}};
+    api.pdSetDisplay(msg.extra,display);
+    return {idx,msg,mes:{},textEl:{length:1,html:()=>display,find:()=>({length:0})}};
+  });
+  api.context.chat=payloads.map(p=>p.msg);
+  api.sandbox.document.documentElement.contains=()=>true;
+  for(const name of ['createCanonicalTranslationPlan','canonicalRecordValid','analyzeChatTranslationQuality','renderCanonicalTranslation','pickCachedMessageTranslation'])
+    api.sandbox[name]=()=>{throw Error('unexpected '+name);};
+  assert.equal(payloads.filter(p=>api.payloadAlreadyTranslatedOnScreen(p)).length,100);
+  payloads[0].msg.extra.display_text='foreign';
+  assert.equal(api.payloadAlreadyTranslatedOnScreen(payloads[0]),false);
+  payloads[1].msg.mes='The source changed.';
+  assert.equal(api.payloadAlreadyTranslatedOnScreen(payloads[1]),false);
+  const stale=payloads[3].msg;
+  const nextSource='Another valid cached swipe.';
+  const nextKey=api.hash(nextSource);
+  stale.mes=nextSource;
+  stale.extra.phraseDesk.variants[nextKey]={ original:nextSource, originalHash:nextKey, showing:true, activeMode:mode };
+  // The old display has an intact stamp, but belongs to a different source.
+  assert.equal(api.payloadAlreadyTranslatedOnScreen(payloads[3]),false);
+  api.settings.chatMode='ko';
+  assert.equal(api.payloadAlreadyTranslatedOnScreen(payloads[2]),false);
+});
+
+test('cached structurally valid records are not reanalyzed for semantic quality',()=>{
+  const api=newApi();
+  const {plan,record}=cannedCanonical(api,english.join('\n\n'),korean);
+  api.sandbox.analyzeChatTranslationQuality=()=>{throw Error('cached quality should not run');};
+  assert.equal(api.canonicalRecordForState({original:plan.source,canonical:record},api.translationCacheKey('full')),record);
 });
