@@ -4780,10 +4780,13 @@ function unwrapPhraseDeskBlurSpans(root) {
   if (!el) return;
   try {
     el.querySelectorAll?.('span.pd-bilingual-blur')?.forEach((span) => {
-      const raw = span.textContent || '';
       const originalStyle = span.getAttribute('data-pd-original-bracket');
-      const text = document.createTextNode(originalStyle ? pdEncloseBilingual(raw.slice(1,-1), originalStyle) : raw);
-      span.parentNode?.replaceChild(text, span);
+      if (originalStyle) pdSetBlurSpanBrackets(span, originalStyle);
+      // A translated bracket can contain ST's quote/emphasis elements.
+      // Unwrap without flattening those elements on the next decoration.
+      const frag = document.createDocumentFragment();
+      while (span.firstChild) frag.appendChild(span.firstChild);
+      span.parentNode?.replaceChild(frag, span);
     });
     el.normalize?.();
   } catch (e) { logDebug({ type:'blur-unwrap-error', error:e?.message || String(e) }); }
@@ -4891,6 +4894,29 @@ function bilingualBracketAllowed(body, allowed = null, language = targetLanguage
   return language === 'ko' && /[가-힣]/.test(String(body || ''));
 }
 
+function pdCreateBlurSpan(style) {
+  const span = document.createElement('span');
+  span.className = 'pd-bilingual-blur';
+  span.tabIndex = 0;
+  span.setAttribute('role', 'button');
+  span.setAttribute('aria-label', pdT('병기 번역 뜻 보기/숨기기'));
+  span.setAttribute('aria-pressed', 'false');
+  if (style !== settings.bilingualBracket) span.setAttribute('data-pd-original-bracket', style);
+  return span;
+}
+function pdSetBlurSpanBrackets(span, style) {
+  const [open, close] = pdBilingualBrackets(style);
+  const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
+  let first, last, node;
+  while ((node = walker.nextNode())) {
+    if (!node.nodeValue) continue;
+    first ||= node;
+    last = node;
+  }
+  if (!first) return;
+  first.nodeValue = open + first.nodeValue.slice(1);
+  last.nodeValue = last.nodeValue.slice(0,-1) + close;
+}
 function wrapPhraseDeskBlurMatchesInTextNode(node, allowed = null) {
   const text = String(node?.nodeValue || '');
   const legacy = allowed === null;
@@ -4904,13 +4930,7 @@ function wrapPhraseDeskBlurMatchesInTextNode(node, allowed = null) {
     const idx = match.index;
     if (idx < last || !bilingualBracketAllowed(match.body, allowed)) continue;
     if (idx > last) frag.appendChild(document.createTextNode(text.slice(last, idx)));
-    const span = document.createElement('span');
-    span.className = 'pd-bilingual-blur';
-    span.tabIndex = 0;
-    span.setAttribute('role', 'button');
-    span.setAttribute('aria-label', pdT('병기 번역 뜻 보기/숨기기'));
-    span.setAttribute('aria-pressed', 'false');
-    if (style !== settings.bilingualBracket) span.setAttribute('data-pd-original-bracket', style);
+    const span = pdCreateBlurSpan(style);
     span.textContent = pdEncloseBilingual(match.body);
     frag.appendChild(span);
     last = match.end;
@@ -4920,6 +4940,73 @@ function wrapPhraseDeskBlurMatchesInTextNode(node, allowed = null) {
   if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
   node.parentNode?.replaceChild(frag, node);
   return true;
+}
+// ST formats quoted dialogue as <q> and Markdown emphasis as inline
+// elements. A single generated bracket can therefore span several text nodes.
+// Keep inline runs bounded by blocks, line breaks and protected content.
+const PD_BLUR_EXCLUDED = 'pre,code,script,style,textarea,input,button,select,.pd-bilingual-blur,.pd-bilingual-notes,.pd-popover,.pd-modal,.pd-modal-backdrop';
+const PD_BLUR_INLINE = 'q,em,strong,b,i,u,s,del,ins,span,small,mark,sub,sup,a,abbr,cite,font';
+function pdBilingualTextRuns(root) {
+  const runs = [];
+  let run = [];
+  const flush = () => {
+    if (run.length) runs.push(run);
+    run = [];
+  };
+  function visit(parent) {
+    for (const node of parent.childNodes) {
+      if (node.nodeType === 3) {
+        if (node.nodeValue) run.push(node);
+      } else if (node.nodeType === 1) {
+        if (node.matches(PD_BLUR_EXCLUDED)) flush();
+        else if (node.matches(PD_BLUR_INLINE)) visit(node);
+        else { flush(); visit(node); flush(); }
+      }
+    }
+  }
+  visit(root);
+  flush();
+  return runs;
+}
+function wrapPhraseDeskBlurMatchesInRuns(root, allowed = null) {
+  const style = allowed === null ? 'square' : (settings.bilingualBracket || 'square');
+  const [open] = pdBilingualBrackets(style);
+  for (const nodes of pdBilingualTextRuns(root)) {
+    if (!nodes.some(node => node.nodeValue.includes(open))) continue;
+    if (nodes.length === 1) {
+      wrapPhraseDeskBlurMatchesInTextNode(nodes[0], allowed);
+      continue;
+    }
+    let offset = 0;
+    const parts = nodes.map(node => {
+      const start = offset;
+      offset += node.nodeValue.length;
+      return { node, start, end:offset };
+    });
+    const text = nodes.map(node => node.nodeValue).join('');
+    const ranges = [];
+    let last = 0, firstPart = 0, lastPart = 0;
+    for (const match of pdBilingualBracketMatches(text, style)) {
+      if (match.index < last || !bilingualBracketAllowed(match.body, allowed)) continue;
+      while (parts[firstPart].end <= match.index) firstPart++;
+      lastPart = Math.max(firstPart, lastPart);
+      while (parts[lastPart].end < match.end) lastPart++;
+      const start = parts[firstPart], end = parts[lastPart];
+      ranges.push({ start:start.node, startOffset:match.index-start.start, end:end.node, endOffset:match.end-end.start });
+      last = match.end;
+    }
+    // Work backwards so offsets for earlier brackets remain valid. Range keeps
+    // nested quote/emphasis markup intact; only the translated range is wrapped.
+    for (const bounds of ranges.reverse()) {
+      const range = document.createRange();
+      range.setStart(bounds.start, bounds.startOffset);
+      range.setEnd(bounds.end, bounds.endOffset);
+      const span = pdCreateBlurSpan(style);
+      span.appendChild(range.extractContents());
+      if (style !== settings.bilingualBracket) pdSetBlurSpanBrackets(span, settings.bilingualBracket);
+      range.insertNode(span);
+    }
+  }
 }
 function bracketMeaningText(value = '') {
   const text = String(value || '').trim();
@@ -5084,20 +5171,7 @@ function decorateBilingualTranslationDom(root, kind = settings.chatMode || 'full
   const allowed = candidates === undefined ? bilingualDecorationCandidates(el, kind) : candidates;
   if (settings.bilingualNotes && el.querySelector?.('.pd-bilingual-notes')) {
     try {
-      const nodes = [];
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-        acceptNode(node) {
-          const value = String(node?.nodeValue || '');
-          if (!value.includes(pdBilingualBrackets(allowed === null ? 'square' : settings.bilingualBracket)[0])) return NodeFilter.FILTER_REJECT;
-          const parent = node.parentElement;
-          if (!parent) return NodeFilter.FILTER_REJECT;
-          if (parent.closest('pre,code,script,style,textarea,input,button,select,.pd-bilingual-blur,.pd-bilingual-notes,.pd-popover,.pd-modal,.pd-modal-backdrop')) return NodeFilter.FILTER_REJECT;
-          return NodeFilter.FILTER_ACCEPT;
-        }
-      });
-      let n;
-      while ((n = walker.nextNode())) nodes.push(n);
-      nodes.forEach(node => wrapPhraseDeskBlurMatchesInTextNode(node, allowed));
+      wrapPhraseDeskBlurMatchesInRuns(el, allowed);
       decorateBilingualNotesDom(el);
       return true;
     } catch (e) { logDebug({ type:'blur-dom-error', error:e?.message || String(e) }); return false; }
@@ -5108,20 +5182,7 @@ function decorateBilingualTranslationDom(root, kind = settings.chatMode || 'full
   unwrapPhraseDeskBlurSpans(el);
   if (!shouldDecorateBilingualTranslation(kind)) return true;
   try {
-    const nodes = [];
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
-        const value = String(node?.nodeValue || '');
-        if (!value.includes(pdBilingualBrackets(allowed === null ? 'square' : settings.bilingualBracket)[0])) return NodeFilter.FILTER_REJECT;
-        const parent = node.parentElement;
-        if (!parent) return NodeFilter.FILTER_REJECT;
-        if (parent.closest('pre,code,script,style,textarea,input,button,select,.pd-bilingual-blur,.pd-bilingual-notes,.pd-popover,.pd-modal,.pd-modal-backdrop')) return NodeFilter.FILTER_REJECT;
-        return NodeFilter.FILTER_ACCEPT;
-      }
-    });
-    let n;
-    while ((n = walker.nextNode())) nodes.push(n);
-    nodes.forEach(node => wrapPhraseDeskBlurMatchesInTextNode(node, allowed));
+    wrapPhraseDeskBlurMatchesInRuns(el, allowed);
     if (settings.bilingualNotes) decorateBilingualNotesDom(el);
     else applyBilingualRevealState(el);
     return true;

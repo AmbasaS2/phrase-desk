@@ -2,6 +2,8 @@
 
 ## 1.6.63
 
+- Blur paired dialogue across SillyTavern quote and emphasis elements, preserving inline formatting when revealing or redecorating. No translation, request, or cache changes.
+
 - Keep unaffected bilingual pairs when a response has out-of-marker prose, or an individual mismatched fallback anchor. Preserve the whole sanitized first response; only ambiguous spans become separated.
 - Retain successful long-message chunks and unchanged source spans for failed chunks; never save an all-failed request as translated. Google empty responses can use its existing route fallback. Preserve refusal-like dialogue in input translation.
 - Keep unmatched source dialogue separately, retain translated status-field values without duplicate live panels, and accept legitimate proper names and exact machine values.
