@@ -59,7 +59,7 @@ function normalizeChatMaxTokens(value) {
 const CONTEXT_COUNT = 3;
 const REGISTER_LOOKBACK_COUNT = 12;
 const REGISTER_REFERENCE_LIMIT = 1200;
-const PD_VERSION = "1.6.62";
+const PD_VERSION = "1.6.63";
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
   degradedCoverageMin:0.25,
@@ -3833,13 +3833,111 @@ function renderCanonicalFallbackSeparate(record, translated) {
   return [target, '---', original].join('\n\n');
 }
 
+// Recover only groups whose source units AND exact contiguous model payload
+// are proven by persisted anchors. Smaller groups may rescue the intact part
+// of a damaged line/paragraph, but never guess the other group's translation.
+function canonicalPartialFullGroups(record = null, style = 'side_sentence') {
+  if (record?.partial !== true || style === 'separate') return [];
+  const source = String(record.source || '');
+  const fallback = String(record.fallbackKorean || '');
+  const plan = createCanonicalTranslationPlan(source, record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
+  if (!plan.supported || !canonicalPartialFallbackValid(record, plan) || !record.fallbackAnchors?.length) return [];
+  const units = new Map((record.units || []).map(unit => [String(unit.id), unit]));
+  const anchors = new Map(record.fallbackAnchors.map(anchor => [String(anchor.id), anchor]));
+  const sourceProtected = canonicalSentenceProtectionRanges(source, plan.groups.quote, plan.infoRanges);
+  const targetProtected = canonicalSentenceProtectionRanges(fallback, orderedQuotationSpans(fallback), canonicalInfoRanges(fallback));
+  const splitsProtected = (ranges, start, end) => ranges.some(range =>
+    (range.start < start && start < range.end) || (range.start < end && end < range.end));
+  const cleanEdge = (text, at) => at === 0 || at === text.length
+    || /[\s\p{P}]/u.test(text[at - 1] || '') || /[\s\p{P}]/u.test(text[at] || '');
+  // Straight/curly double quotes are already normalized for translated prose.
+  // Accept only that length-preserving display equivalence, not added prose.
+  const exactGap = (a,b) => a === b || normalizeTranslatedDoubleQuotes(a) === normalizeTranslatedDoubleQuotes(b);
+  const kinds = style === 'by_paragraph' ? ['paragraph','line','sentence']
+    : style === 'by_line' ? ['line','sentence'] : ['sentence'];
+  const matches = [];
+  for (const kind of kinds) {
+    for (const group of plan.groups[kind] || []) {
+      if (matches.some(match => match.group.start < group.end && group.start < match.group.end)
+        || splitsProtected(sourceProtected, group.start, group.end)) continue;
+      const expected = plan.items.filter(item => item.start < group.end && item.end > group.start);
+      if (!expected.length || expected.some(item => item.start < group.start || item.end > group.end)) continue;
+      const first = anchors.get(String(expected[0].id));
+      if (!first) continue;
+      const start = first.start - (expected[0].start - group.start);
+      if (start < 0 || !cleanEdge(fallback, start)) continue;
+      let targetAt = start;
+      let sourceAt = group.start;
+      let valid = true;
+      for (const item of expected) {
+        const unit = units.get(String(item.id));
+        const anchor = anchors.get(String(item.id));
+        const gap = source.slice(sourceAt, item.start);
+        if (!unit || !anchor || unit.start !== item.start || unit.end !== item.end || unit.sourceText !== item.sourceText
+          || !exactGap(fallback.slice(targetAt, targetAt + gap.length), gap)
+          || anchor.start !== targetAt + gap.length || fallback.slice(anchor.start, anchor.end) !== unit.ko) {
+          valid = false; break;
+        }
+        targetAt = anchor.end;
+        sourceAt = item.end;
+      }
+      if (!valid) continue;
+      const tail = source.slice(sourceAt, group.end);
+      const end = targetAt + tail.length;
+      if (end > fallback.length || !exactGap(fallback.slice(targetAt, end), tail) || !cleanEdge(fallback, end)
+        || splitsProtected(targetProtected, start, end)) continue;
+      // No unrelated recovered anchor may be swallowed by a reconstructed group.
+      const ids = new Set(expected.map(item => String(item.id)));
+      if (record.fallbackAnchors.some(anchor => anchor.start < end && start < anchor.end && !ids.has(String(anchor.id)))) continue;
+      matches.push({ group, start, end });
+    }
+  }
+  matches.sort((a,b) => a.group.start - b.group.start);
+  // If boundary evidence crosses or overlaps, the mixed projection is unsafe.
+  return matches.some((match, index) => index && match.start < matches[index - 1].end) ? [] : matches;
+}
+
+function renderCanonicalPartialFull(record, spec, bracketStyle = settings.bilingualBracket) {
+  const fallback = String(record.fallbackKorean || record.plainKorean || '');
+  const original = String(record.source || '');
+  const matches = canonicalPartialFullGroups(record, spec.style);
+  if (!matches.length) return renderCanonicalFallbackSeparate(record, normalizeTranslatedDoubleQuotes(fallback));
+  const below = ['below_sentence','by_line','by_paragraph'].includes(spec.style);
+  let out = '';
+  let sourceAt = 0;
+  let targetAt = 0;
+  const appendGap = (sourceEnd, targetEnd, hasNext) => {
+    const sourceGap = original.slice(sourceAt, sourceEnd);
+    const targetGap = fallback.slice(targetAt, targetEnd);
+    if (sourceGap.trim() === targetGap.trim()) {
+      const belowGap = below && sourceAt > 0 && hasNext && /^[ \t]*$/.test(sourceGap);
+      out += belowGap ? '\n' : sourceGap;
+      return;
+    }
+    const translated = normalizeTranslatedDoubleQuotes(targetGap).trim();
+    const raw = sourceGap.trim();
+    // If a span has no counterpart, show it standalone, not as a false pair.
+    const unresolved = translated && raw ? [translated, '---', raw].join('\n\n') : translated || raw;
+    if (!unresolved) return;
+    out += (out ? '\n\n' : '') + unresolved + (hasNext ? '\n\n' : '');
+  };
+  for (const match of matches) {
+    appendGap(match.group.start, match.start, true);
+    out += renderCanonicalGroupPair(record, match.group, below, bracketStyle);
+    sourceAt = match.group.end;
+    targetAt = match.end;
+  }
+  appendGap(original.length, fallback.length, false);
+  return out;
+}
+
 function renderCanonicalTranslation(record = null, key = translationCacheKey(settings.chatMode || 'full'), bracketStyle = settings.bilingualBracket) {
   if (!record) return '';
   const spec = canonicalDisplaySpecFromKey(key);
   if (record?.partial === true && String(record?.fallbackKorean || '').trim()) {
     if (spec.kind === 'dialogue') return renderCanonicalPartialDialogue(record, bracketStyle);
     const translated = normalizeTranslatedDoubleQuotes(record.fallbackKorean || record.plainKorean || '');
-    return spec.kind === 'full' ? renderCanonicalFallbackSeparate(record, translated) : translated;
+    return spec.kind === 'full' ? renderCanonicalPartialFull(record, spec, bracketStyle) : translated;
   }
   const aligned = canonicalRecordAligned(record);
   // Fresh and cached aligned records have already passed per-unit token checks.
@@ -4702,10 +4800,19 @@ function bilingualTranslationCandidates(record = null, style = settings.bilingua
   const candidates = new Set();
   if (!record) return candidates;
   const spec = kind ? canonicalDisplaySpecFromKey(kind) : null;
-  // Neither explicit separation nor an incomplete full-bilingual projection
-  // generates paired brackets; do not interpret literal brackets as learning notes.
-  if (spec?.kind === 'full' && (spec.style === 'separate' || record.complete !== true)) return candidates;
+  if (spec?.kind === 'full' && spec.style === 'separate') return candidates;
   const add = value => { const key = bilingualVisibleKey(normalizeTranslatedDoubleQuotes(value)); if (key) candidates.add(key); };
+  if (spec?.kind === 'full' && record.complete !== true) {
+    for (const {group} of canonicalPartialFullGroups(record, spec.style)) {
+      if (canonicalRangeIsInfo(group, record.infoRanges || []) || canonicalRangeCoveredByInfo(record, group)) continue;
+      const quote = spec.style === 'side_sentence' && canonicalGroupExactQuote(record, group);
+      add(renderCanonicalRange(record, quote ? quote.bodyStart : group.start, quote ? quote.bodyEnd : group.end));
+    }
+    for (const value of [record.source, record.fallbackKorean]) {
+      for (const match of pdBilingualBracketMatches(value, style)) candidates.delete(bilingualVisibleKey(match.body));
+    }
+    return candidates;
+  }
   for (const unit of record.units || []) add(unit.ko);
   if (canonicalRecordAligned(record)) {
     for (const kind of ['sentence','line','paragraph']) {
@@ -9277,10 +9384,12 @@ function pdOwnsDisplay(extra) {
     if (picked.text && displayTranslationText(picked.text, picked.key || key) === extra.display_text) return true;
     if (canonicalDisplaySpecFromKey(key).kind !== 'full') return false;
     const record = canonicalRecordForState(state, key);
-    // Earlier releases projected incomplete full records as target-only.
+    // Earlier releases projected incomplete full records as target-only or fully separated.
     // Recognize only that exact validated previous view for unstamped caches.
-    return !!record && record.complete !== true
-      && displayTranslationText(renderCanonicalTranslation(record, 'ko'), key) === extra.display_text;
+    if (!record || record.complete === true) return false;
+    const target = renderCanonicalTranslation(record, 'ko');
+    return displayTranslationText(target, key) === extra.display_text
+      || displayTranslationText(renderCanonicalFallbackSeparate(record, target), key) === extra.display_text;
   } catch { return false; }
 }
 function pdSetDisplay(extra, value, bracketStyle = 'square') {

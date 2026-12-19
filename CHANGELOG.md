@@ -1,5 +1,10 @@
 # Phrase Desk changelog
 
+## 1.6.63
+
+- Keep verified full-bilingual groups in the selected sentence, line, or paragraph layout when another group is incomplete. Use smaller verified groups inside a damaged line or paragraph, preserving unaligned original and translated spans separately.
+- Require exact source coordinates, ordered fallback anchors and protected-boundary evidence before matching a group; do not invent alignments, drop model text, or make additional requests. Explicit separated mode and fully unaligned fallback remain unchanged.
+
 ## 1.6.62
 
 - Keep both the original and the complete sanitized translation in every full-bilingual display when unit alignment cannot be trusted. Fall back to the separated layout rather than hiding the original or inventing sentence pairs.

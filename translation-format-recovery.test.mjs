@@ -20,7 +20,13 @@ test('displaced inline code preserves underscores, word order and the rest of th
     assert.equal(fixed.partial,true);
     assert.equal(fixed.missingUnits,1);
     assert.ok(api.canonicalRecordValid(fixed,plan.source,'profile'));
-    for (const style of styles) assert.equal(api.renderCanonicalTranslation(fixed,style),style.startsWith('full:') ? [expected,'---',plan.source].join('\n\n') : expected);
+    for (const style of styles) {
+      const shown = api.renderCanonicalTranslation(fixed,style);
+      if (!style.startsWith('full:')) assert.equal(shown,expected);
+      else if (style === 'full:separate') assert.equal(shown,[expected,'---',plan.source].join('\n\n'));
+      else assert.equal(shown,[`${code}를 봉인된 상태로.`,'---',`Keep ${code} sealed.`,
+        style === 'full:side_sentence' ? 'Tell Mira. [미라에게 알려.]' : 'Tell Mira.\n[미라에게 알려.]'].join('\n\n'));
+    }
     assert.match(api.renderCanonicalTranslation(record,'full:separate'),/---/);
   }
 });
@@ -56,7 +62,13 @@ test('nested link markers keep the visible translation order and stay partially 
   assert.equal(fixed.partial,true);
   assert.deepEqual(Array.from(fixed.units,unit=>unit.id),[last.id]);
   const view = '[경로 카드](https://example.org/route)를 읽어. 그다음 노크해.';
-  for (const style of styles) assert.equal(api.renderCanonicalTranslation(fixed,style),style.startsWith('full:') ? [view,'---',source].join('\n\n') : view);
+  for (const style of styles) {
+    const shown = api.renderCanonicalTranslation(fixed,style);
+    if (!style.startsWith('full:')) assert.equal(shown,view);
+    else if (style === 'full:separate') assert.equal(shown,[view,'---',source].join('\n\n'));
+    else assert.equal(shown,['[경로 카드](https://example.org/route)를 읽어.','---','Read the [route card](https://example.org/route).',
+      style === 'full:side_sentence' ? 'Then knock. [그다음 노크해.]' : 'Then knock.\n[그다음 노크해.]'].join('\n\n'));
+  }
 });
 
 test('a punctuation-only response for a word remains missing and the complete payload is shown', () => {
