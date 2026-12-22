@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.65
+
+- Remove only legacy extension settings whose live and saved copies match exactly; leave differing or unverified values intact.
+
 ## 1.6.64
 
 - Use the native chat input send API for an explicitly chosen input correction on ST 1.20+. Keep the existing guarded click path on older hosts. Normal translation, automatic translation and the correction popup are unchanged; no retry after a failed native send.
