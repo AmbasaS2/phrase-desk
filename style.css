@@ -1,0 +1,3122 @@
+#phrase-desk-settings,
+#phrase-desk-settings *,
+.pd-input-btn,
+.pd-message-translate-btn,
+.pd-popover,
+.pd-popover *,
+.pd-modal-backdrop,
+.pd-modal-backdrop *,
+.pd-menu,
+.pd-menu *,
+.pd-selection-bubble,
+.pd-toast {
+  box-sizing: border-box !important;
+}
+
+.pd-popover,
+.pd-modal-backdrop,
+.pd-modal,
+.pd-menu,
+.pd-selection-bubble,
+.pd-message-translate-btn,
+.pd-toast {
+  --pd-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --pd-bg: rgba(250,248,243,.96);
+  --pd-line: rgba(78,74,58,.17);
+  --pd-ink: var(--SmartThemeBodyColor, #2d2e27);
+  --pd-muted: rgba(61,61,54,.62);
+  font-family: var(--pd-font) !important;
+}
+
+.pd-message-translate-btn { position:static !important; inset:auto !important; transform:none !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; width:22px !important; height:22px !important; min-width:22px !important; min-height:22px !important; flex:0 0 auto !important; border:1px solid rgba(128,128,128,.22) !important; border-radius:8px !important; background:rgba(255,255,255,.32) !important; color:var(--SmartThemeBodyColor, #3a3a31) !important; box-shadow:none !important; font-size:12px !important; font-weight:400 !important; line-height:1 !important; cursor:pointer !important; padding:0 !important; margin:0 3px !important; vertical-align:middle !important; opacity:.82 !important; }
+.pd-message-translate-btn:hover { background:rgba(128,128,128,.10) !important; opacity:1 !important; }
+.pd-message-translate-btn.busy { opacity:.45 !important; pointer-events:none !important; }
+.pd-message-translate-btn.translated { outline:1px solid rgba(95,145,214,.28) !important; background:rgba(95,145,214,.12) !important; }
+
+#phrase-desk-settings .pd-setting-row { margin-bottom: 8px !important; }
+#phrase-desk-settings .pd-two { display:grid !important; grid-template-columns: 1fr 1fr !important; gap:8px !important; }
+/* Keep the three bilingual controls together; wrap only when the panel is narrow. */
+#phrase-desk-settings .pd-three { display:flex !important; flex-wrap:wrap !important; align-items:flex-end !important; gap:7px !important; }
+#phrase-desk-settings .pd-three > div { flex:1 1 120px !important; min-width:0 !important; }
+#phrase-desk-settings label { display:block !important; margin:0 0 4px !important; font-size:12px !important; font-weight:600 !important; opacity:.76 !important; line-height:1.35 !important; }
+#phrase-desk-settings label small { opacity:.62 !important; font-weight:500 !important; margin-left:4px !important; }
+/* Keep only grid sizing; SillyTavern/theme owns form-control appearance. */
+#phrase-desk-settings select.text_pole,
+#phrase-desk-settings textarea.text_pole,
+#phrase-desk-settings input.text_pole {
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+#phrase-desk-settings textarea.text_pole { resize: vertical !important; }
+
+/* The engine and token controls occupy their own full-width rows. */
+#phrase-desk-settings .pd-inline-help-heading {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  margin: 0 0 4px !important;
+}
+#phrase-desk-settings .pd-inline-help-heading > label {
+  margin: 0 !important;
+}
+#phrase-desk-settings #pd-reasoning-setting .pd-inline-help-heading {
+  margin: 0 !important;
+}
+#phrase-desk-settings #pd-chat-max-tokens {
+  font-variant-numeric: tabular-nums !important;
+  appearance: textfield !important;
+}
+#phrase-desk-settings #pd-chat-max-tokens::-webkit-inner-spin-button,
+#phrase-desk-settings #pd-chat-max-tokens::-webkit-outer-spin-button {
+  -webkit-appearance: none !important;
+  margin: 0 !important;
+}
+#phrase-desk-settings .pd-settings-foot { display:flex !important; align-items:center !important; justify-content:space-between !important; gap:8px !important; margin:8px 0 0 !important; font-size:12px !important; }
+#phrase-desk-settings .pd-settings-foot .menu_button { width:auto !important; min-width:0 !important; margin:0 !important; }
+#phrase-desk-settings .pd-debug-actions { display:flex !important; gap:8px !important; margin:6px 0 !important; }
+#phrase-desk-settings .pd-debug-actions .menu_button { flex:1 1 0 !important; width:auto !important; margin:0 !important; }
+#pd-debug-output { width:100% !important; margin-top:4px !important; font-size:11px !important; line-height:1.35 !important; }
+
+.pd-input-btn.pd-input-inline,
+.pd-input-btn.pd-input-floating {
+  position:static !important;
+  inset:auto !important;
+  z-index:1 !important;
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  flex:0 0 20px !important;
+  width:20px !important;
+  height:28px !important;
+  min-width:20px !important;
+  min-height:28px !important;
+  visibility:visible !important;
+  opacity:.82 !important;
+  pointer-events:auto !important;
+  transform:none !important;
+  margin:0 2px !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:6px !important;
+  background:transparent !important;
+  color:var(--SmartThemeBodyColor) !important;
+  box-shadow:none !important;
+  vertical-align:middle !important;
+  align-self:center !important;
+  font-family:var(--pd-font) !important;
+  font-size:12px !important;
+  font-weight:400 !important;
+  line-height:1 !important;
+  cursor:pointer !important;
+  -webkit-tap-highlight-color:transparent !important;
+}
+/* Enlarge only the glyph; the fixed button footprint and busy spinner stay unchanged. */
+@media (hover: hover) and (pointer: fine) {
+  #pd-input-translate:not(.busy):hover,
+  #pd-study-open:not(.busy):hover {
+    font-size: 14px !important;
+    opacity: 1 !important;
+  }
+}
+#pd-input-translate:not(.busy).pd-input-pressed,
+#pd-study-open:not(.busy).pd-input-pressed {
+  font-size: 14px !important;
+  opacity: 1 !important;
+}
+
+.pd-input-btn.pd-aa { font-weight:400 !important; letter-spacing:-.03em !important; }
+#pd-study-open { user-select:none !important; -webkit-user-select:none !important; -webkit-user-drag:none; -webkit-touch-callout:none; touch-action:manipulation; }
+#pd-study-open[aria-pressed="true"] { background:rgba(95,145,214,.16) !important; border-radius:6px !important; opacity:1 !important; }
+.pd-input-btn.busy { opacity:.42 !important; pointer-events:none !important; }
+
+.pd-selection-bubble { position:fixed !important; z-index:6500 !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; width:30px !important; min-width:30px !important; max-width:30px !important; height:24px !important; min-height:24px !important; max-height:24px !important; margin:0 !important; padding:0 !important; border:0 !important; border-radius:6px !important; background:var(--pd-bg) !important; color:var(--pd-ink) !important; box-shadow:0 1px 4px rgba(0,0,0,.10) !important; font-size:12px !important; font-weight:400 !important; letter-spacing:-.03em !important; line-height:1 !important; cursor:pointer !important; user-select:none !important; -webkit-user-select:none !important; -webkit-touch-callout:none; touch-action:manipulation; -webkit-tap-highlight-color:transparent !important; }
+.pd-menu { position:fixed !important; z-index:6400 !important; width:190px !important; padding:6px !important; border:1px solid var(--pd-line) !important; border-radius:16px !important; background:var(--pd-bg) !important; box-shadow:0 12px 34px rgba(0,0,0,.12) !important; backdrop-filter:blur(18px) !important; display:grid !important; gap:2px !important; }
+.pd-menu button { border:0 !important; background:transparent !important; border-radius:11px !important; padding:7px 9px !important; text-align:left !important; font-family:var(--pd-font) !important; color:var(--pd-ink) !important; cursor:pointer !important; font-size:12px !important; line-height:1.35 !important; }
+.pd-menu button:hover { background:rgba(255,255,255,.55) !important; }
+.pd-menu button:disabled { opacity:.38 !important; cursor:not-allowed !important; }
+.pd-quick-menu { overflow-y:auto !important; overscroll-behavior:contain; margin:0 !important; right:auto !important; bottom:auto !important; transform:none !important; transition:none !important; }
+.pd-quick-menu button { white-space:normal !important; overflow-wrap:anywhere; }
+.pd-quick-menu-divider { height:1px; background:var(--pd-line); margin:3px 5px; }
+
+
+.pd-popover { position:fixed !important; z-index:6100 !important; left:24px !important; top:24px !important; width:min(1080px,calc(100dvw - 48px)) !important; height:min(820px,calc(100dvh - 48px)) !important; padding:22px !important; border:1px solid var(--pd-line) !important; border-radius:28px !important; background:linear-gradient(135deg, rgba(255,255,255,.74), rgba(246,242,232,.92)) !important; color:var(--pd-ink) !important; box-shadow:0 22px 70px rgba(0,0,0,.15) !important; backdrop-filter:blur(24px) saturate(1.05) !important; overflow:hidden !important; }
+.pd-head { display:flex !important; align-items:flex-start !important; justify-content:space-between !important; margin-bottom:16px !important; }
+.pd-head b { display:block !important; font-size:26px !important; line-height:1.05 !important; letter-spacing:-.045em !important; }
+.pd-head span { display:block !important; margin-top:6px !important; font-size:12.5px !important; color:var(--pd-muted) !important; }
+.pd-head-actions { display:flex !important; gap:6px !important; }
+.pd-head-actions button { border:0 !important; background:transparent !important; font-size:20px !important; color:var(--pd-muted) !important; cursor:pointer !important; border-radius:999px !important; width:32px !important; height:32px !important; }
+.pd-head-actions button:hover { background:rgba(255,255,255,.5) !important; }
+.pd-body { display:grid !important; grid-template-columns:156px minmax(0,1fr) !important; gap:18px !important; height:calc(100% - 58px) !important; min-height:0 !important; }
+.pd-body aside { border:1px solid rgba(128,118,100,.14) !important; border-radius:20px !important; background:rgba(255,255,255,.24) !important; padding:10px !important; display:flex !important; flex-direction:column !important; gap:4px !important; }
+.pd-body aside button { border:0 !important; background:transparent !important; color:var(--pd-muted) !important; border-radius:12px !important; padding:8px 10px !important; text-align:left !important; font-family:var(--pd-font) !important; font-size:13px !important; cursor:pointer !important; }
+.pd-body aside button:hover, .pd-body aside button.on { background:rgba(255,255,255,.58) !important; color:var(--pd-ink) !important; }
+.pd-body main { display:flex !important; flex-direction:column !important; min-height:0 !important; }
+.pd-actions { display:grid !important; grid-template-columns:repeat(4,minmax(0,1fr)) !important; gap:8px !important; margin-bottom:10px !important; }
+.pd-actions button,
+.pd-primary { border:1px solid var(--pd-line) !important; border-radius:14px !important; background:rgba(255,255,255,.34) !important; color:var(--pd-ink) !important; font-family:var(--pd-font) !important; padding:9px 10px !important; cursor:pointer !important; box-shadow:none !important; font-size:13px !important; }
+.pd-primary { background:rgba(103,150,220,.16) !important; border-color:rgba(95,145,214,.30) !important; font-weight:580 !important; }
+#pd-search { margin:0 0 10px !important; height:40px !important; border:1px solid var(--pd-line) !important; border-radius:16px !important; box-shadow:none !important; outline:none !important; filter:none !important; font-family:var(--pd-font) !important; font-size:var(--pd-user-font-size,13px) !important; background:rgba(255,255,255,.36) !important; }
+#pd-list { overflow:auto !important; min-height:0 !important; padding-right:4px !important; }
+.pd-tags span { display:inline-block !important; border:1px solid var(--pd-line) !important; border-radius:999px !important; padding:4px 8px !important; background:rgba(255,255,255,.30) !important; color:var(--pd-muted) !important; font-size:12px !important; margin:4px 4px 0 0 !important; }
+.pd-note { border:1px solid rgba(128,118,100,.13) !important; border-radius:22px !important; background:rgba(255,255,255,.34) !important; padding:16px 18px !important; margin-bottom:12px !important; }
+.pd-top { display:flex !important; justify-content:space-between !important; gap:10px !important; }
+.pd-top b { font-size:15px !important; letter-spacing:-.02em !important; }
+.pd-top button,
+.pd-card-btn { border:0 !important; background:transparent !important; color:var(--pd-muted) !important; cursor:pointer !important; font-size:12px !important; font-family:var(--pd-font) !important; padding:2px 4px !important; line-height:1.2 !important; }
+.pd-meaning, .pd-source { margin-top:7px !important; color:var(--pd-muted) !important; font-size:var(--pd-user-font-size,13px) !important; }
+.pd-source { font-size:12px !important; }
+.pd-context { margin-top:9px !important; padding:10px 12px !important; border-left:2px solid rgba(61,67,45,.72) !important; background:rgba(255,255,255,.28) !important; border-radius:12px !important; color:var(--pd-muted) !important; font-size:12.5px !important; line-height:1.45 !important; }
+.pd-context span { color:rgba(61,61,54,.76) !important; }
+.pd-card-actions { margin-top:10px !important; }
+.pd-status { width:auto !important; max-width:136px !important; height:30px !important; font-size:12px !important; }
+.pd-empty { padding:44px 12px !important; color:var(--pd-muted) !important; text-align:center !important; }
+
+.pd-modal-backdrop { position:fixed !important; inset:0 !important; z-index:2147483000 !important; display:flex !important; align-items:center !important; justify-content:center !important; padding:20px !important; background:rgba(0,0,0,.14) !important; font-family:var(--pd-font) !important; color:var(--pd-ink) !important; }
+.pd-popover { isolation:isolate !important; }
+.pd-modal { width:min(720px,calc(100dvw - 42px)) !important; max-height:min(72dvh,760px) !important; overflow:auto !important; border:1px solid var(--pd-line) !important; border-radius:26px !important; background:var(--pd-bg) !important; color:var(--pd-ink) !important; box-shadow:0 18px 56px rgba(0,0,0,.16) !important; padding:22px !important; position:relative !important; font-family:var(--pd-font) !important; font-size:13px !important; }
+.pd-modal h3 { margin:0 36px 16px 0 !important; font-size:18px !important; }
+.pd-modal label { display:block !important; margin:10px 0 5px !important; font-size:12px !important; font-weight:620 !important; color:var(--pd-muted) !important; }
+.pd-modal input,
+.pd-modal textarea,
+.pd-modal select,
+.pd-modal button { font-family:var(--pd-font) !important; font-size:13px !important; box-shadow:none !important; }
+.pd-modal input,
+.pd-modal textarea,
+.pd-modal select { width:100% !important; }
+.pd-x { position:absolute !important; right:12px !important; top:10px !important; width:32px !important; height:32px !important; border:0 !important; border-radius:999px !important; background:transparent !important; font-size:22px !important; color:var(--pd-muted) !important; cursor:pointer !important; }
+.pd-row { display:block !important; border:1px solid var(--pd-line) !important; border-radius:14px !important; background:rgba(255,255,255,.32) !important; color:var(--pd-ink) !important; padding:10px 12px !important; margin:7px 0 !important; }
+.pd-row small { float:right; color:var(--pd-muted) !important; }
+.pd-choice { width:100% !important; display:block !important; margin:8px 0 !important; border:1px solid var(--pd-line) !important; border-radius:14px !important; background:rgba(255,255,255,.34) !important; padding:10px 12px !important; text-align:left !important; color:var(--pd-ink) !important; }
+.pd-choice.ok { border-color:rgba(64,128,78,.45) !important; background:rgba(98,180,112,.16) !important; }
+.pd-choice.bad { border-color:rgba(180,86,86,.44) !important; background:rgba(210,100,100,.13) !important; }
+.pd-quiz-type { display:inline-flex !important; align-items:center !important; border:1px solid var(--pd-line) !important; border-radius:999px !important; padding:4px 9px !important; margin:0 0 10px !important; color:var(--pd-muted) !important; background:rgba(255,255,255,.35) !important; font-size:12px !important; }
+.pd-quiz-prompt { font-size:15px !important; line-height:1.45 !important; margin:6px 0 14px !important; }
+.pd-feedback { margin-top:12px !important; border-radius:16px !important; padding:12px 14px !important; line-height:1.45 !important; font-size:13px !important; }
+.pd-feedback.ok { background:rgba(98,180,112,.13) !important; border:1px solid rgba(64,128,78,.26) !important; }
+.pd-feedback.bad { background:rgba(210,100,100,.10) !important; border:1px solid rgba(180,86,86,.22) !important; }
+.pd-suggest { width:100% !important; display:block !important; margin:8px 0 !important; border:1px solid var(--pd-line) !important; border-radius:14px !important; background:rgba(255,255,255,.34) !important; padding:10px 12px !important; text-align:left !important; color:var(--pd-ink) !important; }
+.pd-history-item { margin:8px 0 0 !important; padding:8px 10px !important; border-radius:12px !important; background:rgba(255,255,255,.24) !important; color:var(--pd-muted) !important; font-size:12.5px !important; }
+.pd-history-item.ok { border-left:2px solid rgba(64,128,78,.45) !important; }
+.pd-history-item.bad { border-left:2px solid rgba(180,86,86,.45) !important; }
+.pd-toast { position:fixed !important; top:20px !important; right:20px !important; z-index:7000 !important; padding:10px 13px !important; border:1px solid var(--pd-line) !important; border-radius:15px !important; background:var(--pd-bg) !important; color:var(--pd-ink) !important; box-shadow:0 12px 36px rgba(0,0,0,.13) !important; backdrop-filter:blur(18px) !important; opacity:0 !important; transform:translateY(-8px) !important; transition:.22s ease !important; font-size:13px !important; }
+.pd-toast.show { opacity:1 !important; transform:translateY(0) !important; }
+
+@media(max-width:760px){
+  .pd-popover{left:10px !important; top:10px !important; width:calc(100dvw - 20px) !important; height:calc(100dvh - 20px) !important; padding:16px !important; border-radius:22px !important;}
+  .pd-body{grid-template-columns:1fr !important; gap:10px !important;}
+  .pd-body aside{flex-direction:row !important; overflow-x:auto !important; min-height:50px !important;}
+  .pd-body aside button{white-space:nowrap !important;}
+  .pd-actions{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+  .pd-head b{font-size:23px !important;}
+  .pd-modal-backdrop { padding:12px !important; }
+  .pd-modal { width:calc(100dvw - 24px) !important; max-height:calc(100dvh - 24px) !important; border-radius:22px !important; padding:18px !important; }
+}
+
+/* 0.11.6 cleanup: stable modal rows, app-wide font size, cleaner controls */
+.pd-popover main,
+.pd-popover aside,
+.pd-popover button,
+.pd-popover input,
+.pd-popover select,
+.pd-popover textarea,
+.pd-popover .pd-meaning,
+.pd-popover .pd-context,
+.pd-popover .pd-tags span,
+.pd-modal,
+.pd-modal button,
+.pd-modal input,
+.pd-modal select,
+.pd-modal textarea {
+  font-size: var(--pd-user-font-size, 13px) !important;
+}
+.pd-head span { font-size: calc(var(--pd-user-font-size, 13px) - .5px) !important; }
+#pd-search {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 13px !important;
+  border: 1px solid rgba(78,74,58,.18) !important;
+  border-radius: 14px !important;
+  background: rgba(255,255,255,.42) !important;
+  box-shadow: none !important;
+  outline: none !important;
+  filter: none !important;
+  appearance: none !important;
+}
+.pd-modal input[type="checkbox"],
+.pd-modal input[type="radio"] {
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  display: inline-block !important;
+  margin: 2px 9px 0 0 !important;
+  padding: 0 !important;
+  vertical-align: top !important;
+}
+.pd-repeat-list { display: grid !important; gap: 7px !important; margin: 8px 0 12px !important; }
+.pd-repeat-row {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 0 !important;
+  margin: 0 !important;
+  padding: 9px 11px !important;
+}
+.pd-modal label.pd-repeat-row {
+  display: flex !important;
+  margin: 0 !important;
+}
+.pd-repeat-row span { display: block !important; min-width: 0 !important; flex: 1 1 auto !important; }
+.pd-repeat-row b { display: block !important; font-size: var(--pd-user-font-size, 13px) !important; line-height: 1.32 !important; color: var(--pd-ink) !important; }
+.pd-repeat-row em { display: block !important; margin-top: 3px !important; font-style: normal !important; color: var(--pd-muted) !important; font-size: calc(var(--pd-user-font-size, 13px) - 1px) !important; }
+.pd-repeat-row small { display: block !important; float: none !important; margin-top: 5px !important; color: rgba(61,61,54,.55) !important; font-size: calc(var(--pd-user-font-size, 13px) - 1px) !important; line-height: 1.35 !important; }
+.pd-muted-line { color: var(--pd-muted) !important; margin: -4px 0 12px !important; line-height: 1.45 !important; }
+.pd-loading { border:1px solid var(--pd-line) !important; border-radius:14px !important; background:rgba(255,255,255,.34) !important; padding:14px !important; color:var(--pd-muted) !important; }
+.pd-number { max-width: 140px !important; height: 32px !important; padding: 0 10px !important; border:1px solid var(--pd-line) !important; border-radius: 12px !important; background:rgba(255,255,255,.36) !important; }
+.pd-manage-buttons { display:grid !important; grid-template-columns:1fr 1fr !important; gap:8px !important; margin-top:14px !important; }
+.pd-submit-actions {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  margin-top: 10px !important;
+}
+.pd-submit-actions button { width: auto !important; min-width: 0 !important; }
+.pd-lite-btn {
+  min-height: 32px !important;
+  height: 32px !important;
+  border:1px solid var(--pd-line) !important;
+  border-radius:14px !important;
+  background:rgba(255,255,255,.34) !important;
+  color:var(--pd-ink) !important;
+  font-family:var(--pd-font) !important;
+  font-weight:400 !important;
+  padding: 5px 10px !important;
+  box-shadow:none !important;
+  cursor:pointer !important;
+}
+.pd-lite-btn:hover { background:rgba(255,255,255,.55) !important; }
+@media(max-width:760px){
+  .pd-modal { max-height: calc(100% - 24px) !important; }
+  .pd-repeat-row { padding:8px 10px !important; }
+}
+
+
+/* 0.11.7 / 1.2.7 stability patch: viewport modals, touchable checkboxes, safe message button */
+.pd-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important;
+  background: rgba(0,0,0,.14) !important;
+}
+.pd-modal {
+  width: min(720px, calc(100dvw - 28px)) !important;
+  max-width: calc(100dvw - 28px) !important;
+  max-height: min(72dvh, 760px) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  margin: auto !important;
+}
+.pd-modal input:not([type="checkbox"]):not([type="radio"]),
+.pd-modal textarea,
+.pd-modal select {
+  width: 100% !important;
+  min-height: 34px !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 12px !important;
+  background: rgba(255,255,255,.38) !important;
+  color: var(--pd-ink) !important;
+  box-shadow: none !important;
+  outline: none !important;
+  filter: none !important;
+  padding: 7px 10px !important;
+  appearance: auto !important;
+}
+.pd-modal textarea { resize: vertical !important; line-height: 1.45 !important; }
+.pd-modal input:not([type="checkbox"]):not([type="radio"]):focus,
+.pd-modal textarea:focus,
+.pd-modal select:focus {
+  border-color: rgba(95,145,214,.34) !important;
+  box-shadow: none !important;
+}
+.pd-modal input[type="checkbox"],
+.pd-modal input[type="radio"] {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+  flex: 0 0 18px !important;
+  margin: 2px 10px 0 0 !important;
+  padding: 0 !important;
+  cursor: pointer !important;
+  vertical-align: top !important;
+}
+.pd-repeat-row {
+  cursor: pointer !important;
+  align-items: flex-start !important;
+  gap: 0 !important;
+  padding: 11px 13px !important;
+  touch-action: manipulation !important;
+}
+.pd-repeat-row span { cursor: pointer !important; }
+@media (max-width:760px){
+  .pd-popover { height: calc(100dvh - 20px) !important; }
+  .pd-modal-backdrop { padding: 10px !important; }
+  .pd-modal { width: calc(100dvw - 20px) !important; max-width: calc(100dvw - 20px) !important; max-height: min(72dvh, calc(100dvh - 20px)) !important; border-radius: 22px !important; padding: 18px !important; }
+  .pd-repeat-row { padding: 10px 12px !important; }
+}
+
+
+/* 0.11.8 / 1.2.8 patch: fixed-centered modals, sane repeat selectors, inline chat translation buttons */
+.pd-modal-backdrop {
+  display: block !important;
+  overflow-y: auto !important;
+}
+.pd-modal {
+  position: fixed !important;
+  left: 50dvw !important;
+  top: 50dvh !important;
+  transform: translate(-50%, -50%) !important;
+  margin: 0 !important;
+  max-height: min(72dvh, calc(100dvh - 28px)) !important;
+}
+.pd-repeat-row input[type="checkbox"] {
+  appearance: auto !important;
+  -webkit-appearance: checkbox !important;
+  width: 15px !important;
+  height: 15px !important;
+  min-width: 15px !important;
+  min-height: 15px !important;
+  flex: 0 0 15px !important;
+  margin: 3px 9px 0 0 !important;
+  accent-color: rgba(93,126,78,.9) !important;
+  pointer-events: none !important;
+}
+.pd-repeat-row.is-selected {
+  border-color: rgba(93,126,78,.35) !important;
+  background: rgba(93,126,78,.08) !important;
+}
+@media (max-width:760px){
+  .pd-modal {
+    left: 50dvw !important;
+    top: 50dvh !important;
+    width: calc(100dvw - 24px) !important;
+    max-width: calc(100dvw - 24px) !important;
+    max-height: min(72dvh, calc(100dvh - 24px)) !important;
+    transform: translate(-50%, -50%) !important;
+  }
+}
+
+
+/* 0.11.9 / 1.2.9 patch: cleaner chat buttons, visible modals, compact selectors */
+.pd-message-translate-btn {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  filter: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 0 2px !important;
+  margin: 0 0 0 5px !important;
+  border-radius: 0 !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  opacity: .68 !important;
+  cursor: pointer !important;
+  vertical-align: middle !important;
+}
+.pd-message-translate-btn.busy { opacity: .35 !important; pointer-events: none !important; }
+
+.pd-modal-backdrop {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow-y: auto !important;
+  padding: 16px !important;
+}
+.pd-modal {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+  margin: auto !important;
+  max-height: min(76dvh, calc(100dvh - 32px)) !important;
+}
+.pd-modal-backdrop .pd-modal { overscroll-behavior: contain !important; }
+.pd-popover > .pd-modal-backdrop,
+.pd-popover .pd-modal-backdrop { position: fixed !important; }
+
+.pd-repeat-row input[type="checkbox"] {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  width: 14px !important;
+  height: 14px !important;
+  min-width: 14px !important;
+  min-height: 14px !important;
+  flex: 0 0 14px !important;
+  margin: 3px 9px 0 0 !important;
+  border: 1px solid rgba(75,74,62,.38) !important;
+  border-radius: 3px !important;
+  background: rgba(255,255,255,.58) !important;
+  box-shadow: none !important;
+  outline: none !important;
+  pointer-events: auto !important;
+}
+.pd-repeat-row input[type="checkbox"]:checked {
+  background: rgba(93,126,78,.85) !important;
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.78) !important;
+}
+.pd-repeat-row input[type="checkbox"]:focus { outline: none !important; box-shadow: 0 0 0 2px rgba(93,126,78,.14) !important; }
+.pd-repeat-row.is-selected { border-color: rgba(93,126,78,.28) !important; background: rgba(93,126,78,.055) !important; }
+
+.pd-head-actions button {
+  width: 36px !important;
+  height: 36px !important;
+  font-size: 22px !important;
+  line-height: 1 !important;
+}
+.pd-x {
+  width: 36px !important;
+  height: 36px !important;
+  font-size: 24px !important;
+  right: 12px !important;
+  top: 10px !important;
+}
+.pd-number,
+.pd-compact-field,
+#pd-quiz-difficulty {
+  width: 150px !important;
+  max-width: 150px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+}
+.pd-modal select.pd-compact-field { display: block !important; }
+
+@media (max-width:760px){
+  .pd-modal-backdrop { align-items: center !important; padding: 12px !important; }
+  .pd-modal { width: calc(100dvw - 24px) !important; max-width: calc(100dvw - 24px) !important; max-height: min(76dvh, calc(100dvh - 24px)) !important; }
+}
+
+
+/* 0.12.0 / 1.3.0 patch: visible portrait modals, edit button, aligned controls */
+.pd-modal-backdrop {
+  align-items: flex-start !important;
+  justify-content: center !important;
+  padding-top: max(28px, 7dvh) !important;
+  padding-bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  overflow-y: auto !important;
+}
+.pd-modal {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+  margin: 0 auto !important;
+  max-height: calc(100dvh - max(64px, 14dvh)) !important;
+}
+.pd-x {
+  width: 38px !important;
+  height: 38px !important;
+  font-size: 26px !important;
+  line-height: 1 !important;
+}
+.pd-modal #pd-font,
+.pd-modal #pd-quiz-difficulty,
+.pd-modal .pd-number,
+.pd-modal .pd-compact-field {
+  width: 150px !important;
+  max-width: 150px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 12px !important;
+  background: rgba(255,255,255,.38) !important;
+  box-shadow: none !important;
+  line-height: 34px !important;
+}
+.pd-study-details {
+  margin-top: 14px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid rgba(78,74,58,.12) !important;
+}
+.pd-study-details summary {
+  cursor: pointer !important;
+  color: var(--pd-muted) !important;
+  font-size: calc(var(--pd-user-font-size, 13px) - 1px) !important;
+  line-height: 1.45 !important;
+}
+.pd-study-details pre {
+  white-space: pre-wrap !important;
+  margin: 8px 0 0 !important;
+  font-family: var(--pd-font) !important;
+  color: var(--pd-muted) !important;
+  line-height: 1.5 !important;
+}
+.pd-card-actions { margin-top: 12px !important; margin-bottom: 2px !important; }
+.pd-edit.pd-card-btn { color: var(--pd-muted) !important; }
+.pd-message-translate-btn {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 2px !important;
+  box-shadow: none !important;
+}
+@media (max-width:760px){
+  .pd-modal-backdrop { padding-top: max(20px, 6dvh) !important; }
+  .pd-modal { max-height: calc(100dvh - max(48px, 12dvh)) !important; }
+}
+
+
+/* 0.12.1 / 1.3.1 patch: portrait-safe top-anchored modals, result lists, unified small controls */
+body > .pd-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000 !important;
+  display: block !important;
+  overflow-y: auto !important;
+  padding: 0 !important;
+  background: rgba(0,0,0,.14) !important;
+}
+body > .pd-modal-backdrop > .pd-modal {
+  position: fixed !important;
+  left: 50% !important;
+  top: clamp(18px, 8dvh, 76px) !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+  width: min(720px, calc(100dvw - 28px)) !important;
+  max-width: calc(100dvw - 28px) !important;
+  max-height: calc(100dvh - clamp(36px, 16dvh, 152px)) !important;
+  overflow-y: auto !important;
+}
+.pd-x {
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  font-size: 22px !important;
+  line-height: 1 !important;
+}
+.pd-modal #pd-font,
+.pd-modal #pd-quiz-difficulty {
+  box-sizing: border-box !important;
+  width: 160px !important;
+  max-width: 160px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  line-height: 36px !important;
+  padding: 0 10px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--pd-line) !important;
+  background: rgba(255,255,255,.38) !important;
+  box-shadow: none !important;
+}
+.pd-result-list,
+.pd-wrong-list {
+  display: grid !important;
+  gap: 8px !important;
+  margin: 10px 0 14px !important;
+}
+.pd-result-row {
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 14px !important;
+  padding: 10px 12px !important;
+  background: rgba(255,255,255,.36) !important;
+}
+.pd-result-row b { display: block !important; margin-bottom: 4px !important; }
+.pd-result-row small { color: var(--pd-muted) !important; }
+@media (max-width:760px){
+  body > .pd-modal-backdrop > .pd-modal {
+    top: max(10px, env(safe-area-inset-top)) !important;
+    width: calc(100dvw - 18px) !important;
+    max-width: calc(100dvw - 18px) !important;
+    max-height: calc(100dvh - max(22px, env(safe-area-inset-top))) !important;
+    border-radius: 22px !important;
+  }
+}
+
+/* 0.12.2 / 1.3.2 patch: visualViewport modals, unified settings controls, repeat difficulty, wrong-note delete */
+.pd-actions {
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)) !important;
+}
+body > .pd-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000 !important;
+  display: block !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+  background: rgba(0,0,0,.14) !important;
+}
+body > .pd-modal-backdrop > .pd-modal {
+  position: fixed !important;
+  left: 50% !important;
+  top: 12px !important;
+  transform: translateX(-50%) !important;
+  margin: 0 !important;
+  width: min(720px, calc(100dvw - 20px)) !important;
+  max-width: calc(100dvw - 20px) !important;
+  max-height: calc(100dvh - 24px) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+.pd-x {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  font-size: 24px !important;
+  line-height: 1 !important;
+  opacity: .78 !important;
+  padding: 0 !important;
+}
+.pd-x:hover { opacity: 1 !important; background: rgba(255,255,255,.5) !important; }
+.pd-manage-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px 14px !important;
+  margin: 2px 0 14px !important;
+}
+.pd-manage-grid label {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  margin: 0 !important;
+}
+.pd-modal .pd-control,
+.pd-modal #pd-font,
+.pd-modal #pd-repeat-difficulty,
+.pd-modal #pd-quiz-difficulty,
+.pd-modal #pd-quiz-count {
+  appearance: auto !important;
+  -webkit-appearance: menulist !important;
+  box-sizing: border-box !important;
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  line-height: 36px !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 12px !important;
+  background: rgba(255,255,255,.38) !important;
+  color: var(--pd-ink) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.pd-history-top {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  margin-bottom: 4px !important;
+}
+.pd-history-top b { min-width: 0 !important; }
+.pd-wrong-del, .pd-history-del, .pd-practice-del {
+  flex: 0 0 auto !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 999px !important;
+  background: rgba(255,255,255,.34) !important;
+  color: var(--pd-muted) !important;
+  padding: 3px 8px !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+  cursor: pointer !important;
+}
+.pd-wrong-del:hover, .pd-history-del:hover, .pd-practice-del:hover { background: rgba(255,255,255,.55) !important; color: var(--pd-ink) !important; }
+@media (max-width:760px){
+  .pd-manage-grid { grid-template-columns: 1fr !important; gap: 10px !important; }
+  body > .pd-modal-backdrop > .pd-modal {
+    width: calc(100dvw - 16px) !important;
+    max-width: calc(100dvw - 16px) !important;
+    max-height: calc(100dvh - 18px) !important;
+    border-radius: 22px !important;
+  }
+}
+
+
+/* 0.12.3 / 1.3.3 patch: centered floating window, modal centered in Phrase Desk, native toast fallback only, cleaner Aa menu */
+.pd-popover {
+  left: 50dvw !important;
+  top: 50dvh !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(1080px, calc(100dvw - 48px)) !important;
+  height: min(820px, calc(100dvh - 96px)) !important;
+  max-height: calc(100dvh - 96px) !important;
+}
+body > .pd-modal-backdrop {
+  display: block !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+body > .pd-modal-backdrop > .pd-modal {
+  position: fixed !important;
+  transform: translate(-50%, -50%) !important;
+  margin: 0 !important;
+  overscroll-behavior: contain !important;
+}
+.pd-message-translate-btn {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 2px !important;
+  margin-left: 5px !important;
+  font-size: 13px !important;
+  opacity: .72 !important;
+}
+.pd-message-translate-btn:hover,
+.pd-message-translate-btn.translated { opacity: 1 !important; background: transparent !important; }
+@media (max-width:760px){
+  .pd-popover {
+    width: calc(100dvw - 18px) !important;
+    height: calc(100dvh - 82px) !important;
+    max-height: calc(100dvh - 82px) !important;
+    padding: 16px !important;
+    border-radius: 22px !important;
+  }
+  body > .pd-modal-backdrop > .pd-modal {
+    width: min(720px, calc(100dvw - 24px)) !important;
+    max-width: calc(100dvw - 24px) !important;
+  }
+}
+
+
+/* 0.12.4 / 1.3.4 patch: Konggomul-style panel anchoring, in-panel modals, cache button, practice UI */
+.pd-settings-title-icon {
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  width:20px !important;
+  min-width:20px !important;
+  margin-right:6px !important;
+  font-weight:800 !important;
+  letter-spacing:-.04em !important;
+}
+#phrase-desk-settings .pd-settings-foot {
+  display:flex !important;
+  align-items:center !important;
+  gap:8px !important;
+  flex-wrap:wrap !important;
+}
+#phrase-desk-settings .pd-settings-foot span { margin-right:auto !important; }
+.pd-popover {
+  left:auto !important;
+  top:auto !important;
+  right:18px !important;
+  bottom:18px !important;
+  transform:none !important;
+  width:min(1080px, calc(100dvw - 28px)) !important;
+  height:min(820px, calc(100dvh - 28px)) !important;
+  max-width:calc(100dvw - 28px) !important;
+  max-height:calc(100dvh - 28px) !important;
+}
+.pd-popover > .pd-modal-backdrop.pd-modal-in-popover {
+  position:absolute !important;
+  inset:0 !important;
+  z-index:80 !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  padding:18px !important;
+  box-sizing:border-box !important;
+  background:rgba(0,0,0,.12) !important;
+  overflow:hidden !important;
+}
+.pd-popover > .pd-modal-backdrop.pd-modal-in-popover > .pd-modal {
+  position:relative !important;
+  left:auto !important;
+  top:auto !important;
+  transform:none !important;
+  width:min(720px, 100%) !important;
+  max-width:100% !important;
+  max-height:calc(100% - 4px) !important;
+  margin:0 !important;
+  overflow-y:auto !important;
+}
+body > .pd-modal-backdrop:not(.pd-modal-in-popover) {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  padding:16px !important;
+  overflow:hidden !important;
+}
+body > .pd-modal-backdrop:not(.pd-modal-in-popover) > .pd-modal {
+  position:relative !important;
+  left:auto !important;
+  top:auto !important;
+  transform:none !important;
+  margin:0 !important;
+  max-height:calc(100dvh - 32px) !important;
+}
+.pd-practice-card {
+  display:grid !important;
+  gap:4px !important;
+  padding:10px 12px !important;
+  margin:6px 0 12px !important;
+  border:1px solid var(--pd-line) !important;
+  border-radius:14px !important;
+  background:rgba(255,255,255,.45) !important;
+}
+.pd-practice-card small { color:var(--pd-muted) !important; }
+.pd-practice-card b { font-size:15px !important; }
+.pd-practice-card em { font-style:normal !important; color:var(--pd-muted) !important; }
+.pd-practice-question {
+  border:1px solid var(--pd-line) !important;
+  border-radius:16px !important;
+  padding:12px !important;
+  margin:10px 0 14px !important;
+  background:rgba(255,255,255,.52) !important;
+}
+.pd-practice-question p { margin:0 0 6px !important; font-weight:650 !important; line-height:1.5 !important; }
+.pd-practice-question span { color:var(--pd-muted) !important; line-height:1.45 !important; }
+.pd-feedback pre { white-space:pre-wrap !important; margin:8px 0 !important; }
+@media (max-width:760px){
+  .pd-popover {
+    right:8px !important;
+    bottom:8px !important;
+    width:calc(100dvw - 16px) !important;
+    height:calc(100dvh - 16px) !important;
+    max-height:calc(100dvh - 16px) !important;
+    padding:14px !important;
+  }
+  .pd-popover > .pd-modal-backdrop.pd-modal-in-popover { padding:12px !important; }
+  .pd-popover > .pd-modal-backdrop.pd-modal-in-popover > .pd-modal {
+    width:100% !important;
+    max-height:100% !important;
+    border-radius:20px !important;
+    padding:18px !important;
+  }
+}
+
+
+/* 0.12.5 patch: viewport-centered Phrase Desk window and labelled answer practice */
+.pd-popover {
+  position: fixed !important;
+  inset: auto !important;
+  left: 50dvw !important;
+  top: 50dvh !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  display: flex !important;
+  width: min(980px, calc(100dvw - 48px)) !important;
+  height: min(760px, calc(100dvh - 72px)) !important;
+  max-width: calc(100dvw - 16px) !important;
+  max-height: calc(100dvh - 16px) !important;
+}
+.pd-popover > .pd-modal-backdrop.pd-modal-in-popover {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 18px !important;
+  overflow: hidden !important;
+}
+.pd-popover > .pd-modal-backdrop.pd-modal-in-popover > .pd-modal {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+  width: min(720px, 100%) !important;
+  max-width: 100% !important;
+  max-height: calc(100% - 4px) !important;
+  overflow-y: auto !important;
+}
+.pd-practice-question small,
+.pd-feedback small {
+  display: block !important;
+  margin: 0 0 6px !important;
+  color: var(--pd-muted) !important;
+  font-size: calc(var(--pd-user-font-size, 13px) - 1px) !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+}
+.pd-feedback {
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 16px !important;
+  padding: 12px !important;
+  margin: 10px 0 14px !important;
+  background: rgba(255,255,255,.52) !important;
+}
+@media (max-width: 760px) {
+  .pd-popover {
+    position: fixed !important;
+    inset: auto !important;
+    left: 50dvw !important;
+    top: 50dvh !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    width: calc(100dvw - 16px) !important;
+    height: calc(100dvh - 16px) !important;
+    max-width: calc(100dvw - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    padding: 14px !important;
+    border-radius: 22px !important;
+  }
+  .pd-popover > .pd-modal-backdrop.pd-modal-in-popover {
+    padding: 12px !important;
+  }
+  .pd-popover > .pd-modal-backdrop.pd-modal-in-popover > .pd-modal {
+    width: 100% !important;
+    max-height: 100% !important;
+    border-radius: 20px !important;
+    padding: 18px !important;
+  }
+}
+
+
+/* 0.12.6 / 1.3.6 patch: restore header layout, safe viewport window, study calendar, reset button */
+.pd-popover {
+  display: block !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  overflow: hidden !important;
+}
+.pd-head {
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+}
+.pd-head > div:first-child { min-width: 0 !important; }
+.pd-body {
+  width: 100% !important;
+}
+.pd-settings-title-icon {
+  font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, system-ui, sans-serif !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+}
+.pd-danger-btn {
+  border-color: rgba(152,68,68,.28) !important;
+  color: #7e3e3e !important;
+  background: rgba(255,245,245,.42) !important;
+}
+.pd-danger-btn:hover { background: rgba(255,235,235,.62) !important; }
+.pd-cal-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  margin: 4px 0 10px !important;
+}
+.pd-cal-head b { font-size: 16px !important; }
+.pd-cal-summary {
+  color: var(--pd-muted) !important;
+  font-size: calc(var(--pd-user-font-size, 13px) - 1px) !important;
+  margin-bottom: 10px !important;
+}
+.pd-cal-week,
+.pd-cal-grid {
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+}
+.pd-cal-week span {
+  text-align: center !important;
+  color: var(--pd-muted) !important;
+  font-size: 11px !important;
+}
+.pd-cal-cell {
+  min-height: 58px !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 12px !important;
+  background: rgba(255,255,255,.30) !important;
+  padding: 7px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+.pd-cal-cell.blank { opacity: 0 !important; }
+.pd-cal-cell.today { border-color: rgba(95,145,214,.42) !important; background: rgba(95,145,214,.08) !important; }
+.pd-cal-cell.done { background: rgba(93,126,78,.10) !important; border-color: rgba(93,126,78,.28) !important; }
+.pd-cal-cell b { font-size: 13px !important; }
+.pd-cal-cell small { color: var(--pd-muted) !important; line-height: 1.25 !important; }
+@media (max-width:760px){
+  .pd-popover { padding: 14px !important; border-radius: 22px !important; }
+  .pd-cal-cell { min-height: 46px !important; padding: 5px !important; }
+  .pd-cal-cell small { font-size: 10px !important; }
+}
+
+
+/* 0.12.7 / 1.3.7 patch: safer icon spacing, calendar spacing, stronger learned-day color */
+.pd-cal-week { margin-bottom: 9px !important; }
+.pd-cal-grid { margin-top: 0 !important; }
+.pd-cal-week span { padding-bottom: 2px !important; }
+.pd-cal-cell.done {
+  background: rgba(93,126,78,.18) !important;
+  border-color: rgba(93,126,78,.42) !important;
+}
+.pd-cal-cell.done b { color: rgba(55,86,48,.96) !important; }
+.pd-cal-cell.today.done { background: rgba(93,126,78,.22) !important; border-color: rgba(75,116,66,.58) !important; }
+
+
+/* v1.0.0 final stability polish: lower Phrase Desk fallback notice, no top-edge custom toast */
+.pd-toast {
+  top: auto !important;
+  right: auto !important;
+  left: 50% !important;
+  bottom: max(72px, calc(env(safe-area-inset-bottom, 0px) + 56px)) !important;
+  transform: translate(-50%, 8px) !important;
+  max-width: min(420px, calc(100dvw - 24px)) !important;
+  text-align: center !important;
+}
+.pd-toast.show {
+  transform: translate(-50%, 0) !important;
+}
+.pd-message-translate-btn {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  display: inline !important;
+  flex: 0 0 auto !important;
+  align-self: center !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 0 0 5px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, system-ui, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+  vertical-align: middle !important;
+  opacity: .78 !important;
+  cursor: pointer !important;
+}
+.pd-message-translate-btn:hover { background: rgba(128,128,128,.10) !important; opacity: 1 !important; }
+.pd-message-translate-btn.translated { outline: 0 !important; background: rgba(95,145,214,.12) !important; }
+
+/* v1.0.0 final layout lock: stable mobile scroll, compact controls, calendar header button */
+.pd-popover {
+  display: block !important;
+  overflow: hidden !important;
+}
+.pd-head-actions #pd-study-calendar {
+  font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, system-ui, sans-serif !important;
+  font-size: 17px !important;
+}
+.pd-actions {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+.pd-actions button {
+  min-height: 34px !important;
+  padding: 7px 9px !important;
+  line-height: 1.25 !important;
+}
+.pd-cal-cell small {
+  display: grid !important;
+  gap: 1px !important;
+  line-height: 1.18 !important;
+}
+.pd-cal-cell small span {
+  display: block !important;
+  white-space: nowrap !important;
+}
+@media (max-width: 760px) {
+  .pd-popover {
+    padding: 12px !important;
+    width: calc(100dvw - 16px) !important;
+    height: calc(100dvh - 16px) !important;
+    max-width: calc(100dvw - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    border-radius: 20px !important;
+  }
+  .pd-head {
+    margin-bottom: 8px !important;
+  }
+  .pd-head b {
+    font-size: 22px !important;
+  }
+  .pd-head span {
+    margin-top: 3px !important;
+    line-height: 1.25 !important;
+  }
+  .pd-head-actions button {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    font-size: 18px !important;
+  }
+  .pd-body {
+    display: block !important;
+    height: calc(100% - 52px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-right: 2px !important;
+  }
+  .pd-body aside {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+    min-height: 0 !important;
+    padding: 6px !important;
+    margin-bottom: 8px !important;
+    overflow: visible !important;
+  }
+  .pd-body aside button {
+    padding: 5px 4px !important;
+    min-height: 26px !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    white-space: nowrap !important;
+    text-align: center !important;
+  }
+  .pd-body main {
+    display: block !important;
+    min-height: 0 !important;
+  }
+  .pd-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    margin-bottom: 7px !important;
+  }
+  .pd-actions button {
+    min-height: 30px !important;
+    padding: 5px 4px !important;
+    font-size: 11px !important;
+    line-height: 1.18 !important;
+    border-radius: 11px !important;
+  }
+  #pd-search {
+    height: 32px !important;
+    margin-bottom: 8px !important;
+    border-radius: 12px !important;
+  }
+  #pd-list {
+    overflow: visible !important;
+    min-height: 0 !important;
+    padding-right: 0 !important;
+  }
+  .pd-note {
+    padding: 12px 13px !important;
+    border-radius: 18px !important;
+    margin-bottom: 10px !important;
+  }
+  .pd-top {
+    align-items: flex-start !important;
+  }
+  .pd-top span {
+    display: inline-flex !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-end !important;
+    gap: 2px !important;
+  }
+  .pd-card-btn {
+    font-size: 11px !important;
+    padding: 2px 3px !important;
+  }
+  .pd-manage-buttons {
+    grid-template-columns: 1fr !important;
+    gap: 6px !important;
+  }
+  .pd-manage-buttons .pd-lite-btn,
+  .pd-lite-btn {
+    min-height: 28px !important;
+    height: auto !important;
+    padding: 4px 8px !important;
+    font-size: 12px !important;
+    border-radius: 11px !important;
+  }
+  .pd-cal-week {
+    margin-bottom: 8px !important;
+  }
+  .pd-cal-cell {
+    min-height: 52px !important;
+    padding: 5px !important;
+    gap: 2px !important;
+  }
+  .pd-cal-cell small {
+    font-size: 10px !important;
+    white-space: normal !important;
+  }
+}
+
+/* v1.0.0 final microfix: title calendar, one-line filters, restored search height, message-bound translation cache */
+.pd-titlebox { min-width: 0 !important; }
+.pd-title-line {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+.pd-title-calendar {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  color: var(--pd-muted) !important;
+  font-family: Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, system-ui, sans-serif !important;
+  font-size: 17px !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  padding: 0 !important;
+}
+.pd-title-calendar:hover { background: rgba(255,255,255,.5) !important; }
+#pd-search {
+  height: 40px !important;
+  min-height: 40px !important;
+  margin-bottom: 10px !important;
+  border-radius: 16px !important;
+}
+@media (max-width: 760px) {
+  .pd-title-line { gap: 6px !important; }
+  .pd-title-calendar {
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    font-size: 16px !important;
+  }
+  .pd-body aside {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 4px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    padding: 5px !important;
+    margin-bottom: 8px !important;
+    min-height: 36px !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .pd-body aside button {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: auto !important;
+    white-space: nowrap !important;
+    padding: 5px 8px !important;
+    min-height: 26px !important;
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    text-align: center !important;
+  }
+  #pd-search {
+    height: 40px !important;
+    min-height: 40px !important;
+    margin-bottom: 10px !important;
+    border-radius: 16px !important;
+  }
+}
+
+
+/* v1.0.0 final mobile microfix: compact non-scroll filters, restored full search, safe Galaxy width, fuller Aa quick menu */
+.pd-popover { box-sizing: border-box !important; }
+.pd-filterbar { box-sizing: border-box !important; }
+.pd-filterbar button { font-weight: 520 !important; }
+.pd-menu { width: 190px !important; }
+.pd-menu button { min-height: 30px !important; }
+@media (max-width: 760px) {
+  .pd-popover {
+    left: 8px !important;
+    top: 8px !important;
+    right: auto !important;
+    bottom: auto !important;
+    width: calc(100vw - 16px) !important;
+    height: calc(100dvh - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+    padding: 12px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  .pd-body aside.pd-filterbar {
+    display: grid !important;
+    grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+    padding: 4px !important;
+    margin-bottom: 8px !important;
+    min-height: 30px !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .pd-body aside.pd-filterbar button {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    padding: 4px 0 !important;
+    min-height: 24px !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    border-radius: 9px !important;
+  }
+  .pd-body aside.pd-filterbar button[data-filter="all"] {
+    font-size: 10px !important;
+    letter-spacing: -.03em !important;
+  }
+  #pd-search {
+    width: 100% !important;
+    box-sizing: border-box !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 12px !important;
+  }
+  .pd-menu {
+    width: min(190px, calc(100vw - 20px)) !important;
+  }
+}
+
+
+/* Phrase Desk v1 final4: 이전 학습지 기록 삭제 버튼 */
+.pd-row > summary {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+}
+.pd-row > summary > span {
+  min-width: 0 !important;
+  display: inline-flex !important;
+  align-items: baseline !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+
+/* Phrase Desk final8: 작업/학습 모달은 항상 SillyTavern 화면 최상단 레이어로 표시 */
+body > .pd-modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 2147483000 !important;
+  pointer-events: auto !important;
+}
+body > .pd-modal-backdrop > .pd-modal {
+  position: fixed !important;
+  z-index: 2147483001 !important;
+  pointer-events: auto !important;
+}
+
+
+/* Phrase Desk final12: 작업 모달은 viewport 중앙 flex 레이어로 고정. 본창 위치/계산에 의존하지 않음. */
+body > .pd-modal-backdrop.pd-viewport-modal {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  padding: 12px !important;
+  z-index: 2147483000 !important;
+  pointer-events: auto !important;
+}
+body > .pd-modal-backdrop.pd-viewport-modal > .pd-modal {
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  margin: auto !important;
+  max-width: min(720px, calc(100vw - 24px)) !important;
+  max-height: calc(100dvh - 24px) !important;
+  z-index: 2147483001 !important;
+}
+
+
+.pd-context small { display:block !important; opacity:.62 !important; font-size: 11px !important; margin-bottom: 4px !important; }
+.pd-context-list .pd-context + .pd-context { margin-top: 7px !important; }
+
+
+#phrase-desk-settings #pd-global-prompt,
+#phrase-desk-settings #pd-char-prompt {
+  width: 100% !important;
+  resize: vertical !important;
+  overflow: auto !important;
+  min-height: 56px !important;
+  box-sizing: border-box !important;
+}
+
+/* Keep Phrase Desk settings layout compact; control appearance comes from the host theme. */
+#phrase-desk-settings label {
+  margin: 0 0 4px !important;
+  line-height: 1.3 !important;
+  font-weight: 600 !important;
+  opacity: .78 !important;
+}
+#phrase-desk-settings label small {
+  font-size: 11px !important;
+  opacity: .58 !important;
+}
+#phrase-desk-settings .pd-setting-row {
+  margin-bottom: 7px !important;
+}
+#phrase-desk-settings .pd-two {
+  gap: 7px !important;
+}
+#phrase-desk-settings .pd-settings-foot {
+  gap: 6px !important;
+  margin-top: 7px !important;
+}
+#pd-debug-output,
+#pdb-debug-output {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+}
+
+#phrase-desk-settings > .inline-drawer-toggle .inline-drawer-icon,
+#phrase-desk-settings > .inline-drawer-toggle .inline-drawer-icon::before,
+#phrase-desk-settings > .inline-drawer-toggle .fa-solid,
+#phrase-desk-settings > .inline-drawer-toggle .fa-solid::before {
+  font-family: "Font Awesome 6 Free", "Font Awesome 5 Free" !important;
+  font-weight: 900 !important;
+}
+
+/* Phrase Desk: show a clear working indicator while translation is running. */
+#pd-input-translate.busy,
+#pdb-input-translate.busy,
+.pd-message-translate-btn.busy,
+.pdb-message-translate-btn.busy {
+  font-size: 0 !important;
+}
+
+#pd-input-translate.busy::before,
+#pdb-input-translate.busy::before,
+.pd-message-translate-btn.busy::before,
+.pdb-message-translate-btn.busy::before {
+  content: '\f110' !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 100% !important;
+  height: 100% !important;
+  font-family: "Font Awesome 6 Free", "Font Awesome 5 Free", "FontAwesome" !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  font-style: normal !important;
+  font-weight: 900 !important;
+  animation: pd-translation-spinner-turn .9s linear infinite !important;
+}
+
+@keyframes pd-translation-spinner-turn {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pd-input-translate.busy::before,
+  #pdb-input-translate.busy::before,
+  .pd-message-translate-btn.busy::before,
+  .pdb-message-translate-btn.busy::before {
+    animation: none !important;
+  }
+}
+
+/* v1.1.22: compact translation blur/correction settings and lightweight bilingual blur display. */
+#phrase-desk-settings .pd-option-row {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:flex-start !important;
+  gap:6px !important;
+  flex-wrap:nowrap !important;
+  margin:2px 0 9px !important;
+}
+#phrase-desk-settings .pd-checkline {
+  display:inline-flex !important;
+  align-items:center !important;
+  gap:4px !important;
+  width:auto !important;
+  min-height:20px !important;
+  margin:0 !important;
+  padding:0 !important;
+  font-size:12px !important;
+  line-height:1.3 !important;
+  font-weight:400 !important;
+  opacity:1 !important;
+  cursor:pointer !important;
+}
+/* Leave the native checkbox appearance to SillyTavern's theme. */
+#phrase-desk-settings .pd-checkline > input[type="checkbox"] {
+  flex:0 0 auto !important;
+  margin:0 !important;
+}
+.pd-bilingual-blur {
+  display:inline !important;
+  border-radius:4px !important;
+  transition:filter .14s ease, opacity .14s ease !important;
+}
+html.pd-bilingual-blur-enabled .mes_text .pd-bilingual-blur,
+html.pd-bilingual-blur-enabled .mes_content .pd-bilingual-blur,
+html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur {
+  filter:blur(4px) !important;
+  opacity:.72 !important;
+  cursor:help !important;
+}
+html.pd-bilingual-blur-enabled .mes_text .pd-bilingual-blur:hover,
+html.pd-bilingual-blur-enabled .mes_text .pd-bilingual-blur:focus,
+html.pd-bilingual-blur-enabled .mes_text .pd-bilingual-blur:active,
+html.pd-bilingual-blur-enabled .mes_text .pd-bilingual-blur.pd-blur-revealed,
+html.pd-bilingual-blur-enabled .mes_content .pd-bilingual-blur:hover,
+html.pd-bilingual-blur-enabled .mes_content .pd-bilingual-blur:focus,
+html.pd-bilingual-blur-enabled .mes_content .pd-bilingual-blur:active,
+html.pd-bilingual-blur-enabled .mes_content .pd-bilingual-blur.pd-blur-revealed,
+html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur:hover,
+html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur:focus,
+html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur:active,
+html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur.pd-blur-revealed {
+  filter:none !important;
+  opacity:1 !important;
+}
+html.pd-bilingual-blur-enabled .mes_text .pd-bilingual-blur.pd-blur-revealed,
+html.pd-bilingual-blur-enabled .mes_content .pd-bilingual-blur.pd-blur-revealed,
+html.pd-bilingual-blur-enabled .mes_block .pd-bilingual-blur.pd-blur-revealed {
+  cursor:pointer !important;
+}
+.pd-correction-box {
+  margin:9px 0 !important;
+  padding:10px 12px !important;
+  border:1px solid var(--pd-line) !important;
+  border-radius:14px !important;
+  background:rgba(255,255,255,.28) !important;
+}
+.pd-correction-box.ok { background:rgba(103,150,220,.10) !important; }
+.pd-correction-box small,
+.pd-correction-notes small {
+  display:block !important;
+  margin-bottom:5px !important;
+  color:var(--pd-muted) !important;
+  font-size:12px !important;
+  font-weight:650 !important;
+}
+.pd-correction-box pre {
+  margin:0 !important;
+  white-space:pre-wrap !important;
+  word-break:break-word !important;
+  font-family:var(--pd-font) !important;
+  font-size:13px !important;
+  line-height:1.45 !important;
+}
+.pd-correction-notes { margin:10px 0 !important; color:var(--pd-muted) !important; font-size:12.5px !important; line-height:1.45 !important; }
+.pd-correction-notes p { margin:0 !important; white-space:pre-wrap !important; }
+.pd-correction-actions { display:flex !important; gap:8px !important; justify-content:flex-end !important; flex-wrap:wrap !important; margin-top:12px !important; }
+.pd-correction-actions button { width:auto !important; min-width:0 !important; }
+
+/* v1.2.2+: bilingual note display. */
+.pd-bilingual-note-marker {
+  display: inline-block !important;
+  margin-left: 2px !important;
+  padding: 0 2px !important;
+  font-size: .72em !important;
+  line-height: 1 !important;
+  vertical-align: super !important;
+  color: var(--pd-muted) !important;
+  border-radius: 4px !important;
+  cursor: pointer !important;
+}
+.pd-bilingual-notes {
+  margin-top: 7px !important;
+  padding: 7px 9px !important;
+  border-top: 1px solid rgba(127,127,127,.22) !important;
+  background: rgba(255,255,255,.08) !important;
+  border-radius: 10px !important;
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+  color: inherit !important;
+}
+.pd-bilingual-note {
+  margin: 2px 0 !important;
+  word-break: break-word !important;
+}
+.pd-bilingual-note-num {
+  color: var(--pd-muted) !important;
+  font-size: .78em !important;
+  vertical-align: super !important;
+}
+.pd-bilingual-note-text {
+  display: inline !important;
+}
+
+/* v1.2.4: compact translation engine helper text. */
+#phrase-desk-settings .pd-setting-help {
+  align-self:end !important;
+  opacity:.66 !important;
+  font-size:12px !important;
+  line-height:1.35 !important;
+  padding-bottom:2px !important;
+}
+
+/* v1.2.5: interactive bilingual note markers and collapsible note area. */
+.pd-bilingual-note-marker {
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+  user-select: none !important;
+}
+.pd-bilingual-note-marker:hover,
+.pd-bilingual-note-marker.pd-note-open {
+  color: var(--pd-accent, #8ab4ff) !important;
+  background: rgba(127,127,127,.14) !important;
+}
+.pd-bilingual-note-popup {
+  position: absolute !important;
+  z-index: 99999 !important;
+  max-width: min(360px, calc(100vw - 16px)) !important;
+  padding: 9px 11px !important;
+  border: 1px solid rgba(127,127,127,.32) !important;
+  border-radius: 10px !important;
+  background: var(--SmartThemeBlurTintColor, rgba(22,22,22,.96)) !important;
+  color: var(--SmartThemeBodyColor, #eee) !important;
+  box-shadow: 0 10px 28px rgba(0,0,0,.32) !important;
+  font-size: 13px !important;
+  line-height: 1.45 !important;
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+}
+.pd-bilingual-notes {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.pd-bilingual-notes-toggle {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  padding: 7px 9px !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  font: inherit !important;
+  font-size: 12.5px !important;
+  line-height: 1.35 !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+}
+.pd-bilingual-notes-toggle:hover {
+  background: rgba(127,127,127,.08) !important;
+}
+.pd-bilingual-notes-caret {
+  display: inline-block !important;
+  transform: rotate(0deg) !important;
+  transition: transform .14s ease !important;
+  opacity: .75 !important;
+}
+.pd-bilingual-notes.pd-open .pd-bilingual-notes-caret {
+  transform: rotate(90deg) !important;
+}
+.pd-bilingual-notes-body {
+  padding: 0 9px 8px !important;
+}
+.pd-bilingual-notes.pd-collapsed .pd-bilingual-notes-body {
+  display: none !important;
+}
+
+/* v1.3.1: keep ST's animated drawer untouched; style the inner settings shell instead. */
+#phrase-desk-settings > .pd-settings-content {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+#phrase-desk-settings .pd-settings-inner {
+  border-top: 1px solid rgba(128, 118, 100, .18) !important;
+  padding: 8px 0 8px !important;
+}
+
+/* v1.3.1 message translation icon: text-flow control inside native metadata. */
+.pd-message-translate-btn {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  display: inline !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 0 0 .35em !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: 0 !important;
+  color: inherit !important;
+  font: inherit !important;
+  line-height: inherit !important;
+  vertical-align: baseline !important;
+  opacity: .78 !important;
+  cursor: pointer !important;
+  touch-action: manipulation !important;
+  white-space: nowrap !important;
+}
+.pd-message-translate-icon {
+  display: inline-block !important;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif !important;
+  font-size: 1em !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+  vertical-align: baseline !important;
+  pointer-events: none !important;
+}
+.pd-message-translate-btn:hover,
+.pd-message-translate-btn.translated {
+  opacity: 1 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.pd-message-translate-btn.busy {
+  font: inherit !important;
+  line-height: inherit !important;
+  opacity: .35 !important;
+  pointer-events: none !important;
+}
+.pd-message-translate-btn.busy .pd-message-translate-icon {
+  display: none !important;
+}
+.pd-message-translate-btn.busy::before {
+  content: '\f110' !important;
+  display: inline-block !important;
+  width: auto !important;
+  height: auto !important;
+  font-family: "Font Awesome 6 Free", "Font Awesome 5 Free", "FontAwesome" !important;
+  font-size: 1em !important;
+  font-style: normal !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  vertical-align: baseline !important;
+}
+
+/* v1.3.1 theme surfaces: follow the active SillyTavern theme without translucent panels. */
+.pd-popover,
+.pd-modal-backdrop,
+.pd-modal,
+.pd-menu,
+.pd-selection-bubble,
+.pd-toast,
+.pd-bilingual-note-popup {
+  --pd-font: inherit;
+  --pd-bg-source: var(--SmartThemeBlurTintColor, #f7f7f7);
+  --pd-ink-source: var(--SmartThemeBodyColor, #2d2e27);
+  --pd-bg: rgb(from var(--pd-bg-source) r g b / 1);
+  --pd-ink: rgb(from var(--pd-ink-source) r g b / 1);
+  --pd-muted: color-mix(in srgb, var(--pd-ink) 66%, var(--pd-bg) 34%);
+  --pd-line: color-mix(in srgb, var(--pd-ink) 18%, var(--pd-bg) 82%);
+  --pd-surface: color-mix(in srgb, var(--pd-ink) 5%, var(--pd-bg) 95%);
+  --pd-surface-strong: color-mix(in srgb, var(--pd-ink) 8%, var(--pd-bg) 92%);
+  --pd-surface-hover: color-mix(in srgb, var(--pd-ink) 12%, var(--pd-bg) 88%);
+  font-family: inherit !important;
+}
+
+.pd-popover,
+.pd-modal,
+.pd-menu,
+.pd-selection-bubble,
+.pd-toast,
+.pd-bilingual-note-popup {
+  background: var(--pd-bg) !important;
+  color: var(--pd-ink) !important;
+  border-color: var(--pd-line) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.pd-selection-bubble {
+  background: var(--pd-surface) !important;
+}
+.pd-selection-bubble:active {
+  background: var(--pd-surface-hover) !important;
+}
+.pd-selection-bubble:focus-visible {
+  outline: 2px solid var(--pd-muted) !important;
+  outline-offset: 2px !important;
+}
+
+.pd-popover button,
+.pd-popover input,
+.pd-popover textarea,
+.pd-popover select,
+.pd-modal button,
+.pd-modal input,
+.pd-modal textarea,
+.pd-modal select,
+.pd-menu button,
+.pd-selection-bubble {
+  font-family: inherit !important;
+  color: var(--pd-ink) !important;
+}
+
+.pd-popover input:not([type="checkbox"]):not([type="radio"]),
+.pd-popover textarea,
+.pd-popover select,
+.pd-modal input:not([type="checkbox"]):not([type="radio"]),
+.pd-modal textarea,
+.pd-modal select,
+#pd-search,
+.pd-number {
+  background: var(--pd-surface-strong) !important;
+  color: var(--pd-ink) !important;
+  border-color: var(--pd-line) !important;
+}
+
+.pd-popover input::placeholder,
+.pd-popover textarea::placeholder,
+.pd-modal input::placeholder,
+.pd-modal textarea::placeholder,
+#pd-search::placeholder {
+  color: var(--pd-muted) !important;
+  opacity: 1 !important;
+}
+
+.pd-body aside,
+.pd-actions button,
+.pd-tags span,
+.pd-note,
+.pd-context,
+.pd-row,
+.pd-choice,
+.pd-quiz-type,
+.pd-suggest,
+.pd-history-item,
+.pd-loading,
+.pd-lite-btn,
+.pd-repeat-row,
+.pd-result-row,
+.pd-wrong-row,
+.pd-practice-card,
+.pd-practice-question,
+.pd-feedback,
+.pd-cal-cell,
+.pd-correction-box,
+.pd-bilingual-notes,
+.pd-bilingual-note {
+  background: var(--pd-surface) !important;
+  color: var(--pd-ink) !important;
+  border-color: var(--pd-line) !important;
+}
+
+.pd-primary,
+.pd-choice.ok,
+.pd-feedback.ok,
+.pd-correction-box.ok,
+.pd-cal-cell.today {
+  background: color-mix(in srgb, #6796dc 16%, var(--pd-bg) 84%) !important;
+}
+
+.pd-choice.bad,
+.pd-feedback.bad {
+  background: color-mix(in srgb, #d26464 13%, var(--pd-bg) 87%) !important;
+}
+
+.pd-repeat-row.is-selected,
+.pd-cal-cell.done {
+  background: color-mix(in srgb, #5d7e4e 12%, var(--pd-bg) 88%) !important;
+}
+
+.pd-menu button:hover,
+.pd-head-actions button:hover,
+.pd-body aside button:hover,
+.pd-body aside button.on,
+.pd-lite-btn:hover,
+.pd-title-calendar:hover,
+.pd-x:hover,
+.pd-wrong-del:hover,
+.pd-history-del:hover,
+.pd-practice-del:hover,
+.pd-bilingual-notes-toggle:hover {
+  background: var(--pd-surface-hover) !important;
+  color: var(--pd-ink) !important;
+}
+
+.pd-context span,
+.pd-repeat-row small,
+.pd-cal-cell.done b,
+.pd-cal-cell small,
+.pd-correction-box small,
+.pd-correction-notes small {
+  color: var(--pd-muted) !important;
+}
+
+.pd-bilingual-note-popup {
+  background: var(--pd-bg) !important;
+  color: var(--pd-ink) !important;
+  border-color: var(--pd-line) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+
+/* v1.5.4: active translation spinners remain clickable and act as silent cancel controls. */
+#pd-input-translate.busy,
+#pdb-input-translate.busy,
+.pd-message-translate-btn.busy,
+.pdb-message-translate-btn.busy {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+
+/* v1.6 language controls and editable prompt: extension-scoped, no theme overrides. */
+#phrase-desk-settings .pd-prompt-heading {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  gap: 4px !important;
+}
+#phrase-desk-settings .pd-prompt-heading label {
+  display: block !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+/* Keep preset save and status beneath the textarea; scope controls to Phrase Desk. */
+#phrase-desk-settings .pd-prompt-actions {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin-top: 4px !important;
+}
+#phrase-desk-settings .pd-prompt-save-status {
+  display: inline-flex !important;
+  align-items: center !important;
+  color: inherit !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1.35 !important;
+  opacity: .68 !important;
+  white-space: nowrap !important;
+}
+#phrase-desk-settings .pd-translation-preset-row .pd-preset-heading,
+#phrase-desk-settings .pd-translation-preset-row .pd-preset-selection {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+#phrase-desk-settings .pd-translation-preset-row .pd-preset-heading {
+  justify-content: space-between !important;
+  margin-bottom: 3px !important;
+}
+#phrase-desk-settings .pd-translation-preset-row .pd-preset-heading label {
+  margin: 0 !important;
+}
+#phrase-desk-settings .pd-preset-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+#phrase-desk-settings .pd-translation-preset-row {
+  position: relative;
+}
+/* The same information control is used beside every settings label. */
+#phrase-desk-settings .pd-inline-help-toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  flex: 0 0 14px !important;
+  width: 14px !important;
+  min-width: 14px !important;
+  height: 14px !important;
+  min-height: 14px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: inherit !important;
+  font-family: inherit !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  opacity: .78;
+}
+#phrase-desk-settings .pd-inline-help-toggle:hover,
+#phrase-desk-settings .pd-inline-help-toggle[aria-expanded="true"] {
+  opacity: 1;
+}
+#phrase-desk-settings .pd-inline-help-toggle:focus-visible {
+  outline: 1px solid currentColor !important;
+  outline-offset: 1px;
+}
+#phrase-desk-settings .pd-inline-help-body {
+  display: block !important;
+  position: static !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 4px 0 7px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  opacity: .75 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+#phrase-desk-settings .pd-inline-help-body[hidden] {
+  display: none !important;
+}
+/* Language labels, optional help, and both selects share the same grid tracks. */
+#phrase-desk-settings .pd-language-pair {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  grid-template-rows: auto auto auto !important;
+  column-gap: 7px !important;
+  row-gap: 0 !important;
+  align-items: start !important;
+}
+#phrase-desk-settings .pd-language-pair > div {
+  display: contents !important;
+}
+#phrase-desk-settings .pd-language-pair > div > label {
+  grid-column: 1;
+  grid-row: 1;
+}
+#phrase-desk-settings .pd-language-pair .pd-inline-help-heading {
+  grid-column: 2;
+  grid-row: 1;
+}
+#phrase-desk-settings .pd-language-pair .pd-language-help {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+#phrase-desk-settings .pd-language-pair #pd-study-language {
+  grid-column: 1;
+  grid-row: 3;
+}
+#phrase-desk-settings .pd-language-pair #pd-target-language {
+  grid-column: 2;
+  grid-row: 3;
+}
+#phrase-desk-settings .pd-basic-translation-body .pd-inline-help-body {
+  margin: 0 0 4px !important;
+}
+#phrase-desk-settings .pd-translation-preset-row .pd-preset-top-actions {
+  display: flex !important;
+  gap: 3px !important;
+  flex: 0 0 auto !important;
+}
+#phrase-desk-settings .pd-translation-preset-row .pd-preset-selection {
+  margin-bottom: 5px !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-preset-select {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  width: auto !important;
+  margin: 0 !important;
+}
+/* Use SillyTavern's own .menu_button dimensions (3px 5px padding, min-content width).
+   Only prevent the surrounding flex row from stretching the five theme-style controls. */
+#phrase-desk-settings .pd-translation-preset-row .pd-preset-icon-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: min-content !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 3px 5px !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+  font-size: inherit !important;
+  font-family: inherit !important;
+}
+#phrase-desk-settings .pd-translation-preset-row .pd-preset-icon-btn i {
+  pointer-events: none !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-global-prompt {
+  margin: 0 !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  min-height: 96px !important;
+  padding: 6px 8px !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-preset-select {
+  font-size: 12px !important;
+  line-height: 1.3 !important;
+}
+#phrase-desk-settings .pd-translation-preset-row .pd-preset-icon-btn {
+  font-size: 12px !important;
+  line-height: 1 !important;
+}
+#phrase-desk-settings #pd-preset-import-file {
+  display: none !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-global-prompt[readonly] {
+  opacity: .82 !important;
+  cursor: default !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-global-prompt-status {
+  display: block !important;
+  margin-top: 3px !important;
+  min-height: 0 !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-global-prompt-status[data-state="builtin"] {
+  display: none !important;
+}
+#phrase-desk-settings .pd-prompt-save-status[data-state="unsaved"] {
+  opacity: 1 !important;
+  font-weight: 600 !important;
+}
+.pd-modal .pd-preset-dialog-title,
+.pd-modal .pd-preset-dialog-message {
+  text-align: center !important;
+}
+.pd-modal .pd-preset-dialog-title { margin: 0 0 12px !important; }
+.pd-modal .pd-preset-dialog-message { margin: 4px 0 14px !important; }
+.pd-modal #pd-preset-name { width: 100% !important; margin-bottom: 12px !important; }
+.pd-modal .pd-preset-dialog-actions {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+.pd-modal .pd-preset-dialog-actions .menu_button { width: auto !important; min-width: 75px !important; }
+#phrase-desk-settings .pd-prompt-warning {
+  display: block !important;
+  margin: 4px 0 8px !important;
+  align-self: stretch !important;
+}
+#phrase-desk-settings #pd-global-prompt { resize: vertical; min-height: 96px; }
+#phrase-desk-settings .pd-setting-row > div { min-width: 0; }
+.pd-modal .pd-language-fields, .pd-popover .pd-notebook-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.pd-modal .pd-language-fields > label { flex: 1 1 160px; min-width: 0; }
+.pd-modal .pd-language-fields select { width: 100%; min-width: 0; }
+.pd-popover .pd-notebook-search > input { flex: 1 1 180px; min-width: 0; }
+.pd-popover .pd-notebook-search > select { flex: 0 1 180px; min-width: 0; max-width: 100%; }
+
+/* Mobile long-press: prevent native text selection/callout on globe controls only. */
+#pd-input-translate,
+#pd-input-translate *,
+.pd-message-translate-btn,
+.pd-message-translate-btn * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+}
+#pd-input-translate {
+  touch-action: manipulation !important;
+}
+
+/* Expression explanation only: structured cards and a non-scrolling action footer. */
+body > .pd-modal-backdrop.pd-viewport-modal > .pd-modal.pd-explain-modal {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  background: var(--pd-bg) !important;
+}
+.pd-explain-modal .pd-explain-header {
+  flex: 0 0 auto !important;
+  padding: 22px 24px 16px !important;
+  border-bottom: 1px solid var(--pd-line) !important;
+}
+.pd-explain-modal .pd-explain-header h3 {
+  margin: 0 40px 0 0 !important;
+  font-size: calc(var(--pd-user-font-size, 13px) + 5px) !important;
+  line-height: 1.25 !important;
+}
+.pd-explain-modal .pd-explain-scroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch;
+  padding: 18px 24px 22px !important;
+}
+.pd-explain-modal .pd-explain-hero {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  min-width: 0 !important;
+  padding: 18px 20px !important;
+  margin-bottom: 16px !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 17px !important;
+  background: var(--pd-surface) !important;
+}
+.pd-explain-modal .pd-explain-eyebrow {
+  font-size: calc(var(--pd-user-font-size, 13px) - 1px) !important;
+  font-weight: 500 !important;
+  color: var(--pd-muted) !important;
+}
+.pd-explain-modal .pd-explain-phrase {
+  font-size: calc(var(--pd-user-font-size, 13px) + 5px) !important;
+  font-weight: 650 !important;
+  line-height: 1.4 !important;
+  letter-spacing: -.015em !important;
+  overflow-wrap: anywhere !important;
+}
+.pd-explain-modal .pd-explain-results {
+  display: grid !important;
+  gap: 10px !important;
+}
+.pd-explain-modal .pd-explain-item {
+  min-width: 0 !important;
+  padding: 14px 16px !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 14px !important;
+  background: var(--pd-surface) !important;
+  overflow-wrap: anywhere !important;
+}
+.pd-explain-modal .pd-explain-item-title {
+  margin: 0 0 7px !important;
+  font-size: calc(var(--pd-user-font-size, 13px) - 1px) !important;
+  line-height: 1.3 !important;
+  font-weight: 700 !important;
+  color: var(--pd-muted) !important;
+}
+.pd-explain-modal .pd-explain-item p {
+  margin: 0 !important;
+  font-size: var(--pd-user-font-size, 13px) !important;
+  font-weight: 400 !important;
+  line-height: 1.65 !important;
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere !important;
+}
+.pd-explain-modal .pd-explain-meaning p {
+  font-size: calc(var(--pd-user-font-size, 13px) + 1px) !important;
+  font-weight: 400 !important;
+}
+.pd-explain-modal .pd-explain-example p {
+  padding-left: 12px !important;
+  border-left: 2px solid var(--pd-line) !important;
+  font-style: italic !important;
+}
+.pd-explain-modal .pd-explain-status {
+  padding: 14px 2px !important;
+  color: var(--pd-muted) !important;
+  line-height: 1.5 !important;
+  margin: 0 !important;
+}
+.pd-explain-modal .pd-explain-footer {
+  flex: 0 0 auto !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-height: 66px !important;
+  padding: 11px 24px !important;
+  border-top: 1px solid var(--pd-line) !important;
+  background: var(--pd-bg) !important;
+}
+.pd-explain-modal .pd-explain-footer button {
+  min-width: 138px !important;
+  min-height: 42px !important;
+  padding: 10px 18px !important;
+  white-space: nowrap !important;
+}
+.pd-modal .pd-save-ai-review {
+  margin: 18px 0 6px !important;
+  padding: 16px !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 14px !important;
+  background: var(--pd-surface) !important;
+}
+.pd-modal .pd-save-ai-review h4 {
+  margin: 0 0 3px !important;
+  font-size: calc(var(--pd-user-font-size, 13px) + 1px) !important;
+  line-height: 1.4 !important;
+}
+.pd-modal .pd-save-ai-review > p {
+  color: var(--pd-muted) !important;
+  font-size: calc(var(--pd-user-font-size, 13px) - 1px) !important;
+  line-height: 1.45 !important;
+  margin: 0 0 9px !important;
+}
+.pd-modal .pd-save-ai-review textarea {
+  max-width: 100% !important;
+  resize: vertical !important;
+}
+@media (max-width: 600px) {
+  .pd-explain-modal .pd-explain-header { padding: 18px 18px 14px !important; }
+  .pd-explain-modal .pd-explain-scroll { padding: 14px 16px 18px !important; }
+  .pd-explain-modal .pd-explain-hero { padding: 15px 16px !important; }
+  .pd-explain-modal .pd-explain-item { padding: 12px 14px !important; }
+  .pd-explain-modal .pd-explain-footer {
+    padding: 10px 16px max(12px, env(safe-area-inset-bottom)) !important;
+  }
+  .pd-explain-modal .pd-explain-footer button { width: 100% !important; }
+}
+
+/* Compact name/confirmation dialogs in the translation prompt manager only.
+   Respect the user's SillyTavern/iRiver palette; do not resize other PD modals. */
+body > .pd-modal-backdrop.pd-viewport-modal > .pd-modal.pd-preset-compact-modal {
+  box-sizing: border-box !important;
+  padding: 14px 16px !important;
+  border: 1px solid var(--SmartThemeBorderColor, #bfc1be) !important;
+  border-radius: 10px !important;
+  background: var(--SmartThemeBlurTintColor, #f3f3f0) !important;
+  color: var(--SmartThemeBodyColor, #2f3133) !important;
+  box-shadow: none !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+}
+body > .pd-modal-backdrop.pd-viewport-modal > .pd-modal.pd-preset-compact-modal h3.pd-preset-dialog-title {
+  margin: 0 0 10px !important;
+  padding: 0 !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  text-align: center !important;
+}
+body > .pd-modal-backdrop.pd-viewport-modal > .pd-modal.pd-preset-compact-modal #pd-preset-name {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  max-height: 26px !important;
+  margin: 0 !important;
+  padding: 3px 8px !important;
+  border-radius: 5px !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  line-height: 18px !important;
+}
+body > .pd-modal-backdrop.pd-viewport-modal > .pd-modal.pd-preset-compact-modal .pd-preset-dialog-message {
+  margin: 0 0 10px !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  text-align: center !important;
+}
+body > .pd-modal-backdrop.pd-viewport-modal > .pd-modal.pd-preset-compact-modal .pd-preset-dialog-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  margin: 12px 0 0 !important;
+  padding: 0 !important;
+}
+body > .pd-modal-backdrop.pd-viewport-modal > .pd-modal.pd-preset-compact-modal .pd-preset-dialog-actions .menu_button {
+  box-sizing: border-box !important;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+  margin: 0 !important;
+  padding: 3px 11px !important;
+  border-radius: 5px !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  line-height: 1.2 !important;
+}
+
+/* Input prompt library mirrors the established output prompt controls, not other settings. */
+#phrase-desk-settings .pd-translation-preset-row #pd-input-global-prompt {
+  margin: 0 !important;
+  font-size: 12px !important;
+  line-height: 1.4 !important;
+  min-height: 96px !important;
+  padding: 6px 8px !important;
+  resize: vertical !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-input-preset-select {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  width: auto !important;
+  margin: 0 !important;
+  font-size: 12px !important;
+  line-height: 1.3 !important;
+}
+#phrase-desk-settings #pd-input-preset-import-file {
+  display: none !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-input-global-prompt[readonly] {
+  opacity: .82 !important;
+  cursor: default !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-input-global-prompt-status {
+  display: block !important;
+  margin-top: 3px !important;
+  min-height: 0 !important;
+}
+#phrase-desk-settings .pd-translation-preset-row #pd-input-global-prompt-status[data-state="builtin"] {
+  display: none !important;
+}
+body > .pd-modal-backdrop.pd-viewport-modal > .pd-modal.pd-preset-compact-modal #pd-input-preset-name {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  max-height: 26px !important;
+  margin: 0 !important;
+  padding: 3px 8px !important;
+  border-radius: 5px !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  line-height: 18px !important;
+}
+
+
+/* Matching callouts for basic translation controls and advanced settings. */
+#phrase-desk-settings .pd-basic-translation-group,
+#phrase-desk-settings .pd-advanced-group {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 8px 0 7px !important;
+  padding: 0 !important;
+  border: 1px solid var(--SmartThemeBorderColor, rgba(127, 127, 127, 0.3)) !important;
+  border-radius: 9px !important;
+  background: rgba(127, 127, 127, 0.05) !important;
+  background: color-mix(in srgb, var(--SmartThemeBodyColor, currentColor) 5%, transparent) !important;
+}
+#phrase-desk-settings .pd-basic-translation-toggle,
+#phrase-desk-settings .pd-advanced-group-toggle {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  width: 100% !important;
+  min-height: 34px !important;
+  padding: 6px 9px !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  font: inherit !important;
+  font-weight: 600 !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+#phrase-desk-settings .pd-basic-translation-toggle > span,
+#phrase-desk-settings .pd-advanced-group-toggle > span {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+#phrase-desk-settings .pd-basic-translation-toggle i,
+#phrase-desk-settings .pd-advanced-group-toggle i {
+  flex: 0 0 auto !important;
+}
+#phrase-desk-settings .pd-basic-translation-toggle > i:last-child,
+#phrase-desk-settings .pd-advanced-group-toggle > i:last-child {
+  opacity: .7;
+}
+#phrase-desk-settings .pd-basic-translation-body,
+#phrase-desk-settings .pd-advanced-group-body {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 8px 9px !important;
+  border-top: 1px solid var(--SmartThemeBorderColor, rgba(127, 127, 127, 0.2));
+}
+#phrase-desk-settings .pd-basic-translation-body[hidden],
+#phrase-desk-settings .pd-advanced-group-body[hidden] {
+  display: none !important;
+}
+/* Equal columns on the two preset-action rows; keep the native theme's colors. */
+#phrase-desk-settings .pd-advanced-group .pd-translation-preset-row {
+  --pd-preset-button-size: 22px;
+}
+#phrase-desk-settings .pd-advanced-group .pd-translation-preset-row .pd-preset-top-actions {
+  display: grid !important;
+  grid-template-columns: repeat(4, var(--pd-preset-button-size));
+  gap: 4px !important;
+}
+#phrase-desk-settings .pd-advanced-group .pd-translation-preset-row .pd-preset-selection {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) repeat(3, var(--pd-preset-button-size));
+  gap: 4px !important;
+}
+#phrase-desk-settings .pd-advanced-group .pd-preset-top-actions > .pd-preset-icon-btn,
+#phrase-desk-settings .pd-advanced-group .pd-preset-selection > .pd-preset-icon-btn {
+  box-sizing: border-box !important;
+  width: var(--pd-preset-button-size) !important;
+  min-width: var(--pd-preset-button-size) !important;
+  max-width: var(--pd-preset-button-size) !important;
+  height: var(--pd-preset-button-size) !important;
+  min-height: var(--pd-preset-button-size) !important;
+  max-height: var(--pd-preset-button-size) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+/* The character editor has no preset toolbar; use its existing title row. */
+#phrase-desk-settings .pd-advanced-group .pd-preset-title label,
+#phrase-desk-settings .pd-char-prompt-heading > label {
+  min-width: 0 !important;
+  overflow-wrap: anywhere;
+}
+#phrase-desk-settings .pd-char-prompt-heading {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 4px !important;
+  margin-bottom: 3px !important;
+}
+#phrase-desk-settings .pd-char-prompt-heading > label {
+  margin: 0 !important;
+}
+#phrase-desk-settings .pd-char-prompt-heading > .pd-prompt-expand {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 22px !important;
+  width: 22px !important;
+  min-width: 22px !important;
+  max-width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+}
+/* Only adjust the native popup's dimensions, never its theme colors or buttons. */
+dialog.popup.pd-prompt-editor-popup {
+  box-sizing: border-box !important;
+  width: min(620px, calc(100dvw - 28px)) !important;
+  min-width: 0 !important;
+  max-width: calc(100dvw - 28px) !important;
+  height: fit-content !important;
+  min-height: 0 !important;
+  max-height: calc(var(--pd-prompt-visible-height, 100dvh) - 28px) !important;
+}
+dialog.popup.pd-prompt-editor-popup .popup-body {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+}
+dialog.popup.pd-prompt-editor-popup .popup-content {
+  flex: 0 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+dialog.popup.pd-prompt-editor-popup .popup-controls {
+  flex: 0 0 auto !important;
+  margin-top: 8px !important;
+}
+.pd-prompt-editor-popup #pd-expanded-prompt {
+  display: block !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  height: min(440px, 52dvh) !important;
+  max-height: max(72px, calc(var(--pd-prompt-visible-height, 100dvh) - 168px)) !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  resize: vertical !important;
+  text-align: start !important;
+  overflow: auto !important;
+}
+.pd-prompt-editor-popup .pd-prompt-editor-hint {
+  margin-top: 4px;
+  font-size: .85em;
+  line-height: 1.3;
+  text-align: start;
+}
+
+/* Phrase Notebook layout. Keep the existing viewport and nested modal positioning. */
+.pd-notebook {
+  --pd-notebook-control-font: max(11px, calc(var(--pd-user-font-size, 13px) - 1px));
+  --pd-notebook-control-height: max(30px, calc(var(--pd-notebook-control-font) * 1.25 + 12px));
+  --pd-notebook-accent: var(--SmartThemeQuoteColor, var(--pd-ink));
+  --pd-notebook-active: color-mix(in srgb, var(--pd-notebook-accent) 14%, var(--pd-bg));
+  --pd-line: color-mix(in srgb, var(--pd-ink) 16%, var(--pd-bg));
+  --pd-muted: color-mix(in srgb, var(--pd-ink) 70%, var(--pd-bg));
+  --pd-surface: color-mix(in srgb, var(--pd-ink) 4%, var(--pd-bg));
+  container-type: size;
+  /* Above extension floating launchers; below the existing study modals and native toasts. */
+  z-index: 100100 !important;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  padding: 0 !important;
+  border-radius: 16px !important;
+}
+.pd-notebook > :is(.pd-head, .pd-body) {
+  --pd-notebook-head-padding: 6px;
+  --pd-notebook-head-height: calc(var(--pd-notebook-control-height) + 2 * var(--pd-notebook-head-padding) + 1px);
+}
+.pd-notebook > .pd-head {
+  box-sizing: border-box;
+  height: var(--pd-notebook-head-height);
+  align-items: center !important;
+  gap: 12px;
+  margin: 0 !important;
+  padding: var(--pd-notebook-head-padding) 14px !important;
+  border-bottom: 1px solid var(--pd-line);
+}
+.pd-notebook #pd-notebook-title {
+  min-width: 0;
+  margin: 0 !important;
+  font-size: calc(var(--pd-user-font-size, 13px) + 3px) !important;
+  font-weight: 700;
+  line-height: 1.2 !important;
+  letter-spacing: -.035em !important;
+}
+.pd-notebook .pd-head-actions { align-items: center; gap: 3px !important; }
+.pd-notebook .pd-head-actions button,
+.pd-notebook #pd-notebook-menu-button {
+  display: inline-grid !important;
+  place-items: center;
+  width: var(--pd-notebook-control-height) !important;
+  height: var(--pd-notebook-control-height) !important;
+  min-width: var(--pd-notebook-control-height) !important;
+  min-height: var(--pd-notebook-control-height) !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 7px !important;
+  font-size: 14px !important;
+  cursor: pointer;
+}
+.pd-notebook .pd-head-actions #pd-study-calendar { font-size: 14px !important; }
+.pd-notebook .pd-head-actions button:hover { background: var(--pd-notebook-active) !important; }
+.pd-notebook > .pd-body {
+  display: grid !important;
+  grid-template-columns: max(132px, calc(var(--pd-notebook-control-font) * 11)) minmax(0, 1fr) !important;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0 !important;
+  padding: 0 !important;
+  height: calc(100% - var(--pd-notebook-head-height)) !important;
+  overflow: hidden !important;
+}
+.pd-notebook .pd-body .pd-filterbar {
+  display: flex !important;
+  flex-direction: column !important;
+  margin: 0 !important;
+  width: auto !important;
+  align-content: start;
+  overflow: auto !important;
+  padding: 10px 8px !important;
+  border: 0 !important;
+  border-inline-end: 1px solid var(--pd-line) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+.pd-notebook .pd-filter-label {
+  padding: 2px 9px 7px;
+  color: var(--pd-muted);
+  font-size: calc(var(--pd-notebook-control-font) - 2px);
+  font-weight: 650;
+}
+.pd-notebook .pd-body .pd-filterbar button[data-filter] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex: 0 0 auto !important;
+  padding: 5px 7px !important;
+  min-height: max(30px, calc(var(--pd-notebook-control-font) + 12px)) !important;
+  font-size: var(--pd-notebook-control-font) !important;
+  letter-spacing: normal !important;
+  line-height: 1.2 !important;
+  white-space: normal !important;
+  text-align: start !important;
+  border-radius: 8px !important;
+}
+.pd-notebook .pd-body .pd-filterbar button:is(:hover, .on) {
+  background: var(--pd-notebook-active) !important;
+}
+.pd-notebook .pd-body .pd-filterbar button.on { font-weight: 650 !important; }
+.pd-notebook .pd-status-mark { margin-inline-end: .3em; }
+.pd-notebook .pd-filter-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--pd-muted);
+  font-size: calc(var(--pd-notebook-control-font) - 1px);
+}
+.pd-notebook .pd-body > main {
+  display: flex !important;
+  min-width: 0;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+.pd-notebook .pd-notebook-toolbar {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 12px 4px;
+  border-bottom: 1px solid var(--pd-line);
+}
+.pd-notebook .pd-notebook-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(84px, max(110px, calc(var(--pd-notebook-control-font) * 9))) auto;
+  gap: 6px;
+  align-items: center;
+  margin: 0 !important;
+}
+.pd-notebook .pd-notebook-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+.pd-notebook .pd-notebook-search-field i {
+  position: absolute;
+  inset-inline-start: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--pd-muted);
+  font-size: 14px;
+  pointer-events: none;
+}
+.pd-notebook #pd-search,
+.pd-notebook .pd-notebook-search > select {
+  box-sizing: border-box;
+  height: var(--pd-notebook-control-height) !important;
+  min-height: var(--pd-notebook-control-height) !important;
+  min-width: 0;
+  padding: 6px 9px !important;
+  margin: 0 !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 8px !important;
+  background: var(--pd-surface) !important;
+  font-size: var(--pd-notebook-control-font) !important;
+  line-height: 1.4 !important;
+}
+.pd-notebook #pd-search {
+  width: 100%;
+  padding-inline-start: 31px !important;
+}
+.pd-notebook .pd-notebook-search select,
+.pd-notebook .pd-card-actions .pd-status { appearance: auto !important; }
+.pd-notebook .pd-notebook-search > select { padding-inline: 10px !important; }
+.pd-notebook #pd-note-status-filter { display: none; }
+.pd-notebook .pd-notebook-menu-anchor { position: relative; min-width: 0; justify-self: end; }
+.pd-notebook #pd-notebook-menu-button {
+  border: 1px solid var(--pd-line) !important;
+  background: var(--pd-surface) !important;
+}
+.pd-notebook #pd-notebook-menu-button[aria-expanded="true"],
+.pd-notebook #pd-notebook-menu-button:hover {
+  background: var(--pd-notebook-active) !important;
+}
+.pd-notebook #pd-notebook-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 5px);
+  width: max(196px, calc(var(--pd-notebook-control-font) * 16));
+  max-width: calc(100vw - 50px);
+  max-width: calc(100cqw - 24px);
+  /* Keep the menu scrollable within the panel when the visual viewport shrinks. */
+  max-height: min(330px, 57vh);
+  max-height: min(330px, 57dvh, calc(100cqh - var(--pd-notebook-control-height) * 2 - 43px));
+  overflow: auto;
+  padding: 5px;
+  background: var(--pd-bg);
+  border: 1px solid var(--pd-line);
+  border-radius: 9px;
+  box-shadow: 0 5px 18px color-mix(in srgb, var(--pd-ink) 16%, transparent);
+}
+.pd-notebook .pd-notebook-menu-group {
+  display: grid;
+  gap: 1px;
+  padding: 3px;
+}
+.pd-notebook .pd-notebook-menu-group + .pd-notebook-menu-group {
+  margin-top: 3px;
+  padding-top: 7px;
+  border-top: 1px solid var(--pd-line);
+}
+.pd-notebook .pd-notebook-menu-group b {
+  padding: 2px 7px;
+  margin: 0 0 2px;
+  color: var(--pd-muted);
+  font-size: calc(var(--pd-notebook-control-font) - 2px);
+  font-weight: 550;
+  line-height: 1.2;
+}
+.pd-notebook .pd-notebook-menu-group button,
+.pd-notebook .pd-notebook-results button,
+.pd-notebook .pd-card-btn {
+  background: transparent !important;
+  border: 0 !important;
+  font-size: var(--pd-notebook-control-font) !important;
+  cursor: pointer;
+  border-radius: 6px !important;
+}
+.pd-notebook .pd-notebook-menu-group button {
+  min-height: var(--pd-notebook-control-height);
+  width: 100%;
+  margin: 0;
+  padding: 6px 7px;
+  border-radius: 5px !important;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: start;
+}
+.pd-notebook .pd-notebook-menu-group button:hover,
+.pd-notebook .pd-notebook-menu-group button:focus-visible,
+.pd-notebook .pd-notebook-results button:hover,
+.pd-notebook .pd-card-btn:hover {
+  background: var(--pd-notebook-active) !important;
+}
+.pd-notebook :is(input, select, button, summary):focus-visible {
+  outline: 2px solid var(--pd-notebook-accent) !important;
+  outline-offset: -2px !important;
+}
+.pd-notebook .pd-notebook-results {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  min-height: 20px;
+  padding: 0 1px;
+  color: var(--pd-muted);
+  font-size: calc(var(--pd-notebook-control-font) - 1px);
+}
+.pd-notebook .pd-notebook-results button {
+  min-height: 20px;
+  margin: 0;
+  padding: 1px 4px;
+  font-size: calc(var(--pd-notebook-control-font) - 1px) !important;
+  line-height: 1.35;
+}
+.pd-notebook #pd-list {
+  flex: 1;
+  min-height: 0 !important;
+  overflow: auto !important;
+  padding: 8px 12px 12px !important;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.pd-notebook #pd-notebook-pages:not([hidden]) {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border-top: 1px solid var(--pd-line);
+  color: var(--pd-muted);
+  font-size: var(--pd-notebook-control-font);
+  font-variant-numeric: tabular-nums;
+}
+.pd-notebook #pd-notebook-pages button {
+  min-width: var(--pd-notebook-control-height);
+  min-height: var(--pd-notebook-control-height);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pd-ink);
+}
+.pd-notebook #pd-notebook-pages button:enabled:hover { background: var(--pd-surface-hover); }
+.pd-notebook #pd-notebook-pages button:disabled { opacity: .4; }
+.pd-notebook .pd-note {
+  border-radius: 9px !important;
+  padding: 9px 11px !important;
+  margin-bottom: 6px !important;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 130px;
+}
+.pd-notebook .pd-note .pd-top { align-items: flex-start !important; }
+.pd-notebook .pd-note .pd-top b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: calc(var(--pd-user-font-size, 13px) + 1px) !important;
+  line-height: 1.35 !important;
+  letter-spacing: -.018em !important;
+}
+.pd-notebook .pd-note .pd-star {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 26px;
+  width: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  margin: 0;
+  padding: 0 !important;
+  font-size: 14px !important;
+}
+.pd-notebook .pd-note .pd-star i { color: var(--pd-notebook-accent); }
+.pd-notebook .pd-note .pd-star[aria-pressed="false"] .fa-solid {
+  color: transparent;
+  text-shadow: none;
+  -webkit-text-stroke: 1px var(--pd-notebook-accent);
+}
+.pd-notebook .pd-note .pd-meaning {
+  margin: 1px 0 5px !important;
+  color: var(--pd-ink) !important;
+  line-height: 1.48 !important;
+  overflow-wrap: anywhere;
+}
+.pd-notebook .pd-note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 7px;
+  color: var(--pd-muted);
+  font-size: calc(var(--pd-notebook-control-font) - 1px);
+  overflow-wrap: anywhere;
+}
+.pd-notebook .pd-note-meta :is(.pd-source, .pd-tags span) {
+  margin: 0 !important;
+  color: inherit !important;
+  font-size: inherit !important;
+  opacity: 1;
+}
+.pd-notebook .pd-note-meta .pd-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.pd-notebook .pd-note-meta .pd-tags span {
+  padding: 1px 5px !important;
+  border-radius: 5px !important;
+  background: transparent !important;
+}
+.pd-notebook .pd-note-disclosures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2px 14px;
+  margin-top: 4px;
+}
+.pd-notebook .pd-note-disclosures > details[open] {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.pd-notebook .pd-note :is(.pd-note-context, .pd-study-details) {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  font-size: calc(var(--pd-notebook-control-font) - 1px) !important;
+  overflow-wrap: anywhere;
+}
+.pd-notebook .pd-note summary {
+  color: var(--pd-muted) !important;
+  cursor: pointer;
+  padding: 3px 0;
+  min-height: 22px;
+  font-size: inherit !important;
+  line-height: 1.35 !important;
+}
+.pd-notebook .pd-note .pd-context {
+  margin: 8px 0 0 !important;
+  padding: 7px 9px !important;
+  border-inline-start: 2px solid var(--pd-notebook-accent) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--pd-muted) !important;
+  font-size: var(--pd-notebook-control-font) !important;
+  line-height: 1.65 !important;
+}
+.pd-notebook .pd-note .pd-context div { color: var(--pd-ink); margin-bottom: 3px; }
+.pd-notebook .pd-note .pd-context div,
+.pd-notebook .pd-note .pd-context span { white-space: pre-wrap; }
+.pd-notebook .pd-card-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 5px 0 0 !important;
+  padding-top: 4px;
+  border-top: 1px solid var(--pd-line);
+}
+.pd-notebook .pd-card-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 2px; }
+.pd-notebook .pd-card-tools button,
+.pd-notebook .pd-card-actions .pd-status {
+  min-height: max(26px, calc(var(--pd-notebook-control-font) + 10px)) !important;
+  font-size: calc(var(--pd-notebook-control-font) - 1px) !important;
+}
+.pd-notebook .pd-card-tools button { margin: 0; padding: 3px 6px !important; }
+.pd-notebook .pd-card-actions .pd-status {
+  height: auto !important;
+  max-width: 100% !important;
+  margin: 0;
+  padding: 4px 7px !important;
+  border: 1px solid var(--pd-line) !important;
+  border-radius: 8px !important;
+  background: var(--pd-surface) !important;
+  line-height: 1.35 !important;
+}
+@media (max-width: 604px) {
+  .pd-notebook { border-radius: 12px !important; }
+}
+@supports not (container-type: size) {
+  @media (max-width: 604px) {
+    .pd-notebook > .pd-body { grid-template-columns: minmax(0, 1fr) !important; }
+    .pd-notebook .pd-body .pd-filterbar { display: none !important; }
+    .pd-notebook .pd-notebook-toolbar { padding-inline: 10px; }
+    .pd-notebook .pd-notebook-search { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 5px; }
+    .pd-notebook .pd-notebook-search-field { grid-column: 1 / 3; grid-row: 1; }
+    .pd-notebook .pd-notebook-menu-anchor { grid-column: 3; grid-row: 1; }
+    .pd-notebook #pd-note-status-filter { display: block; grid-column: 1; grid-row: 2; }
+    .pd-notebook #pd-note-language-filter { grid-column: 2 / 4; grid-row: 2; }
+  }
+}
+/* The content box omits the panel's one-pixel border on each side. */
+@container (max-width: 578px) {
+  .pd-notebook > :is(.pd-head, .pd-body) { --pd-notebook-head-padding: 5px; }
+  .pd-notebook > .pd-head { padding-inline: 10px !important; }
+  .pd-notebook #pd-notebook-title { font-size: calc(var(--pd-user-font-size, 13px) + 2px) !important; }
+  .pd-notebook > .pd-body { grid-template-columns: minmax(0, 1fr) !important; }
+  .pd-notebook .pd-body .pd-filterbar { display: none !important; }
+  .pd-notebook .pd-notebook-toolbar { padding: 6px 8px 3px; gap: 4px; }
+  .pd-notebook .pd-notebook-search { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 5px; }
+  .pd-notebook .pd-notebook-search-field { grid-column: 1 / 3; grid-row: 1; }
+  .pd-notebook .pd-notebook-menu-anchor { grid-column: 3; grid-row: 1; }
+  .pd-notebook #pd-note-status-filter { display: block; grid-column: 1; grid-row: 2; }
+  .pd-notebook #pd-note-language-filter { grid-column: 2 / 4; grid-row: 2; }
+  .pd-notebook #pd-list { padding: 7px 8px 10px !important; }
+  .pd-notebook .pd-note { padding: 8px 9px !important; }
+  .pd-notebook .pd-note .pd-top b { font-size: calc(var(--pd-user-font-size, 13px) + 1px) !important; }
+  .pd-notebook .pd-card-tools button { padding: 2px 5px !important; }
+}
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 650px) {
+    .pd-notebook #pd-search {
+      padding-block: 4px !important;
+      font-size: max(16px, var(--pd-notebook-control-font)) !important;
+    }
+  }
+}
+
+/* Keep Phrase Desk fallback notices visible without modifying host toasts. */
+.pd-notebook ~ .pd-toast { z-index: 100101 !important; }
+
+/* Close controls use the same readable foreground as the panel, not muted text. */
+.pd-modal button.pd-x,
+.pd-popover button[data-close-pop] {
+    color: var(--pd-ink,var(--SmartThemeBodyColor,inherit)) !important;
+    opacity: 1 !important;
+    text-shadow: none !important;
+}
+.pd-modal button.pd-x:is(:hover,:focus-visible),
+.pd-popover button[data-close-pop]:is(:hover,:focus-visible) {
+    background: var(--pd-surface-hover) !important;
+}
+.pd-popover button[data-close-pop] i { color: inherit !important; }
