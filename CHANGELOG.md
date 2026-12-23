@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.66
+
+- Keep the Aa menu aligned with its button when theme zoom produces fractional menu heights.
+
 ## 1.6.65
 
 - Remove only legacy extension settings whose live and saved copies match exactly; leave differing or unverified values intact.

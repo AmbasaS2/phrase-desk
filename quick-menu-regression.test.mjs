@@ -94,18 +94,35 @@ test('real browser: Aa menu fits near anchor and dispatches existing functions o
     document.body.style.cssText='margin:0;min-height:100vh;transform:translateY(-28px)';
     openQuickMenu(aa);
    });
-   for(const size of [{width:390,height:844},{width:1280,height:800}]){
+   for(const size of [{width:320,height:700},{width:390,height:844},{width:1280,height:800},{width:1440,height:1080}]){
     await page.setViewportSize(size);
-    for(const zoom of [1,1.2]){
-     await page.evaluate(zoom=>{document.body.style.zoom=zoom;openQuickMenu(document.querySelector('#pd-study-open'))},zoom);
-     const geometry=await page.evaluate(()=>{
-      const a=document.querySelector('#pd-study-open').getBoundingClientRect(),m=document.querySelector('.pd-quick-menu').getBoundingClientRect();
-      return {gap:a.top-m.bottom,left:m.left,right:m.right,top:m.top,bottom:m.bottom,width:innerWidth,height:innerHeight};
-     });
+    for(const zoom of [1,1.2,1.25]){
+     const geometry=await page.evaluate(zoom=>{
+      // A transformed body contains the fixed composer. Keep its rendered
+      // dimensions within the viewport when zoom scales CSS viewport units.
+      document.body.style.zoom=zoom;
+      document.body.style.width=innerWidth/zoom+'px';
+      document.body.style.minHeight=innerHeight/zoom+'px';
+      const button=document.querySelector('#pd-study-open');
+      openQuickMenu(button);
+      const a=button.getBoundingClientRect(),m=document.querySelector('.pd-quick-menu').getBoundingClientRect();
+      return {anchor:a.toJSON(),gap:a.top-m.bottom,left:m.left,right:m.right,top:m.top,bottom:m.bottom,width:innerWidth,height:innerHeight};
+     },zoom);
+     const a=geometry.anchor;
+     assert.ok(a.left>=0&&a.top>=0&&a.right<=size.width&&a.bottom<=size.height,JSON.stringify(a));
      assert.ok(Math.abs(geometry.gap-6)<1.5,lang+' themed '+JSON.stringify(geometry));
      assert.ok(geometry.left>=7&&geometry.right<=geometry.width-7&&geometry.top>=7&&geometry.bottom<=geometry.height-7);
     }
    }
+   // If the composer itself is pushed off screen, the menu must stay usable.
+   const clipped=await page.evaluate(()=>{
+    Object.assign(document.body.style,{zoom:'1.2',width:'auto',minHeight:'100vh'});
+    const button=document.querySelector('#pd-study-open');
+    openQuickMenu(button);
+    const m=document.querySelector('.pd-quick-menu').getBoundingClientRect();
+    return button.getBoundingClientRect().top>innerHeight && m.left>=7 && m.right<=innerWidth-7 && m.top>=7 && m.bottom<=innerHeight-7;
+   });
+   assert.ok(clipped);
    await page.close();
   }
  }finally{await browser.close()}
@@ -139,17 +156,17 @@ test('rendered origin and scale preserve the Aa gap in themed composer layouts',
  const position=new Function('visibleViewportBox',placement+'\n'+extract('positionQuickMenu','noteContextKey')+'\nreturn positionQuickMenu;')(()=>v);
  for(const viewport of [{width:390,height:844,left:0,top:0},{width:1280,height:800,left:0,top:0},{width:240,height:200,left:30,top:100}]){
   Object.assign(v,viewport);
-  for(const scale of [1,1.2,0.9]){
+  for(const scale of [1,1.2,0.9]) for(const naturalHeight of [178,178.4]){
    for(const offset of [0,-28,35]){
     const style={};
     // Model the rendered box, including a transformed or zoomed containing block.
     const box={
      style:{setProperty:(k,val)=>style[k]=parseFloat(val)},
      get offsetWidth(){return style.width},
-     get offsetHeight(){return Math.min(178,style['max-height'])},
+     get offsetHeight(){return Math.round(Math.min(naturalHeight,style['max-height']))},
      getBoundingClientRect(){
       const left=offset+(style.left||0)*scale,top=offset+(style.top||0)*scale;
-      const width=this.offsetWidth*scale,height=this.offsetHeight*scale;
+      const width=this.offsetWidth*scale,height=Math.min(naturalHeight,style['max-height'])*scale;
       return {left,top,width,height,right:left+width,bottom:top+height};
      }
     };

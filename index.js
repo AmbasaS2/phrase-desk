@@ -204,7 +204,7 @@ function normalizeChatMaxTokens(value) {
 const CONTEXT_COUNT = 3;
 const REGISTER_LOOKBACK_COUNT = 12;
 const REGISTER_REFERENCE_LIMIT = 1200;
-const PD_VERSION = "1.6.65";
+const PD_VERSION = "1.6.66";
 typeof slothDebug !== "undefined" && slothDebug.setVersion?.(PD_VERSION);
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
@@ -9575,7 +9575,10 @@ function positionQuickMenu(menu, anchor) {
   set('max-height', availableHeight);
   let bounds = menu.getBoundingClientRect();
   const sx = bounds.width / menu.offsetWidth || 1;
-  const sy = bounds.height / menu.offsetHeight || 1;
+  // offsetHeight rounds fractional button heights. Use the fixed width's
+  // scale when it explains that rounding, but preserve nonuniform transforms.
+  const height = menu.offsetHeight;
+  const sy = Math.abs(bounds.height / sx - height) <= 0.5 ? sx : (bounds.height / height || 1);
   if (Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01) {
     set('width', Math.max(0, Math.min(190, (viewport.width - 16) / sx)));
     set('max-height', availableHeight / sy);
