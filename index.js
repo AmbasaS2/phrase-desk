@@ -1,5 +1,5 @@
 import { slothDebug, mountSlothDebugPanel, copySlothDebugText } from './slothDebug.mjs';
-import { createPhraseDeskEditBridge } from './pd-chat-kit-bridge.js';
+import { createPhraseDeskEditBridge, applyManualDisplayEdit } from './pd-chat-kit-bridge.js';
 import * as stI18n from '../../../../scripts/i18n.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../scripts/popup.js';
 import {
@@ -6383,6 +6383,12 @@ function canonicalRecordForState(state = null, preferredKey = '') {
   return null;
 }
 function pickCachedMessageTranslation(state, preferredKey = '') {
+  const picked = pickBaseMessageTranslation(state, preferredKey);
+  if (!picked.text || !state?.manualDisplayEdits?.[picked.key]) return picked;
+  const base = displayTranslationText(picked.text, picked.key);
+  return { ...picked, text:applyManualDisplayEdit(state, picked.key, base, hash) };
+}
+function pickBaseMessageTranslation(state, preferredKey = '') {
   const translations = state?.translations && typeof state.translations === 'object' ? state.translations : {};
   preferredKey = preferredKey || translationCacheKey(settings.chatMode || 'full');
   const hadCanonical = !!canonicalForLanguage(state, preferredKey);
@@ -8890,6 +8896,11 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   // single structured record is persisted; every visible layout is rendered on demand.
   state.translations = state.translations || {};
   root.translations = { ...phraseStoreTranslations(root) };
+  if (state.manualDisplayEdits) {
+    const edits = Object.fromEntries(Object.entries(state.manualDisplayEdits).filter(([key]) => cacheLanguageKey(key) !== cacheLanguageKey(renderedKey)));
+    if (Object.keys(edits).length) state.manualDisplayEdits = edits;
+    else delete state.manualDisplayEdits;
+  }
   rememberCanonicalLanguage(state, canonicalRecord);
   state.activeMode = renderedKey;
   state.showing = true;
@@ -12351,6 +12362,9 @@ async function boot(){
     validate:canonicalRecordValid, plan:createCanonicalTranslationPlan,
     hash, render:renderCanonicalRange, clone:clonePhraseStore,
     remember:rememberCanonicalLanguage, pick:pickCachedMessageTranslation,
+    pickBase:pickBaseMessageTranslation, display:displayTranslationText,
+    ownsDisplay:pdOwnsDisplay, normalizeSource:source=>messageSourceText(source, null),
+    targetOnly:key=>canonicalDisplaySpecFromKey(key).kind==='ko',
     compact:compactPhraseStore, apply:applyCommittedTranslationToMessage,
     busy:() => messageBusy || chatTranslateBusy,
   });

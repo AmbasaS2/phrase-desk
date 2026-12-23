@@ -3,8 +3,95 @@
  * No event handlers, no polling, no API calls, and no dependency on Chat Kit.
  * Planning and validation are delegated to Phrase Desk's own canonical implementation.
  */
+// Manual display corrections belong to the source variant and exact view.
+export function applyManualDisplayEdit(state, mode, base, hash) {
+    const patch=state?.manualDisplayEdits?.[mode];
+    if(!patch||patch.baseHash!==hash(base)||patch.baseLength!==base.length||
+        !Number.isSafeInteger(patch.start)||!Number.isSafeInteger(patch.end)||
+        patch.start<0||patch.end<patch.start||patch.end>base.length||typeof patch.replacement!=='string')return base;
+    return base.slice(0,patch.start)+patch.replacement+base.slice(patch.end);
+}
+function displayDifference(base,next,hash){
+    if(base===next)return null;
+    let start=0,end=base.length,tail=next.length;
+    while(start<end&&start<tail&&base[start]===next[start])start++;
+    while(end>start&&tail>start&&base[end-1]===next[tail-1]){end--;tail--;}
+    return {baseHash:hash(base),baseLength:base.length,start,end,replacement:next.slice(start,tail)};
+}
 export function createPhraseDeskEditBridge(ops) {
     return Object.freeze({
+        displayEditInfo({message,source}){
+            const root=message?.extra?.phraseDesk,original=ops.original(message);
+            const state=root?.variants?.[ops.hash(original)]||root?.variants?.[root.activeKey]||root;
+            const mode=state?.activeMode||root?.activeMode;
+            if(!mode||!ops.ownsDisplay?.(message?.extra)||ops.normalizeSource(source)!==original||state.original!==original)return null;
+            const patch=state.manualDisplayEdits?.[mode],picked=ops.pickBase(state,mode);
+            if(!patch||!picked?.text)return null;
+            const base=ops.display(picked.text,mode);
+            if(applyManualDisplayEdit(state,mode,base,ops.hash)!==message.extra.display_text||base===message.extra.display_text)return null;
+            return {base,patch:{...patch}};
+        },
+        prepareDisplay({message,source,display,nextDisplay}) {
+            if(ops.busy?.()||typeof source!=='string'||typeof display!=='string'||
+                typeof nextDisplay!=='string'||!nextDisplay.trim()||!ops.ownsDisplay?.(message?.extra))return null;
+            const root=message.extra.phraseDesk,original=ops.original(message);
+            const key=ops.hash(original),state=root?.variants?.[key]||root?.variants?.[root.activeKey]||root;
+            const mode=state?.activeMode||root?.activeMode;
+            if(!root||!mode||!original||ops.normalizeSource(source)!==original||state.original!==original||
+                message.extra.display_text!==display)return null;
+            const picked=ops.pick(state,mode),basePicked=ops.pickBase(state,mode);
+            if(!picked?.text||!basePicked?.text||ops.display(picked.text,mode)!==display||
+                ops.display(nextDisplay,mode)!==nextDisplay)return null;
+            const base=ops.display(basePicked.text,mode);
+            const cloned=ops.clone(root),existing=cloned.variants?.[key]||cloned.variants?.[root.activeKey];
+            let next=existing?{...existing}:{
+                original,originalHash:key,translations:{...state.translations},canonical:state.canonical,
+                canonicals:{...state.canonicals},activeMode:mode,showing:true,source:state.source||'',
+                manualDisplayEdits:state.manualDisplayEdits,
+            };
+            const edits={...next.manualDisplayEdits};
+            delete edits[mode];
+            if(Object.keys(edits).length)next.manualDisplayEdits=edits;else delete next.manualDisplayEdits;
+            // Flat target-only caches have no alignment to preserve. Replace the
+            // actual translation directly when the native projection verifies it.
+            let direct=null;
+            if(basePicked.legacy){
+                direct={...next,translations:{...next.translations,[mode]:nextDisplay}};
+            }else if(ops.targetOnly?.(mode)&&!Object.keys(edits).length){
+                const record=ops.record(state,mode);
+                if(record&&!record.complete&&!record.partial&&!(record.units||[]).length){
+                    const revised={...record,plainKorean:nextDisplay};
+                    if(ops.validate(revised,original)){
+                        direct={...next,canonical:next.canonical,canonicals:{...next.canonicals}};
+                        ops.remember(direct,revised);
+                    }
+                }
+            }
+            if(direct&&ops.display(ops.pick(direct,mode)?.text,mode)===nextDisplay)next=direct;
+            else{
+                // A mixed/partially aligned projection retains its verified native
+                // record; store only the current changed range in that same variant.
+                const patch=displayDifference(base,nextDisplay,ops.hash);
+                if(patch)edits[mode]=patch;
+                if(Object.keys(edits).length)next.manualDisplayEdits=edits;else delete next.manualDisplayEdits;
+            }
+            Object.assign(next,{original,originalHash:key,activeMode:mode,showing:true,updatedAt:Date.now(),
+                revision:(Number(state.revision)||0)+1,version:(Number(state.version)||0)+1});
+            cloned.variants??={};cloned.variants[key]=next;
+            Object.assign(cloned,{activeKey:key,original,originalHash:key,activeMode:mode,showing:true,
+                translations:{...next.translations},updatedAt:next.updatedAt,revision:next.revision});
+            delete cloned.manualDisplayEdits;
+            if(ops.display(ops.pick(next,mode)?.text,mode)!==nextDisplay)return null;
+            const swipe=message.swipe_id,revision=state.revision;
+            let committed=false;
+            return Object.freeze({commit(){
+                if(committed||ops.busy?.()||message.swipe_id!==swipe||message.extra?.phraseDesk!==root||
+                    state.revision!==revision||ops.original(message)!==original||message.extra.display_text!==display)
+                    throw new Error('Stale manual display edit');
+                ops.apply(message,ops.compact(cloned),original);
+                committed=true;
+            }});
+        },
         prepare({message,source,nextSource,unitIndex,translation}) {
             if(ops.busy?.())return null;
             const root=message?.extra?.phraseDesk;
@@ -12,7 +99,7 @@ export function createPhraseDeskEditBridge(ops) {
             const mode=state?.activeMode||root?.activeMode;
             if(!root||!state||!mode||!Number.isSafeInteger(unitIndex)||
                 typeof source!=='string'||typeof nextSource!=='string'||typeof translation!=='string'||!translation.trim())return null;
-            if(ops.original(message)!==source)return null;
+            if(ops.original(message)!==source||state.manualDisplayEdits?.[mode])return null;
             const record=ops.record(state,mode);
             if(!record?.complete||record.partial||record.source!==source||!ops.validate(record,source))return null;
             const oldUnit=record.units?.[unitIndex];
