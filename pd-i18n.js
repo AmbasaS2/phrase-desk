@@ -38,8 +38,9 @@ export async function initPdI18n(native = {}) {
       return {};
     }
   };
-  const base = locale.split(/[-_]/)[0];
-  const selected = ['ko','ja','fr','es'].includes(base) ? base : 'en';
+  const normalized = locale.replaceAll('_','-');
+  const base = normalized.split('-')[0];
+  const selected = base === 'zh' ? (/^zh-(?:hant|tw|hk|mo)(?:-|$)/.test(normalized) ? 'zh-tw' : 'zh-cn') : ['ko','ja','fr','es'].includes(base) ? base : 'en';
   english = await read('en');
   strings = selected === 'en' ? english : await read(selected);
   try { native.addLocaleData?.(locale, { ...english, ...strings }); } catch {}

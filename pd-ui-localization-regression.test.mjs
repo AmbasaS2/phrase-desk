@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pdTranslationKey, pdT, pdUi, initPdI18n, getUiLocale } from './pd-i18n.js';
 
 const source = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
-const locales = ['en','ko','ja','fr','es'];
+const locales = ['en','ko','ja','fr','es','zh-cn','zh-tw'];
 const catalogs = Object.fromEntries(locales.map(lang => [lang, JSON.parse(readFileSync(new URL('./i18n/'+lang+'.json', import.meta.url),'utf8'))]));
 const placeholders = value => [...value.matchAll(/\$\{\d+\}/g)].map(match => match[0]).sort();
 const structure = value => [...value.matchAll(/<[^>]+>/g)].map(match => match[0].replace(/placeholder="[^"]*"/g,'placeholder=""'));
@@ -59,7 +59,7 @@ test('SillyTavern locale selects localized messages and current settings HTML wi
       const name = String(url).match(/\/i18n\/([^/]+)\.json$/)?.[1];
       return {ok: !!catalogs[name], json: async()=>catalogs[name]};
     };
-    for (const [host,lang] of [['en','en'],['ko-kr','ko'],['ko_KR','ko'],['ja-jp','ja'],['fr-ca','fr'],['es-mx','es'],['de-de','en']]) {
+    for (const [host,lang] of [['en','en'],['ko-kr','ko'],['ko_KR','ko'],['ja-jp','ja'],['fr-ca','fr'],['es-mx','es'],['zh-Hans-CN','zh-cn'],['zh-Hant-HK','zh-tw'],['de-de','en']]) {
       let nativeLocale;
       await initPdI18n({getCurrentLocale:()=>host,addLocaleData:code=>{nativeLocale=code;}});
       assert.equal(getUiLocale(),host.toLowerCase());
