@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.67
+
+- Add an optional local, validated manual translation edit interface for Chat Kit. The existing selection menu, translation flow and cache format are unchanged.
+
 ## 1.6.66
 
 - Keep the Aa menu aligned with its button when theme zoom produces fractional menu heights.

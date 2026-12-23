@@ -1,4 +1,5 @@
 import { slothDebug, mountSlothDebugPanel, copySlothDebugText } from './slothDebug.mjs';
+import { createPhraseDeskEditBridge } from './pd-chat-kit-bridge.js';
 import * as stI18n from '../../../../scripts/i18n.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../scripts/popup.js';
 import {
@@ -204,7 +205,7 @@ function normalizeChatMaxTokens(value) {
 const CONTEXT_COUNT = 3;
 const REGISTER_LOOKBACK_COUNT = 12;
 const REGISTER_REFERENCE_LIMIT = 1200;
-const PD_VERSION = "1.6.66";
+const PD_VERSION = "1.6.67";
 typeof slothDebug !== "undefined" && slothDebug.setVersion?.(PD_VERSION);
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
@@ -12337,6 +12338,16 @@ async function boot(){
     return;
   }
   pdGlobalState.booted = true;
+  // Optional local integration. No listeners or background work.
+  globalThis[Symbol.for('phrase-desk.chat-kit.v1')] = createPhraseDeskEditBridge({
+    original:pdCurrentRawMessageSource, record:canonicalRecordForState,
+    validate:canonicalRecordValid, plan:createCanonicalTranslationPlan,
+    hash, render:renderCanonicalRange, clone:clonePhraseStore,
+    remember:rememberCanonicalLanguage, pick:pickCachedMessageTranslation,
+    compact:compactPhraseStore, apply:applyCommittedTranslationToMessage,
+    busy:() => messageBusy || chatTranslateBusy,
+  });
+
   pdGlobalState.bootedAt = Date.now();
   pdGlobalState.version = PD_VERSION;
   learningMode = 'idle';
