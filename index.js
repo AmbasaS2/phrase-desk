@@ -331,6 +331,9 @@ let learningCommittedSequence = 0;
 let learningStorageWarningShown = false;
 let learningImportBusy = false;
 let selectionPayload = null;
+let pdSelectionTimer = null;
+let pdSelectionRange = null;
+let pdDismissedRange = null;
 let lastQuickAnchor = null;
 let messageBusy = false;
 let messageTranslationController = null;
@@ -9404,12 +9407,72 @@ function selectionBubblePosition(viewport, chat, composer, selectionRects) {
   if (above >= minY) return { left:x, top:Math.min(maxY, above) };
   return { left:x, top:clamp(last.top - gap - height, minY, maxY) };
 }
+// Publish both placement and dismissal synchronously, without a second timer.
+function pdNotifySelection(button, state) {
+  try {
+    const companion = globalThis[Symbol.for('chat-kit.selection-ready.v1')];
+    if (state !== 'dismiss' || companion?.supportsLifecycle) companion?.(button, state);
+  } catch {}
+}
+function pdDismissSelection(suppress = true) {
+  if (pdSelectionTimer === null && !pdSelectionRange && !selectionPayload) return;
+  // A selectionchange already queued by the browser must not resurrect the
+  // just-dismissed controls. A new range or physical selection end can reopen.
+  pdDismissedRange = suppress ? pdLiveSelectionRange()?.cloneRange() || null : null;
+  clearTimeout(pdSelectionTimer);
+  pdSelectionTimer = null;
+  pdSelectionRange = null;
+  selectionPayload = null;
+  $('.pd-selection-bubble').remove();
+  pdNotifySelection(null, 'dismiss');
+}
+function pdLiveSelectionRange() {
+  const selection = window.getSelection?.();
+  const anchor = selection?.anchorNode;
+  const element = anchor?.nodeType === 1 ? anchor : anchor?.parentElement;
+  if (!selection?.rangeCount || selection.isCollapsed || !element?.closest('#chat, #chat_container')) return null;
+  if (document.querySelector('.pd-menu,.pd-modal-backdrop,.pd-dialog,.ck-popup')) return null;
+  return selection.getRangeAt(0);
+}
+function pdSameSelectionRange(a, b) {
+  return !!a && !!b && a.startContainer === b.startContainer && a.endContainer === b.endContainer
+    && a.startOffset === b.startOffset && a.endOffset === b.endOffset;
+}
+function scheduleSelectionBubble(event) {
+  const range = pdLiveSelectionRange();
+  if (!range) { pdDismissedRange = null; pdDismissSelection(false); return; }
+  if (pdSameSelectionRange(pdDismissedRange, range) && !['mouseup','touchend'].includes(event?.type)) return;
+  pdDismissedRange = null;
+  if (pdSameSelectionRange(pdSelectionRange, range)) return;
+  // A changed range cannot keep an old action or leave one control behind.
+  if (pdSelectionRange) pdDismissSelection(false);
+  clearTimeout(pdSelectionTimer);
+  pdSelectionTimer = setTimeout(() => {
+    pdSelectionTimer = null;
+    const live = pdLiveSelectionRange();
+    if (!live) { pdDismissSelection(); return; }
+    pdSelectionRange = live.cloneRange();
+    try {
+      const payload = getSelectionPayload();
+      // A single-character or longer selection can still support the companion
+      // even when it does not qualify for phrase actions.
+      if (!payload) { pdNotifySelection(null, 'ready'); return; }
+      selectionPayload = payload;
+      const button = showSelectionBubble(payload);
+      if (!button) { pdDismissSelection(); return; }
+      pdNotifySelection(button, 'ready');
+    } catch (error) {
+      pdDismissSelection();
+      console.warn('[Phrase Desk] selection action unavailable', error);
+    }
+  }, 320);
+}
 function showSelectionBubble(payload) {
   const r = selectionRect(true);
   const chat = payload?.mes?.closest('#chat') || payload?.mes?.closest('#chat_container');
   const composer = document.getElementById('send_form_container') || document.getElementById('form_sheld') || document.getElementById('send_form');
   const pos = r && selectionBubblePosition(visibleViewportBox(), chat?.getBoundingClientRect(), composer?.getBoundingClientRect(), r);
-  if (!pos) { $('.pd-selection-bubble').remove(); return; }
+  if (!pos) return null;
   let b = $('.pd-selection-bubble').first();
   if (!b.length) {
     b = $('<button class="pd-selection-bubble" type="button">Aa</button>')
@@ -10049,7 +10112,8 @@ function showModal(inner, options = {}) {
 
 function closePhraseDesk() {
   notebookOpenRequest++;
-  $('.pd-popover,.pd-menu,.pd-selection-bubble').remove();
+  pdDismissSelection();
+  $('.pd-popover,.pd-menu').remove();
   if (pdPopoverViewportTarget) {
     pdPopoverViewportTarget.removeEventListener('resize', placePhraseDeskPopover);
     pdPopoverViewportTarget = null;
@@ -11930,6 +11994,7 @@ function setupMessageRenderHooks() {
           return;
         }
         if (key === 'CHAT_CHANGED') {
+          pdDismissSelection();
           setupInputButtonsOnce();
           pdCancelDelayedChatWork();
           if (document.querySelector('.pd-notebook[data-pd-learning-state="loading"]')) closePhraseDesk();
@@ -12256,7 +12321,9 @@ function setupDelegates(){
     }
   });
 
-  $(document).off('pointerdown.phraseDeskInputRetranslate').on('pointerdown.phraseDeskInputRetranslate', '#pd-input-translate,#pd-study-open', function(e){
+  $(document).off('pointerdown.phraseDeskInputRetranslate').on('pointerdown.phraseDeskInputRetranslate', '#pd-input-translate,#pd-study-open,.pd-selection-bubble', function(e){
+    // Preserve the range until the click consumes the saved action.
+    if (this.classList.contains('pd-selection-bubble')) { if (e.button === 0) e.preventDefault(); return; }
     const pointerType = e.originalEvent?.pointerType || e.pointerType;
     // Older browsers can deliver contextmenu as a MouseEvent without pointerType.
     // Reset the hold guard for each new physical right-click in that case too.
@@ -12325,34 +12392,12 @@ function setupDelegates(){
     translateMessageFromButton(e, true);
   });
 
-  globalThis[Symbol.for('phrase-desk.selection-sync.v1')] = true;
-  let selectionTimer = null;
-  const scheduleSelectionBubble = () => {
-    const selection = window.getSelection?.();
-    const anchor = selection?.anchorNode;
-    const element = anchor?.nodeType === 1 ? anchor : anchor?.parentElement;
-    const inChat = !selection?.isCollapsed && element?.closest('#chat, #chat_container');
-    if (!inChat && !document.querySelector('.pd-selection-bubble') && selectionTimer === null) return;
-    clearTimeout(selectionTimer);
-    selectionTimer = setTimeout(() => {
-      selectionTimer = null;
-      // Optional synchronous companion placement. A missing or failed companion never
-      // changes Phrase Desk's own selection action or adds background work.
-      const companion = button => {
-        try { globalThis[Symbol.for('chat-kit.selection-ready.v1')]?.(button || null); } catch {}
-      };
-      if ($('.pd-menu,.pd-modal-backdrop,.pd-dialog').length) { $('.pd-selection-bubble').remove(); companion(null); return; }
-      const p = getSelectionPayload();
-      if (!p) { $('.pd-selection-bubble').remove(); companion(null); return; }
-      selectionPayload = p;
-      companion(showSelectionBubble(p));
-    }, 320);
-  };
+  globalThis[Symbol.for('phrase-desk.selection-sync.v1')] = { dismiss:pdDismissSelection };
   document.removeEventListener('selectionchange', window.__pdSelectionChangeHandler || (()=>{}));
   window.__pdSelectionChangeHandler = scheduleSelectionBubble;
   document.addEventListener('selectionchange', window.__pdSelectionChangeHandler);
   $(document).off('mouseup.phraseDesk touchend.phraseDesk').on('mouseup.phraseDesk touchend.phraseDesk', '#chat, #chat_container', scheduleSelectionBubble);
-  $(document).off('click.phraseDeskBubble').on('click.phraseDeskBubble', '.pd-selection-bubble', function(e){ e.preventDefault(); e.stopPropagation(); const p=$(this).data('payload')||selectionPayload; if(p) openSelectionActionMenu(this,p); $(this).remove(); });
+  $(document).off('click.phraseDeskBubble').on('click.phraseDeskBubble', '.pd-selection-bubble', function(e){ e.preventDefault(); e.stopPropagation(); const p=$(this).data('payload')||selectionPayload; if(p) openSelectionActionMenu(this,p); pdDismissSelection(); });
   $(document).off('keydown.phraseDesk').on('keydown.phraseDesk', function(e){
     if (e.key !== 'Escape') return;
     if (setNotebookMenu(false, true)) e.preventDefault();
