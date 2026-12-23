@@ -205,7 +205,7 @@ function normalizeChatMaxTokens(value) {
 const CONTEXT_COUNT = 3;
 const REGISTER_LOOKBACK_COUNT = 12;
 const REGISTER_REFERENCE_LIMIT = 1200;
-const PD_VERSION = "1.6.67";
+const PD_VERSION = "1.6.68";
 typeof slothDebug !== "undefined" && slothDebug.setVersion?.(PD_VERSION);
 const CHAT_TRANSLATION_QUALITY_LIMITS = Object.freeze({
   partialCoverageMin:0.75,
@@ -9396,6 +9396,7 @@ function showSelectionBubble(payload) {
       .attr('aria-label', pdT('표현 작업')).appendTo('body');
   }
   b.css(pos).data('payload', payload);
+  return b[0];
 }
 function selectionActionMenuPosition(viewport, rect, width, height) {
   const margin = 8, gap = 6;
@@ -12304,6 +12305,7 @@ function setupDelegates(){
     translateMessageFromButton(e, true);
   });
 
+  globalThis[Symbol.for('phrase-desk.selection-sync.v1')] = true;
   let selectionTimer = null;
   const scheduleSelectionBubble = () => {
     const selection = window.getSelection?.();
@@ -12314,11 +12316,16 @@ function setupDelegates(){
     clearTimeout(selectionTimer);
     selectionTimer = setTimeout(() => {
       selectionTimer = null;
-      if ($('.pd-menu,.pd-modal-backdrop,.pd-dialog').length) { $('.pd-selection-bubble').remove(); return; }
+      // Optional synchronous companion placement. A missing or failed companion never
+      // changes Phrase Desk's own selection action or adds background work.
+      const companion = button => {
+        try { globalThis[Symbol.for('chat-kit.selection-ready.v1')]?.(button || null); } catch {}
+      };
+      if ($('.pd-menu,.pd-modal-backdrop,.pd-dialog').length) { $('.pd-selection-bubble').remove(); companion(null); return; }
       const p = getSelectionPayload();
-      if (!p) { $('.pd-selection-bubble').remove(); return; }
+      if (!p) { $('.pd-selection-bubble').remove(); companion(null); return; }
       selectionPayload = p;
-      showSelectionBubble(p);
+      companion(showSelectionBubble(p));
     }, 320);
   };
   document.removeEventListener('selectionchange', window.__pdSelectionChangeHandler || (()=>{}));

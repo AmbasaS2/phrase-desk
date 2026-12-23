@@ -1,5 +1,9 @@
 # Phrase Desk changelog
 
+## 1.6.68
+
+- Render optional selection companions synchronously after the Phrase Desk selection button, without polling or changing its actions.
+
 ## 1.6.67
 
 - Add an optional local, validated manual translation edit interface for Chat Kit. The existing selection menu, translation flow and cache format are unchanged.
