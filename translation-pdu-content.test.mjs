@@ -104,3 +104,33 @@ test('existing Korean and other source languages do not alter gap handling for a
   const ko=cannedCanonical(api,'“괜찮아.” No cierres la puerta. {{설정}}',['괜찮아.','문을 닫지 마.']);
   assert.equal(parse(ko.output.replace('{{설정}}',' {{설정}} '),ko.plan).complete,true);
 });
+
+test('ambiguous quotation layout keeps verifiable source units without inventing quote pairs',()=>{
+  for(const source of [
+    'The rain stopped. "Let us go, she said.',
+    'The rain stopped. "Let us go," she said. He was 6" tall.',
+    'The rain stopped. He called it “a "small" problem”.'
+  ]){
+    const plan=api.createCanonicalTranslationPlan(source);
+    assert.ok(plan.supported,source);
+    assert.ok(plan.items.length>=2,source);
+    assert.equal(plan.items.every(u=>source.slice(u.start,u.end)===u.sourceText),true);
+    const strips=plan.items.reduce((out,u)=>out.replace(u.openMarker,'').replace(u.closeMarker,''),plan.promptSource);
+    assert.equal(strips,source);
+    const quoteGroups=plan.groups.quote;
+    assert.equal(quoteGroups.every((q,i)=>i===0||quoteGroups[i-1].end<=q.start),true);
+    const result=api.parseCanonicalTranslationResult(plan.promptSource,plan,'profile');
+    assert.ok(result.complete);
+    assert.ok(api.canonicalRecordValid(result,source,'profile'));
+    assert.equal(api.renderCanonicalRange(result),source);
+  }
+  assert.equal(api.createCanonicalTranslationPlan('The rain stopped. {"weather":"clear"}').supported,false);
+});
+test('long marker casing recovery retains only verified source IDs',()=>{
+  const {plan,output}=cannedCanonical(api,'The door opened. The room was quiet.',['문이 열렸다.','방이 조용했다.']);
+  const raw=output.replace(/\[\[\/?PDU-[A-Z]+-\d{4}\]\]/g,token=>token.toLowerCase());
+  const record=parse(raw,plan);
+  assert.equal(record.complete,true);
+  assert.ok(api.canonicalRecordValid(record,plan.source,'profile'));
+  assert.equal(record.plainKorean,'문이 열렸다. 방이 조용했다.');
+});

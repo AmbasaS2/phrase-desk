@@ -47,7 +47,7 @@ test('exact complete missing-u close repair only when every marker agrees',()=>{
 
 test('unrecognized closed wire markers are never guessed and fallback preserves readable prose',()=>{
   const {api,plan,wire}=fixture();
-  for(const bad of ['[u999]','[ U 2 ]','[/2]','[/u999]']){
+  for(const bad of ['[u999]','[/2]','[/u999]']){
     const raw='[u1]안녕하세요.[/u1]\n\n'+bad+'좋은 아침입니다.[/u2]';
     const record=api.parseCanonicalTranslationResult(wire.decode(raw),plan,'profile');
     assert.equal(record.complete,false,bad);
@@ -93,4 +93,15 @@ test('only existing single-request chat AI path is changed; no extra request or 
   assert.match(single,/wire \? wire\.decode\(received\) : received/);
   assert.match(src,/const aiChunks = splitCanonicalAIInput\(canonicalPlan, settings.chatMaxTokens\)/);
   assert.equal((src.match(/compactCanonicalWire\(/g)||[]).length,2);
+});
+test('case and spacing differences repair only an exact complete compact marker sequence',()=>{
+  const {api,plan,wire}=fixture();
+  const raw='[U 1]안녕하세요.[/ U 1 ]\n\n[ U 2 ]좋은 아침입니다.[/u 2]';
+  const record=api.parseCanonicalTranslationResult(wire.decode(raw),plan,'profile');
+  assert.equal(record.complete,true);
+  assert.equal(record.recoveredUnits,plan.items.length);
+  for(const bad of [raw.replace('[ U 2 ]','[ U 9 ]'),raw+'[u2]',raw.replace('[/u 2]','')]){
+    const partial=api.parseCanonicalTranslationResult(wire.decode(bad),plan,'profile');
+    assert.equal(partial.complete,false);
+  }
 });

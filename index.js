@@ -2795,18 +2795,26 @@ function createCanonicalTranslationPlan(value = '', protectInfoFields = 2, prote
   const structured = protectInfoFields ? canonicalStructuredInfoFields(source, htmlStructure, protectInfoFields === 2) : { blocks:[], ranges:[] };
   const infoRanges = canonicalInfoRanges(source, structured.blocks);
   const dialoguePlan = createDialogueAssemblyPlan(source);
-  if (!dialoguePlan.supported) {
-    return { source, promptSource:source, family, items:[], groups:{}, infoRanges, infoFieldProtection:protectInfoFields, infoFieldRanges:structured.ranges, supported:false };
-  }
-
   const quoteMask = dialogueAssemblyProtectedMask(source);
+  // An ambiguous quotation layout does not prevent numbered prose alignment.
+  // Keep the stricter fallback for unprotected executable JSON structure.
+  if (!dialoguePlan.supported && hasUnprotectedJsonQuoteStructure(source, quoteMask)) {
+    return { source, promptSource:source, family, items:[], groups:{}, infoRanges, infoFieldProtection:protectInfoFields, infoFieldRanges:structured.ranges, supported:false, unsupportedReason:'unprotected-json' };
+  }
   for (const range of infoRanges) {
     for (let index = range.start; index < range.end; index++) quoteMask[index] = 1;
   }
-  const quotes = collectQuotationSpans(source, quoteMask)
+  const quoteCandidates = collectQuotationSpans(source, quoteMask)
     .filter(span => span && span.end > span.start)
-    .sort((a, b) => a.start - b.start || a.end - b.end)
-    .map((span, id) => ({
+    .sort((a, b) => a.start - b.start || (dialoguePlan.supported ? a.end - b.end : b.end - a.end));
+  // Preserve the established plan for already-supported sources. In an
+  // ambiguous layout use only complete, non-overlapping outer quote spans.
+  const outerQuotes = [];
+  for (const span of quoteCandidates) {
+    if (!dialoguePlan.supported && outerQuotes.length && span.start < outerQuotes.at(-1).end) continue;
+    outerQuotes.push(span);
+  }
+  const quotes = outerQuotes.map((span, id) => ({
       id,
       start:span.start,
       end:span.end,
@@ -2936,7 +2944,7 @@ function canonicalResponseMarkerTokens(value = '', plan = null) {
   const spacedFamily = Array.from(family)
     .map(char => char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
     .join('[ \\t]*');
-  const pattern = new RegExp(`(\\[(?:[ \\t]*\\[)?)[ \\t]*(\\/?)[ \\t]*${spacedFamily}[ \\t]*-[ \\t]*(\\d[ \\t]*\\d[ \\t]*\\d[ \\t]*\\d)[ \\t]*(\\](?:[ \\t]*\\])?)`, 'g');
+  const pattern = new RegExp(`(\\[(?:[ \\t]*\\[)?)[ \\t]*(\\/?)[ \\t]*${spacedFamily}[ \\t]*-[ \\t]*(\\d[ \\t]*\\d[ \\t]*\\d[ \\t]*\\d)[ \\t]*(\\](?:[ \\t]*\\])?)`, 'gi');
   const out = [];
   let match;
   while ((match = pattern.exec(text))) {
@@ -6495,18 +6503,18 @@ function compactCanonicalWire(plan = null, fullPrompt = '') {
   const prompt = prefix.slice(0, at) + replacement + prefix.slice(at + anchor.length) + '\n' + sourceText + '\n</source_text>';
   if (prompt.length >= fullPrompt.length) return null;
 
-  const normalizeClose = token => token.replace(/^\[\/(\d+)\]$/, '[/u$1]');
+  const normalizeWireToken = token => token.replace(/[ \t]/g, '').toLowerCase().replace(/^\[\/(\d+)\]$/, '[/u$1]');
   const decode = value => {
     const raw = String(value || '');
     const tokens = raw.match(reserved) || [];
     const exactSequence = tokens.length === expected.length
-      && tokens.every((token, index) => normalizeClose(token) === expected[index]);
-    // A missing u is repairable only if all marker identities and positions
-    // agree with the request. Otherwise preserve error evidence for the
-    // existing salvage parser, never assign prose to a guessed source unit.
+      && tokens.every((token, index) => normalizeWireToken(token) === expected[index]);
+    // Case, spacing and a missing closing u are repairable only when all
+    // marker identities and positions agree with the request. Otherwise keep
+    // ambiguity for the existing salvage parser; never guess a unit ID.
     // Unknown or malformed bracketed wire markers become an invalid canonical
     // ID (0000 is never assigned); the existing fallback removes the artifact.
-    return raw.replace(reserved, token => reverse.get(exactSequence ? normalizeClose(token) : token)
+    return raw.replace(reserved, token => reverse.get(exactSequence ? normalizeWireToken(token) : token)
       ?? '[[' + (token.includes('/') ? '/' : '') + plan.family + '-0000]]');
   };
   return { prompt, sourceText, decode };
@@ -8834,6 +8842,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
         canonicalFallbackUsed = true;
         logDebug({
           type:'canonical-assembly-fallback',
+          reason:canonicalPlan.unsupportedReason || 'response-alignment',
           sourceUnits:canonicalPlan?.items?.length || 0,
           recoveredUnits:Number(canonicalRecord.recoveredUnits || 0),
           missingUnits:Number(canonicalRecord.missingUnits || 0),
