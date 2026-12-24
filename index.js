@@ -9479,7 +9479,8 @@ function scheduleSelectionBubble(event) {
   // A changed range cannot keep an old action or leave one control behind.
   if (pdSelectionRange) pdDismissSelection(false);
   clearTimeout(pdSelectionTimer);
-  pdSelectionTimer = setTimeout(() => {
+  pdSelectionTimer = null;
+  const publish = () => {
     pdSelectionTimer = null;
     const live = pdLiveSelectionRange();
     if (!live) { pdDismissSelection(); return; }
@@ -9497,7 +9498,14 @@ function scheduleSelectionBubble(event) {
       pdDismissSelection();
       console.warn('[Phrase Desk] selection action unavailable', error);
     }
-  }, 320);
+  };
+  // A real mouse release settles the range immediately; touch selection handles
+  // and keyboard selection still need a short, cancellable settling period.
+  const native = event?.originalEvent || event;
+  const mouseEnded = event?.type === 'mouseup' && (native?.sourceCapabilities
+    ? !native.sourceCapabilities.firesTouchEvents : !window.matchMedia?.('(pointer: coarse)')?.matches);
+  if (mouseEnded) publish();
+  else pdSelectionTimer = setTimeout(publish, 100);
 }
 function showSelectionBubble(payload) {
   const r = selectionRect(true);
