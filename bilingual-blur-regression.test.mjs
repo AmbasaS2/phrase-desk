@@ -88,7 +88,7 @@ test('native browser DOM preserves quote/emphasis on wrap, unwrap, reveal and le
   {skip:!chrome?'Set PHRASE_DESK_TEST_CHROME for native DOM regression':false}, () => {
   const source=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
   const css=fs.readFileSync(new URL('./style.css',import.meta.url),'utf8');
-  const brackets=source.slice(source.indexOf('function pdBilingualBrackets('),source.indexOf('function appendUnpairedSourceDialogue('));
+  const brackets=source.slice(source.indexOf('function pdBilingualBrackets('),source.indexOf('function renderCanonicalPartialDialogue('));
   const unwrap=source.slice(source.indexOf('function unwrapPhraseDeskBlurSpans('),source.indexOf('function bilingualRootMessageKey('));
   const matcher=source.slice(source.indexOf('function pdBilingualBracketMatches('),source.indexOf('function bilingualTranslationCandidates('));
   const wrapper=source.slice(source.indexOf('function pdCreateBlurSpan('),source.indexOf('function bracketMeaningText('));

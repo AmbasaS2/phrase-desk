@@ -117,7 +117,7 @@ test('Google empty/direct errors use route fallback locally and all-route failur
   assert.deepEqual([progress.succeeded,progress.failed],[0,3]);
 });
 
-test('dialogue fallback keeps unmatched original quotes without inventing a counterpart',()=>{
+test('dialogue fallback keeps unmatched translations in place without appending original quotes',()=>{
   const api=newApi();
   const {plan,output}=cannedCanonical(api,'She whispered. “Tell me.” He replied. “Not now.”',['그녀가 속삭였다.','말해 줘.','그가 대답했다.','지금은 안 돼.']);
   const missing=plan.items.at(-1);
@@ -125,14 +125,56 @@ test('dialogue fallback keeps unmatched original quotes without inventing a coun
   const shown=api.renderCanonicalTranslation(record,'dialogue');
   assert.match(shown,/"Tell me\. \[말해 줘\.\]"/);
   assert.match(shown,/"지금은 안 돼\."/);
-  assert.ok(shown.endsWith('“Not now.”'));
+  assert.doesNotMatch(shown,/Not now\.|---/);
   assert.doesNotMatch(shown,/Not now\. \[/);
   const unaligned=api.parseCanonicalTranslationResult('그녀가 속삭였다. "말해 줘." 그가 대답했다. "지금은 안 돼."',plan,'profile');
-  const separated=api.renderCanonicalTranslation(unaligned,'dialogue');
-  assert.match(separated,/---\n\n“Tell me\.”\n\n“Not now\.”$/);
-  assert.doesNotMatch(separated,/She whispered|He replied/);
+  const displayed=api.renderCanonicalTranslation(unaligned,'dialogue');
+  assert.equal(displayed,'그녀가 속삭였다. "말해 줘." 그가 대답했다. "지금은 안 돼."');
+  assert.equal(unaligned.source,plan.source);
+  assert.equal(api.renderCanonicalTranslation(unaligned,'full:separate'),displayed+'\n\n---\n\n'+plan.source);
 });
 
+test('cached incomplete dialogue projection refreshes once without a request or source mutation',()=>{
+  const api=newApi({chatMode:'dialogue'});
+  const source='She whispered. “Tell me.” He replied. “Not now.”';
+  const {plan,output}=cannedCanonical(api,source,['그녀가 속삭였다.','말해 줘.','그가 대답했다.','지금은 안 돼.']);
+  const missing=plan.items.at(-1);
+  const partial=api.parseCanonicalTranslationResult(output.replace(missing.openMarker,'').replace(missing.closeMarker,''),plan,'profile');
+  const unaligned=api.parseCanonicalTranslationResult('그녀가 속삭였다. "말해 줘." 그가 대답했다. "지금은 안 돼."',plan,'profile');
+  for(const record of [partial,unaligned]){
+    const key=api.hash(source), mode=api.translationCacheKey('dialogue');
+    const state={original:source,originalHash:key,showing:true,activeMode:mode,canonical:record};
+    const msg={mes:source,extra:{phraseDesk:{activeKey:key,activeMode:mode,variants:{[key]:state},showing:true}}};
+    api.context.chat=[msg];
+    const expected=api.displayTranslationText(api.renderCanonicalTranslation(record,mode),mode);
+    api.pdSetDisplay(msg.extra,expected+'\n\n---\n\n“Not now.”');
+    msg.extra.phraseDeskDisplayProjection=3;
+    let html='', requests=0;
+    api.context.ConnectionManagerRequestService={async sendRequest(){requests++;throw Error('unexpected request');}};
+    api.sandbox.pdTextElementForRenderedMessage=()=>({length:1,html:value=>html=value});
+    api.sandbox.renderMessageHtml=value=>value;
+    api.sandbox.noteSource=()=> 'Mira';
+    api.sandbox.schedulePhraseDeskRenderDecoration=()=>{};
+    const mes={getAttribute:name=>name==='mesid'?'0':null,querySelector:()=>null};
+    const before=plain(record);
+    assert.equal(api.pdMountedProjectionNeedsRefresh(mes),true);
+    assert.equal(api.pdReconcileMountedProjection(mes),true);
+    assert.equal(html,expected);
+    assert.equal(msg.extra.display_text,expected);
+    assert.equal(msg.mes,source);
+    assert.deepEqual(plain(record),before);
+    assert.equal(api.pdMountedProjectionNeedsRefresh(mes),false);
+    assert.equal(requests,0);
+    // Other modes' projection 3 already has the correct representation.
+    api.settings.chatMode='full';
+    const full=api.translationCacheKey('full');
+    state.activeMode=full; msg.extra.phraseDesk.activeMode=full;
+    api.pdSetDisplay(msg.extra,api.renderCanonicalTranslation(record,full));
+    msg.extra.phraseDeskDisplayProjection=3;
+    assert.equal(api.pdMountedProjectionNeedsRefresh(mes),false);
+    api.settings.chatMode='dialogue';
+  }
+});
 test('language and repetition diagnostics never disqualify a structurally matched translation',()=>{
   const api=newApi();
   for(const name of ['Draco!','Slytherin.','HTTP 404','UTC: 12:30','iPhone 15','eBay','Dr. Watson']){

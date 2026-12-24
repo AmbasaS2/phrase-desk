@@ -3843,31 +3843,19 @@ function pdEncloseBilingual(value, style = settings.bilingualBracket) {
   const [open, close] = pdBilingualBrackets(style);
   return open + value + close;
 }
-function appendUnpairedSourceDialogue(record, translated, paired = new Set()) {
-  const source = String(record?.source || '');
-  const plan = createCanonicalTranslationPlan(source, record?.infoFieldProtection || false, record?.nestedEmphasisProtection === true);
-  const quotes = plan.groups?.quote || [];
-  const remaining = quotes.filter(quote => !paired.has(quote.start))
-    .map(quote => source.slice(quote.start, quote.end));
-  if (!remaining.length) return translated;
-  // These are explicitly separate originals, not guessed dialogue matches.
-  return [translated, '---', remaining.join('\n\n')].filter(Boolean).join('\n\n');
-}
-
 function renderCanonicalPartialDialogue(record = null, bracketStyle = settings.bilingualBracket) {
   const fallback = String(record?.fallbackKorean || record?.plainKorean || '');
   const displayedFallback = normalizeTranslatedDoubleQuotes(fallback);
-  if (!fallback || record?.partial !== true) return appendUnpairedSourceDialogue(record, displayedFallback);
+  if (!fallback || record?.partial !== true) return displayedFallback;
   const plan = createCanonicalTranslationPlan(String(record?.source || ''), record.infoFieldProtection || false, record.nestedEmphasisProtection === true);
-  if (!canonicalPartialFallbackValid(record, plan)) return appendUnpairedSourceDialogue(record, displayedFallback);
+  if (!canonicalPartialFallbackValid(record, plan)) return displayedFallback;
   const anchors = canonicalUsableFallbackAnchors(record);
-  if (!anchors.length) return appendUnpairedSourceDialogue(record, displayedFallback);
+  if (!anchors.length) return displayedFallback;
   const anchorById = new Map(anchors.map(anchor => [String(anchor?.id || ''), anchor]));
   const recoveredIds = new Set((Array.isArray(record?.units) ? record.units : []).map(unit => String(unit?.id || '')));
   const outputQuotes = orderedQuotationSpans(fallback);
   const replacements = [];
   const usedOutputQuotes = new Set();
-  const pairedSourceQuotes = new Set();
   const hasHumanText = value => /[\p{L}\p{N}]/u.test(String(value || ''));
 
   for (const quote of Array.isArray(record?.groups?.quote) ? record.groups.quote : []) {
@@ -3911,14 +3899,14 @@ function renderCanonicalPartialDialogue(record = null, bracketStyle = settings.b
       text:`${normalizeTranslatedDoubleQuotes(quote.open)}${sourceBody}${separator}${pdEncloseBilingual(koreanBody, bracketStyle)}${normalizeTranslatedDoubleQuotes(quote.close)}`,
     });
     usedOutputQuotes.add(index);
-    pairedSourceQuotes.add(quote.start);
   }
 
   let out = displayedFallback;
   for (const replacement of replacements.sort((a, b) => b.start - a.start || b.end - a.end)) {
     out = out.slice(0, replacement.start) + replacement.text + out.slice(replacement.end);
   }
-  return appendUnpairedSourceDialogue(record, out, pairedSourceQuotes);
+  // Keep unpaired dialogue translated in place. The full source remains available in original view.
+  return out;
 }
 
 function renderCanonicalDialogue(record = null, bracketStyle = settings.bilingualBracket) {
@@ -4195,7 +4183,7 @@ function renderCanonicalTranslation(record = null, key = translationCacheKey(set
   if (!aligned) {
     const translated = finish(record.plainKorean || '');
     return spec.kind === 'full' ? renderCanonicalFallbackSeparate(record, translated)
-      : spec.kind === 'dialogue' ? appendUnpairedSourceDialogue(record, translated) : translated;
+      : translated;
   }
   if (!Array.isArray(record.units) || !record.units.length) return finish(record.source || record.plainKorean || '');
   if (spec.kind === 'ko') return finish(renderCanonicalTranslatedRange(record, 0, record.source.length));
@@ -6287,7 +6275,11 @@ function pdMountedProjectionNeedsRefresh(mes) {
     ? state.canonical : state.canonicals?.[lang];
   const projection = extra.phraseDeskDisplayProjection;
   const oldProjection = !!extra.display_text && !!record && (
-    (record.partial === true && projection !== PD_DISPLAY_PROJECTION)
+    // Projection 3 is still current for other partial views. Only incomplete dialogue
+    // views need the new projection, which removes the appended unmatched quotes.
+    (record.partial === true && (projection == null || projection < 3))
+    || (record.complete !== true && projection !== PD_DISPLAY_PROJECTION
+      && canonicalDisplaySpecFromKey(key).kind === 'dialogue')
     || ((projection == null || projection < 2)
       && (record.complete !== true || canonicalDisplaySpecFromKey(key).style === 'separate'))
   );
@@ -9852,7 +9844,7 @@ function pdOwnsDisplay(extra) {
       || displayTranslationText(renderCanonicalFallbackSeparate(record, target), key) === extra.display_text;
   } catch { return false; }
 }
-const PD_DISPLAY_PROJECTION = 3;
+const PD_DISPLAY_PROJECTION = 4;
 function pdSetDisplay(extra, value, bracketStyle = 'square') {
   const text = String(value ?? '');
   if (!text) return pdClearDisplay(extra);
