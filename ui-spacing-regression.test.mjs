@@ -123,7 +123,7 @@ const doc = {};
 const $ = value => {
   assert.equal(value, doc);
   return { off(){return this;}, on(names, selector, callback) {
-    assert.equal(selector, '#pd-input-translate,#pd-study-open');
+    assert.equal(selector, names.startsWith('pointerdown.') ? '#pd-input-translate,#pd-study-open,.pd-selection-bubble' : '#pd-input-translate,#pd-study-open');
     for (const name of names.split(' ')) callbacks[name.split('.')[0]] = callback;
     return this;
   }};
@@ -140,6 +140,12 @@ function button(id) {
 }
 const aa = button('pd-study-open'), globe = button('pd-input-translate');
 const touch = {button:0,originalEvent:{pointerType:'touch',isPrimary:true}};
+const selectionBubble = button('');
+selectionBubble.classList.add('pd-selection-bubble');
+let prevented = 0;
+callbacks.pointerdown.call(selectionBubble,{...touch,preventDefault(){prevented++;}});
+assert.equal(prevented,1,'selection button preserves the range for its action');
+assert.equal(timers,0,'selection button must not start a composer hold timer');
 callbacks.pointerdown.call(aa,touch);
 assert.ok(aa.classList.contains('pd-input-pressed'));
 assert.equal(timers,1);

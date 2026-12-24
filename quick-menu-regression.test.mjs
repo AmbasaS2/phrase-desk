@@ -182,7 +182,8 @@ test('rendered origin and scale preserve the Aa gap in themed composer layouts',
 
 test('Aa opens on every desktop right-click, including legacy mouse events, while mobile holds remain single-action',()=>{
  const start=source.indexOf("  $(document).off('pointerdown.phraseDeskInputRetranslate')");
- const end=source.indexOf('  let selectionTimer = null;',start);
+ const end=source.indexOf("  globalThis[Symbol.for('phrase-desk.selection-sync.v1')]",start);
+ assert.ok(start>=0 && end>start);
  const handlers=source.slice(start,end), callbacks={}, doc={};
  const $=v=>{assert.equal(v,doc);return {off(){return this},on(names,selector,fn){
   if(selector.includes('#pd-study-open')) for(const name of names.split(' ')) callbacks[name.split('.')[0]]=fn;

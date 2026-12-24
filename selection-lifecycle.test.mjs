@@ -45,3 +45,39 @@ test('unsupported phrase ranges preserve the companion-only path and standalone 
   delete f.sandbox[Symbol.for('chat-kit.selection-ready.v1')];f.eligible(true);f.select();f.run();assert.equal(f.shown(),true);
   f.collapse();assert.equal(f.shown(),false);
 });
+
+test('ordinary selections never resolve messages or reconstruct bilingual candidates',()=>{
+  const api=loadPhraseDesk({seed:{targetLanguage:'ko',chatMode:'dialogue'}});
+  api.sandbox.messagePayloadFromTarget=()=>{throw Error('ordinary selection should not resolve message');};
+  api.sandbox.bilingualTranslationCandidates=()=>{throw Error('ordinary selection should not render candidates');};
+  for(const text of ['lantern','a quiet evening','고마워','ありがとう','bonjour (aside)','something [unfinished','an identifier (x)']){
+    assert.equal(JSON.stringify(api.splitSelectedBilingualText(text,{})),JSON.stringify({text,meaning:''}));
+  }
+});
+test('plausible pairs verify source correspondence before building candidates and retain legacy behavior',()=>{
+  const api=loadPhraseDesk({seed:{targetLanguage:'ko',chatMode:'dialogue'}});
+  let resolves=0,rebuilds=0,mode='dialogue:lang:ko';
+  let record={source:'"Good evening."'};
+  api.sandbox.messagePayloadFromTarget=()=>{resolves++;return {};};
+  api.sandbox.variantForPayload=()=>({state:{activeMode:mode}});
+  api.sandbox.canonicalForLanguage=()=>record;
+  api.sandbox.bilingualTranslationCandidates=()=>{rebuilds++;return new Set(['좋은 저녁이에요.']);};
+  const check=(text,meaning,original=text)=>assert.equal(JSON.stringify(api.splitSelectedBilingualText(text,{})),JSON.stringify({text:original,meaning}));
+  for (const [style,left,right] of [['square','[',']'],['round','(',')'],['curly','{','}']]){
+    api.settings.bilingualBracket=style;
+    const before=rebuilds;
+    check('Unrelated '+left+'좋은 저녁이에요.'+right,'');
+    assert.equal(rebuilds,before,'source mismatch should avoid candidate reconstruction');
+    check('"Good evening. '+left+'좋은 저녁이에요.'+right+'"','좋은 저녁이에요.','Good evening.');
+    assert.equal(rebuilds,before+1);
+    check('Good evening. '+left+'another label'+right,'');
+  }
+  const before=resolves;
+  check('good evening','');
+  assert.equal(resolves,before);
+  record=null;
+  api.settings.bilingualBracket='square';
+  check('**Good evening.(좋은 저녁이에요.)**','좋은 저녁이에요.','Good evening.');
+  mode='dialogue:lang:fr';
+  check('Good evening. (좋은 저녁이에요.)','');
+});

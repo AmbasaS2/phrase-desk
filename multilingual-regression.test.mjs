@@ -187,3 +187,43 @@ test('translation cache lookup never selects an old-language legacy display', ()
   assert.equal(api.pickCachedMessageTranslation(state,api.translationCacheKey('ko')).text,'');
   assert.equal(api.translationKeyMatchesEngine('ko','ko:lang:fr'),false);
 });
+
+test('mixed-language and emphasized words are required by the mandatory contract for every AI target', () => {
+  for (const [target,name] of [['ko','Korean'],['fr','French'],['ja','Japanese'],['en','English']]) {
+    const api=loadPhraseDesk({seed:{targetLanguage:target,translationPromptVersion:1,translationPrompt:'Concise style.'}});
+    const source='"*Pardon*. Excuse me. *ありがとう*."';
+    const plan=api.createCanonicalTranslationPlan(source);
+    for (const supported of [true,false]) {
+      const prompt=api.buildPrompt(supported?plan.promptSource:source,'canonical',{canonicalUnitCount:plan.items.length,canonicalSupported:supported});
+      assert.match(prompt,new RegExp('The output language is '+name+'\\.'));
+      assert.match(prompt,/Translate every readable non-target-language word by meaning/);
+      assert.match(prompt,/mixed-language passages, short greetings, interjections, and asides/);
+      assert.match(prompt,/Preserve deliberate repetitions/);
+      assert.match(prompt,/Preserve emphasis delimiters, not the foreign words they enclose/);
+      assert.match(prompt,/respecting proper names and required terminology mappings/);
+      assert.equal((prompt.match(/Phrase Desk mandatory output contract:/g)||[]).length,1);
+    }
+  }
+});
+
+test('retained emphasized foreign words are diagnostic only; correct mixed-language pairs keep their formatting', () => {
+  const api=loadPhraseDesk({seed:{targetLanguage:'ko',chatMode:'dialogue'}});
+  const source='"*Pardon*. Excuse me. *ありがとう*."';
+  const plan=api.createCanonicalTranslationPlan(source);
+  const retained=plan.promptSource.replace('Excuse me.','실례합니다.').replace('ありがとう','고마워요');
+  const fixed=retained.replace('Pardon','실례합니다');
+  for (const [raw,expected] of [[retained,true],[fixed,false]]) {
+    const record=api.parseCanonicalTranslationResult(raw,plan,'profile');
+    assert.equal(record.complete,true);
+    assert.ok(api.canonicalRecordValid(record,source,'profile'));
+    assert.equal(api.analyzeChatTranslationQuality(record,plan,raw).warnings.includes('possible-untranslated-fragment'),expected);
+    assert.equal(api.analyzeChatTranslationQuality(record,plan,raw).status,'success');
+    const view=api.renderCanonicalTranslation(record,'dialogue','round');
+    assert.equal(view,'"'+source.slice(1,-1)+' ('+(expected?'*Pardon*':'*실례합니다*')+'. 실례합니다. *고마워요*.)"');
+    assert.equal(record.source,source);
+  }
+  assert.equal(api.canonicalPossibleUntranslatedFragment([{sourceText:'*ありがとう*',ko:'*ありがとう*'}],'ko'),true);
+  assert.equal(api.canonicalPossibleUntranslatedFragment([{sourceText:'*고마워요*',ko:'*고마워요*'}],'ko'),false);
+  assert.equal(api.canonicalPossibleUntranslatedFragment([{sourceText:'Keep `*literal*` here.',ko:'`*literal*`을 여기에 둬.'}],'ko'),false);
+  assert.equal(api.canonicalPossibleUntranslatedFragment([{sourceText:'Mira',ko:'Mira'}],'ko'),false);
+});
