@@ -20,6 +20,10 @@ function displayDifference(base,next,hash){
 }
 export function createPhraseDeskEditBridge(ops) {
     return Object.freeze({
+        retranslate({message,source,button}){
+            if(ops.busy?.()||typeof ops.retranslate!=='function'||ops.original(message)!==ops.normalizeSource(source))return false;
+            return ops.retranslate({message,button});
+        },
         displayEditInfo({message,source}){
             const root=message?.extra?.phraseDesk,original=ops.original(message);
             const state=root?.variants?.[ops.hash(original)]||root?.variants?.[root.activeKey]||root;
@@ -92,6 +96,31 @@ export function createPhraseDeskEditBridge(ops) {
                 committed=true;
             }});
         },
+        // A manually edited view is exact for its current mode; it is not a
+        // fabricated sentence alignment. Keep the original variant for undo.
+        prepareIndependent({message,source,nextSource,display,nextDisplay}) {
+            if(ops.busy?.()||!ops.ownsDisplay?.(message?.extra)||
+                ![source,nextSource,display,nextDisplay].every(v=>typeof v==='string'&&v.trim()))return null;
+            const root=message.extra.phraseDesk,original=ops.original(message);
+            const nextOriginal=ops.normalizeSource(nextSource),oldKey=ops.hash(original),key=ops.hash(nextOriginal);
+            const state=root?.variants?.[oldKey]||root?.variants?.[root.activeKey]||root;
+            const mode=state?.activeMode||root?.activeMode;
+            if(!root||!mode||!nextOriginal||nextOriginal===original||ops.normalizeSource(source)!==original||
+                state.original!==original||message.extra.display_text!==display||
+                ops.display(ops.pick(state,mode)?.text,mode)!==display||
+                ops.display(nextDisplay,mode)!==nextDisplay)return null;
+            const cloned=ops.clone(root),existing=cloned.variants?.[key];
+            const next=existing&&ops.display(ops.pick(existing,mode)?.text,mode)===nextDisplay
+                ? {...existing} : {translations:{[mode]:nextDisplay},canonical:null,canonicals:{},source:state.source||''};
+            Object.assign(next,{original:nextOriginal,originalHash:key,activeMode:mode,showing:true,
+                updatedAt:Date.now(),revision:(Number(state.revision)||0)+1,version:(Number(state.version)||0)+1});
+            if(ops.display(ops.pick(next,mode)?.text,mode)!==nextDisplay)return null;
+            cloned.variants??={};cloned.variants[key]=next;
+            Object.assign(cloned,{activeKey:key,original:nextOriginal,originalHash:key,translations:{...next.translations},
+                canonical:next.canonical,canonicals:next.canonicals,activeMode:mode,showing:true,updatedAt:next.updatedAt,revision:next.revision});
+            delete cloned.manualDisplayEdits;
+            return preparedSourceEdit({ops,message,root,state,source,nextSource:nextOriginal,cloned,next,key,display});
+        },
         prepare({message,source,nextSource,unitIndex,translation}) {
             if(ops.busy?.())return null;
             const root=message?.extra?.phraseDesk;
@@ -133,16 +162,36 @@ export function createPhraseDeskEditBridge(ops) {
             cloned.variants??={};cloned.variants[key]=next;
             Object.assign(cloned,{activeKey:key,original:nextSource,originalHash:key,translations:{},activeMode:mode,showing:true,updatedAt:next.updatedAt,revision:next.revision});
             if(!ops.pick(next,mode)?.text)return null;
-            const swipe=message.swipe_id;
-            let committed=false;
-            return Object.freeze({commit(){
-                if(committed||ops.busy?.()||message.swipe_id!==swipe||message.extra?.phraseDesk!==root||ops.original(message)!==nextSource)
-                    throw new Error('Stale manual translation edit');
-                if(message.extra.original_mes===source||message.extra.original_mes===message.extra.phraseDeskOriginal)message.extra.original_mes=nextSource;
-                message.extra.phraseDeskOriginal=nextSource;
-                ops.apply(message,ops.compact(cloned),nextSource);
-                committed=true;
-            }});
+            return preparedSourceEdit({ops,message,root,state,source,nextSource,cloned,next,key,display:message.extra?.display_text});
+        }
+    });
+}
+
+function preparedSourceEdit({ops,message,root,state,source,nextSource,cloned,next,key,display}){
+    const swipe=message.swipe_id,revision=state.revision;
+    let committed=false;
+    const apply=(store)=>{
+        if(message.extra.original_mes===source||message.extra.original_mes===message.extra.phraseDeskOriginal)message.extra.original_mes=nextSource;
+        message.extra.phraseDeskOriginal=nextSource;
+        ops.apply(message,ops.compact(store),nextSource);
+        committed=true;
+    };
+    return Object.freeze({
+        commit(){
+            if(committed||ops.busy?.()||message.swipe_id!==swipe||message.extra?.phraseDesk!==root||
+                state.revision!==revision||message.extra.display_text!==display||ops.original(message)!==nextSource)
+                throw new Error('Stale manual translation edit');
+            apply(cloned);
+        },
+        commitFork(newId){
+            const oldId=swipe??0;
+            if(committed||ops.busy?.()||state.revision!==revision||!Number.isSafeInteger(newId)||
+                newId<=oldId||message.swipe_id!==newId||message.swipes?.[oldId]!==source||
+                ops.original(message)!==nextSource||message.extra?.phraseDesk||message.extra?.display_text)
+                throw new Error('Stale manual translation swipe');
+            const fresh={activeKey:key,original:nextSource,originalHash:key,translations:{...next.translations},
+                activeMode:next.activeMode,showing:true,updatedAt:next.updatedAt,revision:next.revision,variants:{[key]:next}};
+            apply(fresh);
         }
     });
 }

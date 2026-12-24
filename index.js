@@ -12461,6 +12461,14 @@ async function boot(){
     targetOnly:key=>canonicalDisplaySpecFromKey(key).kind==='ko',
     compact:compactPhraseStore, apply:applyCommittedTranslationToMessage,
     busy:() => messageBusy || chatTranslateBusy,
+    retranslate:({message,button})=>{
+      const payload=button&&messagePayloadFromButtonDirect(button);
+      if(!payload||payload.msg!==message)return false;
+      void translateMessagePayload(payload,true,{auto:false,silent:false}).catch(error=>{
+        console.error('[Phrase Desk] manual retranslation failed',error);
+      });
+      return true;
+    },
   });
 
   pdGlobalState.bootedAt = Date.now();
