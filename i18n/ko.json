@@ -1,4 +1,11 @@
 {
+  "phraseDesk.e95d4a00": "서버가 요청을 거부했습니다. 자세한 원인은 서버 로그에서 확인하세요.",
+  "phraseDesk.8bbcc823": "요청의 JSON 형식이 올바르지 않습니다.",
+  "phraseDesk.ee17cc90": "요청에 잘못된 유니코드 문자가 있습니다.",
+  "phraseDesk.47e78a21": "모델의 문맥 한도를 초과했습니다.",
+  "phraseDesk.a71dc47d": "연결 프로필의 인증 정보와 접근 권한을 확인하세요.",
+  "phraseDesk.2cea2355": "요청 크기가 서버 한도를 초과했습니다.",
+  "phraseDesk.5f308a82": "일부 구간의 번역에 실패해 기존 번역을 유지했습니다.",
   "phraseDesk.9bd33daa": "전체 원문 / 번역 보기 · 길게 눌러 빠른 메뉴",
   "phraseDesk.3991a559": "이미 요청을 처리하고 있습니다. 잠시만 기다려주세요.",
   "phraseDesk.31c7163e": "<option value=\"custom\">직접 지정</option>",

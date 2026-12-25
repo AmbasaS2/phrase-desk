@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { safeErrorDetails } from './slothDebug.mjs';
 import {applyManualDisplayEdit,createPhraseDeskEditBridge} from './pd-chat-kit-bridge.js';
 import * as language from './pd-language.js';
 import * as safe from './pd-safe-utils.js';
@@ -23,7 +24,7 @@ export function loadPhraseDesk({ locale = 'ko-KR', seed = {}, learningStoreFacto
   };
   const sandbox = {
     applyManualDisplayEdit,createPhraseDeskEditBridge, ...language, ...safe, ...learning, ...chunks, ...presets, ...inputPresets, Math, Date, Set, Map, Intl, Uint8Array, URL, AbortController,
-    console, document, navigator:{language:locale}, window:{SillyTavern:{getContext:()=>context}},
+    safeErrorDetails, console, document, navigator:{language:locale}, window:{SillyTavern:{getContext:()=>context}},
     extension_settings:{'phrase_desk':structuredClone(seed)}, getContext:()=>context,
     getUiLocale:()=>locale, pdT:value=>value, pdUi:identityUi, initPdI18n:async()=>{}, stI18n:{},
     getRequestHeaders:()=>({}), jQuery(){}, $:()=>empty, setTimeout:()=>0, clearTimeout(){},

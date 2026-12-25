@@ -1,4 +1,4 @@
-import { slothDebug, mountSlothDebugPanel, copySlothDebugText } from './slothDebug.mjs';
+import { slothDebug, safeErrorDetails, mountSlothDebugPanel, copySlothDebugText } from './slothDebug.mjs';
 import { createPhraseDeskEditBridge, applyManualDisplayEdit } from './pd-chat-kit-bridge.js';
 import * as stI18n from '../../../../scripts/i18n.js';
 import { Popup, POPUP_TYPE, POPUP_RESULT } from '../../../../scripts/popup.js';
@@ -1396,7 +1396,7 @@ function sentenceForPhrase(text, phrase) {
   if (!clean) return '';
   const parts = clean.match(/[^.!?。！？]+[.!?。！？]*/g) || [clean];
   const lowPhrase = String(phrase || '').toLowerCase();
-  return norm((parts.find(s => s.toLowerCase().includes(lowPhrase)) || parts[0] || '').slice(0, 320));
+  return norm(sliceUnicodeReference(parts.find(s => s.toLowerCase().includes(lowPhrase)) || parts[0], 0, 320));
 }
 function splitBilingual(text='') {
   return splitBilingualSelection(text);
@@ -1523,15 +1523,57 @@ function cancelMessageTranslationSilently(button = null) {
   return true;
 }
 
+function requestFailureText(error) {
+  const { statusCode, errorCode } = safeErrorDetails(error);
+  const status = statusCode ? 'HTTP ' + statusCode + ' · ' : '';
+  if (errorCode === 'invalid_json') return status + pdT('요청의 JSON 형식이 올바르지 않습니다.');
+  if (errorCode === 'invalid_unicode' || errorCode === 'invalid_utf8') return status + pdT('요청에 잘못된 유니코드 문자가 있습니다.');
+  if (errorCode === 'context_length_exceeded') return status + pdT('모델의 문맥 한도를 초과했습니다.');
+  if (statusCode === 401 || statusCode === 403 || errorCode === 'invalid_api_key') return status + pdT('연결 프로필의 인증 정보와 접근 권한을 확인하세요.');
+  if (statusCode === 413) return status + pdT('요청 크기가 서버 한도를 초과했습니다.');
+  if (statusCode === 400 || statusCode === 422) return status + pdT('서버가 요청을 거부했습니다. 자세한 원인은 서버 로그에서 확인하세요.');
+  return statusCode ? 'HTTP ' + statusCode : errorCode || pdT('알 수 없는 오류');
+}
+
+// Inspect individual sections only when the outbound copy needed repair.
+function unicodeRepairStats(original, repaired, meta) {
+  const count = text => {
+    let total = 0;
+    for (const point of text || '') {
+      const code = point.codePointAt(0);
+      if (code >= 0xD800 && code <= 0xDFFF) total++;
+    }
+    return total;
+  };
+  const refs = meta.references;
+  return {
+    invalidCount:count(original), isRepairedValid:count(repaired) === 0,
+    sourceInvalidCount:count(meta.sourceText), characterInvalidCount:count(refs?.voiceReference),
+    contextInvalidCount:count(refs?.recentContext), registerInvalidCount:count(refs?.registerReference),
+  };
+}
+
 async function callAI(prompt, maxTokens = MAX_TOKENS, meta = {}) {
   if (!requireProfile()) return '';
   const signal = meta?.signal;
   if (signal?.aborted) return '';
+  const started = Date.now();
   const originalPrompt = String(prompt || '');
   const requestPrompt = wellFormedRequestText(originalPrompt);
-  if (requestPrompt !== originalPrompt) logDebug({ type:'prompt-unicode-warning', promptLength:originalPrompt.length });
+  const hasUnicodeRepair = requestPrompt !== originalPrompt;
+  if (hasUnicodeRepair) logDebug({
+    type:'prompt-unicode-warning', promptLength:originalPrompt.length,
+    ...unicodeRepairStats(originalPrompt, requestPrompt, meta),
+  });
+  const tokenBudget = Math.min(32768, Math.max(256, Math.ceil(Number(maxTokens || MAX_TOKENS))));
+  const refs = meta.references;
+  const stats = () => ({
+    promptLength:requestPrompt.length, requestedOutputTokens:tokenBudget, hasUnicodeRepair,
+    elapsedMs:Date.now() - started, sourceLength:meta.originalLength ?? meta.sourceText?.length,
+    characterLength:refs?.voiceReference?.length, contextLength:refs?.recentContext?.length,
+    registerLength:refs?.registerReference?.length, pieces:meta.pieces, unitCount:meta.unitCount,
+  });
   try {
-    const tokenBudget = Math.min(32768, Math.max(256, Math.ceil(Number(maxTokens || MAX_TOKENS))));
     const res = await ctx.ConnectionManagerRequestService.sendRequest(
       settings.profile,
       [{ role:'user', content: requestPrompt }],
@@ -1552,7 +1594,7 @@ async function callAI(prompt, maxTokens = MAX_TOKENS, meta = {}) {
     logDebug({
       type:'ai',
       attempt:1,
-      promptLength:requestPrompt.length,
+      ...stats(),
       rawLength:rawText.length,
       resultLength:normalized.length,
       status:normalized.trim() ? 'ok' : 'empty',
@@ -1561,7 +1603,7 @@ async function callAI(prompt, maxTokens = MAX_TOKENS, meta = {}) {
     if (normalized.trim()) return normalized;
 
     const error = new Error('empty response');
-    logDebug({ type:'error', error, promptLength:requestPrompt.length });
+    logDebug({ type:'error', error, ...stats() });
     if (!meta?.silentFailure) toast(pdUi`요청 실패: ${error.message}`, 'error');
     return '';
   } catch (e) {
@@ -1569,8 +1611,8 @@ async function callAI(prompt, maxTokens = MAX_TOKENS, meta = {}) {
       logDebug({ type:'ai-cancelled', promptLength:requestPrompt.length });
       return '';
     }
-    logDebug({ type:'error', error:e, promptLength:requestPrompt.length });
-    if (!meta?.silentFailure) toast(pdUi`요청 실패: ${e?.message || e || pdT('알 수 없는 오류')}`, 'error');
+    logDebug({ type:'error', error:e, ...stats() });
+    if (!meta?.silentFailure) toast(pdUi`요청 실패: ${requestFailureText(e)}`, 'error');
     return '';
   }
 }
@@ -8817,7 +8859,10 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
         // The normal path stays one request; no retry or extra model call is introduced.
         const basePrompt = buildPrompt(sourceForPrompt, 'canonical', promptMeta);
         const wire = compactCanonicalWire(canonicalPlan, basePrompt);
-        const received = await callAI(wire?.prompt ?? basePrompt, settings.chatMaxTokens, { sourceText:wire?.sourceText ?? sourceForPrompt, preserveNonEmptyResponse:true, signal:controller?.signal || null });
+        const received = await callAI(wire?.prompt ?? basePrompt, settings.chatMaxTokens, {
+          sourceText:wire?.sourceText ?? sourceForPrompt, preserveNonEmptyResponse:true, signal:controller?.signal || null,
+          originalLength:original.length, references:promptMeta, pieces:1, unitCount:canonicalPlan.items.length,
+        });
         rawResult = wire ? wire.decode(received) : received;
       } else {
         // Each chunk retains the original passage's unique PDU IDs, so the existing
@@ -8828,6 +8873,7 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
           const chunkPrompt = buildPrompt(chunk.text, 'canonical', { ...promptMeta, canonicalUnitCount:chunk.unitCount });
           const part = await callAI(chunkPrompt, settings.chatMaxTokens, {
             sourceText:chunk.text, preserveNonEmptyResponse:true, signal:controller?.signal || null,
+            originalLength:original.length, references:promptMeta, pieces:aiChunks.length, unitCount:chunk.unitCount,
           });
           if (String(part || '').trim()) received.push(part);
           else {
@@ -8839,9 +8885,6 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
         }
         rawResult = failedParts === aiChunks.length ? '' : joinCanonicalAIChunkResponses(aiChunks, received);
         logDebug({ type:'chat-long-split', pieces:aiChunks.length, failedParts, sourceLength:sourceForPrompt.length });
-        if (failedParts && failedParts < aiChunks.length && !controller?.signal?.aborted && !options.silent) {
-          toast(pdT('긴 메시지의 일부 구간을 번역하지 못했습니다. 받은 번역 결과라도 유지할게요. 죄송합니다...'), 'warn');
-        }
       }
     }
     if (controller?.signal?.aborted || runId !== messageTranslationRunId) return { status:'skipped', reason:'cancelled' };
@@ -8849,6 +8892,13 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       logDebug({ type:'translation-stale-target', idx:requestTarget.idx, sourceHash:requestTarget.sourceHash });
       if (!options.silent) toast(pdT('번역 중 메시지나 채팅이 바뀌어 도착한 결과를 적용하지 않았습니다... 좀 기다리시지...'), 'info');
       return { status:'skipped', reason:'stale-target' };
+    }
+    if (failedParts && settings.translationEngine !== 'google' && rawResult) {
+      if (forceRetranslate && pickCachedMessageTranslation(state, tKey).text) {
+        if (!options.silent) toast(pdT('일부 구간의 번역에 실패해 기존 번역을 유지했습니다.'), 'warn');
+        return { status:'failed', reason:'partial' };
+      }
+      if (!options.silent) toast(pdT('긴 메시지의 일부 구간을 번역하지 못했습니다. 받은 번역 결과라도 유지할게요. 죄송합니다...'), 'warn');
     }
     const runaway = settings.translationEngine !== 'google' ? extremeUnbackedLetterRepeat(original, rawResult) : 0;
     if (runaway) {
@@ -9570,9 +9620,9 @@ function buildSelectionExplainPrompt(payload = {}) {
     'New examples must be clearly labeled as examples, not events in the scene.',
     'Be concise. Output one JSON object with string keys meaning, nuance, grammar, example, alternatives.',
     'Use empty strings for irrelevant fields. No markdown fences, analysis or additional keys.',
-    'Expression:', JSON.stringify(String(payload?.text||'').slice(0,500)),
-    'Context:', JSON.stringify(String(payload?.context||'').slice(0,320)),
-    'Speaker:', JSON.stringify(String(payload?.source||'').slice(0,100)),
+    'Expression:', JSON.stringify(sliceUnicodeReference(payload?.text, 0, 500)),
+    'Context:', JSON.stringify(sliceUnicodeReference(payload?.context, 0, 320)),
+    'Speaker:', JSON.stringify(sliceUnicodeReference(payload?.source, 0, 100)),
   ].join('\n');
 }
 function parseSelectionExplanation(raw = '') {

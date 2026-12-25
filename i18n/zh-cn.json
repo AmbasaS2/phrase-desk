@@ -1,4 +1,11 @@
 {
+  "phraseDesk.e95d4a00": "服务器拒绝了请求。请查看服务器日志了解详情。",
+  "phraseDesk.8bbcc823": "请求的 JSON 格式无效。",
+  "phraseDesk.ee17cc90": "请求包含无效的 Unicode 字符。",
+  "phraseDesk.47e78a21": "已超出模型的上下文限制。",
+  "phraseDesk.a71dc47d": "请检查连接配置的凭据和权限。",
+  "phraseDesk.2cea2355": "请求大小超出服务器限制。",
+  "phraseDesk.5f308a82": "部分段落翻译失败，已保留原译文。",
   "phraseDesk.9bd33daa": "切换已加载原文／译文 · 长按打开快捷菜单",
   "phraseDesk.3991a559": "已有请求正在运行，请稍候。",
   "phraseDesk.31c7163e": "<option value=\"custom\">自定义语言</option>",

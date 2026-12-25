@@ -1,4 +1,11 @@
 {
+  "phraseDesk.e95d4a00": "El servidor rechazó la solicitud. Consulta el registro del servidor.",
+  "phraseDesk.8bbcc823": "El formato JSON de la solicitud no es válido.",
+  "phraseDesk.ee17cc90": "La solicitud contiene caracteres Unicode no válidos.",
+  "phraseDesk.47e78a21": "Se superó el límite de contexto del modelo.",
+  "phraseDesk.a71dc47d": "Comprueba las credenciales y los permisos del perfil de conexión.",
+  "phraseDesk.2cea2355": "La solicitud supera el tamaño permitido por el servidor.",
+  "phraseDesk.5f308a82": "Algunos fragmentos no se pudieron traducir. Se conservó la traducción anterior.",
   "phraseDesk.9bd33daa": "Alternar originales y traducciones · Mantén pulsado para el menú rápido",
   "phraseDesk.3991a559": "Ya hay una solicitud en curso. Espera a que termine.",
   "phraseDesk.31c7163e": "<option value=\"custom\">Idioma personalizado</option>",

@@ -12,8 +12,8 @@ const HTTP_ERROR_MESSAGES = new Map([
     [502,'Bad Gateway'],[503,'Service Unavailable'],[504,'Gateway Timeout'],
 ]);
 const ERROR_CODES = new Set([
-    'invalid_json','invalid_request_error','invalid_request','invalid_parameters','invalid_api_key',
-    'context_length_exceeded','insufficient_quota','rate_limit_exceeded','model_not_found','content_filter',
+    'invalid_json','invalid_unicode','invalid_utf8','invalid_request_error','invalid_request','invalid_parameters','invalid_api_key',
+    'context_length_exceeded','max_tokens_exceeded','insufficient_quota','rate_limit_exceeded','model_not_found','content_filter',
     'ECONNRESET','ECONNREFUSED','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT',
 ]);
 const STOCK_ERRORS = new Map([
@@ -25,7 +25,7 @@ const STOCK_ERRORS = new Map([
     ['invalid request parameters. please check your input and try again.','Invalid request parameters. Please check your input and try again.'],
     ['connection manager is not available','Connection Manager is not available'],
 ]);
-function safeErrorDetails(error) {
+export function safeErrorDetails(error) {
     const out = {};
     // ConnectionManagerRequestService wraps its original exception in Error.cause.
     // Inspect only a bounded chain; do not serialize error objects or arbitrary text.
@@ -47,7 +47,7 @@ function safeErrorDetails(error) {
             }
         }
         const codeInMessage = /"code"\s*:\s*"([A-Za-z0-9_]+)"/i.exec(probe)?.[1];
-        const code = [object?.code, object?.error?.code, codeInMessage, inner]
+        const code = [object?.code, object?.error?.code, object?.response?.data?.error?.code, codeInMessage, inner]
             .find(value => ERROR_CODES.has(value));
         if (code) out.errorCode = code;
         if (status !== undefined) {

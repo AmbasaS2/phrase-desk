@@ -360,3 +360,37 @@ test('cached structurally valid records are not reanalyzed for semantic quality'
   api.sandbox.analyzeChatTranslationQuality=()=>{throw Error('cached quality should not run');};
   assert.equal(api.canonicalRecordForState({original:plan.source,canonical:record},api.translationCacheKey('full')),record);
 });
+
+test('incomplete split retranslation preserves a previous successful view and releases the queue',async()=>{
+  const api=newApi();
+  const {msg,payload,outputs}=splitFixture(api);
+  let calls=0;
+  api.context.ConnectionManagerRequestService={async sendRequest(){
+    const i=calls++;
+    if(i===4) throw new Error('Bad Request');
+    return {content:outputs[i%3]};
+  }};
+  assert.equal((await api.translateMessagePayload(payload,false,{silent:true})).status,'processed');
+  const before=plain(msg);
+  assert.equal((await api.translateMessagePayload(payload,true,{silent:true})).status,'failed');
+  assert.deepEqual(plain(msg),before);
+  assert.equal((await api.translateMessagePayload(payload,false,{auto:true,silent:true})).reason,'shown');
+  assert.equal(calls,6);
+});
+
+test('late responses never attach to a different swipe, chat or cancelled request',async()=>{
+  for(const change of ['swipe','chat','cancel']){
+    const api=newApi();
+    const {msg,payload,outputs}=splitFixture(api,1);
+    api.context.ConnectionManagerRequestService={async sendRequest(){
+      if(change==='swipe')msg.swipe_id=2;
+      if(change==='chat')api.context.chatId='another';
+      if(change==='cancel')api.cancelMessageTranslationSilently();
+      return {content:outputs[0]};
+    }};
+    const outcome=await api.translateMessagePayload(payload,false,{silent:true});
+    assert.equal(outcome.reason,change==='cancel'?'cancelled':'stale-target');
+    assert.equal(msg.extra.display_text,undefined);
+    assert.ok(!msg.extra.phraseDesk?.variants?.[api.hash(msg.mes)]?.canonical);
+  }
+});

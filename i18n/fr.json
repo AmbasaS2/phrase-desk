@@ -1,4 +1,11 @@
 {
+  "phraseDesk.e95d4a00": "Le serveur a refusé la requête. Consultez le journal du serveur.",
+  "phraseDesk.8bbcc823": "Le format JSON de la requête est invalide.",
+  "phraseDesk.ee17cc90": "La requête contient des caractères Unicode non valides.",
+  "phraseDesk.47e78a21": "La limite de contexte du modèle est dépassée.",
+  "phraseDesk.a71dc47d": "Vérifiez les identifiants et les droits du profil de connexion.",
+  "phraseDesk.2cea2355": "La taille de la requête dépasse la limite du serveur.",
+  "phraseDesk.5f308a82": "Certains passages n’ont pas pu être traduits. La traduction précédente a été conservée.",
   "phraseDesk.9bd33daa": "Afficher les originaux / traductions · Maintenir pour le menu rapide",
   "phraseDesk.3991a559": "Une requête est déjà en cours. Veuillez patienter.",
   "phraseDesk.31c7163e": "<option value=\"custom\">Langue personnalisée</option>",

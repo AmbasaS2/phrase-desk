@@ -1,3 +1,5 @@
+import { sliceUnicodeReference } from './pd-safe-utils.js';
+
 // Language helpers. Storage keys ending in Ko/_ko remain backward-compatible aliases;
 // language metadata, not those historical field names, defines the text's language.
 export const LANGUAGES = Object.freeze([
@@ -25,7 +27,7 @@ export function languageName(code = 'en', locale = 'en') {
 
 export function resolveLanguage(value = 'auto', locale = 'en', customName = '', customCode = '') {
   if (value === 'custom') {
-    const name = String(customName || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
+    const name = sliceUnicodeReference(String(customName || '').replace(/[\u0000-\u001f\u007f]/g, '').trim(), 0, 80);
     const code = normalizeLanguageCode(customCode, '');
     return { key: code ? code.toLowerCase() : `custom:${name.normalize('NFC').toLowerCase()}`, code, name, valid: !!name };
   }

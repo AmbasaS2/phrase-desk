@@ -7,7 +7,7 @@ function fixture(){
   const api=sandbox.__api;
   const anchor={nodeType:1,closest:()=>true},timers=new Map(),events=[];
   let range,sequence=0,button=null,eligible=true,blocked=false,position=true;
-  sandbox.setTimeout=(fn,delay)=>{assert.equal(delay,320);const id=++sequence;timers.set(id,fn);return id;};
+  sandbox.setTimeout=(fn,delay)=>{assert.equal(delay,100);const id=++sequence;timers.set(id,fn);return id;};
   sandbox.clearTimeout=id=>timers.delete(id);
   sandbox.window.getSelection=()=>({anchorNode:anchor,isCollapsed:!range,rangeCount:range?1:0,getRangeAt:()=>range});
   sandbox.document.querySelector=()=>blocked?{}:null;
@@ -17,13 +17,18 @@ function fixture(){
   const companion=(element,state)=>events.push({element,state,visible:!!button});
   companion.supportsLifecycle=true;
   sandbox[Symbol.for('chat-kit.selection-ready.v1')]=companion;
-  const select=(start=0,end=6,event='mouseup')=>{range={startContainer:anchor,endContainer:anchor,startOffset:start,endOffset:end,cloneRange(){return {...this};}};api.scheduleSelectionBubble({type:event});};
+  const select=(start=0,end=6,event='touchend')=>{range={startContainer:anchor,endContainer:anchor,startOffset:start,endOffset:end,cloneRange(){return {...this};}};api.scheduleSelectionBubble({type:event});};
   const collapse=()=>{range=null;api.scheduleSelectionBubble();};
   const run=()=>{const work=[...timers.values()];timers.clear();for(const fn of work)fn();};
   return {api,select,collapse,run,timers,events,shown:()=>!!button,block:v=>blocked=v,eligible:v=>eligible=v,position:v=>position=v,sandbox};
 }
 
-test('selection settles once and dismisses both controls synchronously',()=>{
+test('mouse release publishes both controls immediately and cancels the pending selection',()=>{
+  const f=fixture();f.select(0,6,'selectionchange');assert.equal(f.timers.size,1);
+  f.select(0,6,'mouseup');assert.equal(f.timers.size,0);f.run();
+  assert.deepEqual(f.events.map(e=>[e.state,e.visible]),[['ready',true]]);
+});
+test('touch selection settles once and dismisses both controls synchronously',()=>{
   const f=fixture();f.select();f.select();assert.equal(f.timers.size,1);assert.equal(f.events.length,0);
   f.run();assert.deepEqual(f.events.map(e=>[e.state,e.visible]),[['ready',true]]);
   f.select();assert.equal(f.timers.size,0,'same range must not flash or rearm');

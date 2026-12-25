@@ -1,4 +1,11 @@
 {
+  "phraseDesk.e95d4a00": "サーバーがリクエストを拒否しました。詳しくはサーバーログを確認してください。",
+  "phraseDesk.8bbcc823": "リクエストの JSON 形式が正しくありません。",
+  "phraseDesk.ee17cc90": "リクエストに無効な Unicode 文字が含まれています。",
+  "phraseDesk.47e78a21": "モデルのコンテキスト上限を超えました。",
+  "phraseDesk.a71dc47d": "接続プロファイルの認証情報と権限を確認してください。",
+  "phraseDesk.2cea2355": "リクエストのサイズがサーバーの上限を超えました。",
+  "phraseDesk.5f308a82": "一部の翻訳に失敗したため、前の翻訳を保持しました。",
   "phraseDesk.9bd33daa": "原文・翻訳を一括切替 · 長押しでクイックメニュー",
   "phraseDesk.3991a559": "すでにリクエストを処理中です。完了をお待ちください。",
   "phraseDesk.31c7163e": "<option value=\"custom\">言語を直接指定</option>",

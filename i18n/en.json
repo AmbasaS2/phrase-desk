@@ -1,4 +1,11 @@
 {
+  "phraseDesk.e95d4a00": "The server rejected the request. Check the server log for details.",
+  "phraseDesk.8bbcc823": "Invalid JSON in the request.",
+  "phraseDesk.ee17cc90": "The request contains invalid Unicode.",
+  "phraseDesk.47e78a21": "The request exceeds the model’s context limit.",
+  "phraseDesk.a71dc47d": "Check the connection profile’s credentials and permissions.",
+  "phraseDesk.2cea2355": "The request exceeds the server’s size limit.",
+  "phraseDesk.5f308a82": "Some sections failed to translate. The previous translation was kept.",
   "phraseDesk.9bd33daa": "Toggle loaded originals / translations · Hold for quick menu",
   "phraseDesk.3991a559": "A request is already running. Please wait.",
   "phraseDesk.31c7163e": "<option value=\"custom\">Custom language</option>",

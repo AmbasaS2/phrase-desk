@@ -416,10 +416,28 @@ export function sliceUnicodeReference(value = '', start = 0, end = undefined) {
   return from < to ? text.slice(from, to) : '';
 }
 
-// The Unicode flag treats valid surrogate pairs as a single code point.
-// Only pre-existing lone surrogates are replaced, on the outbound wire only.
+// Keep complete pairs intact even on engines whose Unicode regex search
+// can match the second code unit. Repair only the outbound copy.
 export function wellFormedRequestText(value = '') {
-  return String(value || '').replace(/[\uD800-\uDFFF]/gu, '\uFFFD');
+  const text = String(value || '');
+  if (typeof text.toWellFormed === 'function') return text.toWellFormed();
+
+  let result = '';
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const unit = text.charCodeAt(i);
+    if (unit < 0xD800 || unit > 0xDFFF) continue;
+    if (unit <= 0xDBFF) {
+      const next = text.charCodeAt(i + 1);
+      if (next >= 0xDC00 && next <= 0xDFFF) {
+        i++;
+        continue;
+      }
+    }
+    result += text.slice(start, i) + '\uFFFD';
+    start = i + 1;
+  }
+  return start ? result + text.slice(start) : text;
 }
 
 export function cleanContextForPrompt(value = '', maxChars = 2400) {

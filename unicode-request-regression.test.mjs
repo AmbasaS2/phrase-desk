@@ -1,4 +1,6 @@
 import test from 'node:test';
+import vm from 'node:vm';
+import { createSlothDebugLog } from './slothDebug.mjs';
 import assert from 'node:assert/strict';
 import { cleanContextForPrompt, sliceUnicodeReference, wellFormedRequestText } from './pd-safe-utils.js';
 import { loadPhraseDesk } from './test-helpers.mjs';
@@ -87,7 +89,8 @@ test('actual AI request repairs invalid Unicode once, preserves request budget, 
   assert.equal(prompt,'Text [u1]a😀\uD83D[/u1]');
   const warnings = events.filter(e=>e.type==='prompt-unicode-warning');
   assert.equal(warnings.length,1);
-  assert.deepEqual(Object.keys(warnings[0].data).sort(), ['promptLength','type']);
+  assert.equal(warnings[0].data.invalidCount,1);
+  assert.equal(warnings[0].data.isRepairedValid,true);
   const valid = 'Input 𐐷😀';
   assert.equal(await api.callAI(valid,3000,{preserveNonEmptyResponse:true,silentFailure:true}), '정상 번역 😀');
   assert.equal(requests.length,2);
@@ -98,4 +101,84 @@ test('actual AI request repairs invalid Unicode once, preserves request budget, 
   controller.abort();
   assert.equal(await api.callAI(prompt,8000,{signal:controller.signal,silentFailure:true}), '');
   assert.equal(requests.length,2);
+});
+
+test('native and legacy request paths preserve complete pairs among adjacent broken units', () => {
+  const legacy = vm.runInNewContext('String.prototype.toWellFormed = undefined; (' + wellFormedRequestText + ')');
+  for (const repair of [wellFormedRequestText, legacy]) {
+    for (const offset of [0, 1, 4095, 8192]) {
+      const lead = '海'.repeat(offset);
+      const valid = lead + '🪐🚀𐐷' + 'orbit'.repeat(1024);
+      assert.equal(repair(valid), valid);
+      assert.equal(repair(lead + '\uDC00\uD800🪐\uDFFF🚀\uD800'), lead + '��🪐�🚀�');
+    }
+  }
+});
+
+test('failed requests report only known provider codes, repair state and the requested limit', async () => {
+  const api = loadPhraseDesk({seed:{profile:'test'}});
+  const log = createSlothDebugLog('example','1.0');
+  api.sandbox.slothDebug = log;
+  let calls = 0;
+  api.context.ConnectionManagerRequestService = {
+    async sendRequest() {
+      calls++;
+      const error = new Error('private details');
+      error.response = {status:400, data:{error:{code:'context_length_exceeded', message:'private body'}}};
+      throw error;
+    },
+  };
+  await api.callAI('private text\uD800', 2048, {silentFailure:true});
+  assert.equal(calls, 1);
+  const {data} = log.get().at(-1);
+  assert.equal(data.statusCode, 400);
+  assert.equal(data.errorCode, 'context_length_exceeded');
+  assert.equal(data.hasUnicodeRepair, true);
+  assert.equal(data.requestedOutputTokens, 2048);
+  assert.doesNotMatch(log.dump(), /private/);
+});
+
+test('reference damage is isolated from source, markup, custom rules and other languages', async () => {
+  for (const section of ['context','character','register']) {
+    const api = loadPhraseDesk({seed:{profile:'test', targetLanguage:'ko'}});
+    const text = '**Salut** 👩🏽‍🚀 e\u0301 𠮷 こんにちは\n<infoblock>🧭 North</infoblock>';
+    const bad = 'old\uD800 note';
+    const msg = {name:'Sky',mes:text};
+    api.context.chat = [{name:'Sky',mes:section==='context'?bad:'hi'},msg];
+    api.context.characters = [{data:{scenario:section==='character'?bad:'garden'}}];
+    api.settings.characterPrompts = {[api.currentCharPromptKey()]:'Keep Sky as Sky'};
+    const refs = {targetMsg:msg, targetIndex:1, voiceReference:api.currentCharacterVoiceReference(),
+      recentContext:api.contextLines({targetIndex:1}), registerReference:section==='register'?bad:''};
+    const prompt = api.buildPrompt(text,'canonical',refs);
+    const log = createSlothDebugLog('example','1.0');
+    api.sandbox.slothDebug = log;
+    let sent;
+    api.context.ConnectionManagerRequestService = {async sendRequest(_,messages){
+      sent=messages[0].content;
+      return {content:'ok'};
+    }};
+    await api.callAI(prompt,4096,{sourceText:text,references:refs});
+    assert.equal(sent,prompt.replace(bad,'old� note'));
+    assert.ok(sent.includes(text) && sent.includes('Keep Sky as Sky'));
+    assert.equal(log.get()[0].data[section+'InvalidCount'],1);
+    assert.ok(prompt.includes(bad));
+    assert.doesNotMatch(log.dump(), /Sky|Salut|garden/);
+  }
+});
+
+test('a generic rejection does not imply a JSON or Unicode error', () => {
+  const api=loadPhraseDesk();
+  const error=new Error('API request failed',{cause:new Error('Bad Request')});
+  assert.match(api.requestFailureText(error),/^HTTP 400/);
+  assert.doesNotMatch(api.requestFailureText(error),/JSON|유니코드/);
+  assert.match(api.requestFailureText(Object.assign(error,{code:'invalid_json'})),/JSON/);
+});
+
+test('language and quoted selection budgets stop before a split pair', () => {
+  const api = loadPhraseDesk();
+  const edge = n => 'm'.repeat(n - 1) + '🦜';
+  assert.equal(api.sandbox.resolveLanguage('custom','en',edge(80)).name,'m'.repeat(79));
+  assert.equal(api.sentenceForPhrase(edge(320),'m'),'m'.repeat(319));
+  const prompt = api.buildSelectionExplainPrompt({text:edge(500),context:edge(320),source:edge(100)});
+  assert.doesNotMatch(prompt,/\\u[dD][89a-fA-F]/);
 });

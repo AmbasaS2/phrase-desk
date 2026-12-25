@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { loadPhraseDesk, cannedCanonical } from './test-helpers.mjs';
 
@@ -85,7 +86,7 @@ test('a split bracket may contain quote/emphasis; original, code, and cross-bloc
 
 const chrome=process.env.PHRASE_DESK_TEST_CHROME;
 test('native browser DOM preserves quote/emphasis on wrap, unwrap, reveal and legacy bracket conversion',
-  {skip:!chrome?'Set PHRASE_DESK_TEST_CHROME for native DOM regression':false}, () => {
+  {skip:!chrome?'Set PHRASE_DESK_TEST_CHROME for native DOM regression':false}, async () => {
   const source=fs.readFileSync(new URL('./index.js',import.meta.url),'utf8');
   const css=fs.readFileSync(new URL('./style.css',import.meta.url),'utf8');
   const brackets=source.slice(source.indexOf('function pdBilingualBrackets('),source.indexOf('function renderCanonicalPartialDialogue('));
@@ -124,10 +125,20 @@ try {
 } catch(e) {document.querySelector('#result').textContent='FAIL: '+e.message;}
 `;
   const html='<!doctype html><html class="pd-bilingual-blur-enabled"><head><meta charset="utf-8"><style>'+css+' .pd-bilingual-blur{transition:none!important}</style></head><body><div class="mes_text"><p><q>"I missed you."</q><br>[<q>"보고 싶었어."</q>]</p><p>He smiled. [그는 웃었다.]</p><p>Original [<em>강조</em> 번역]</p></div><pre id="result">PENDING</pre><script>'+brackets+unwrap+matcher+wrapper+scenario+'</script>';
+  if (process.env.PHRASE_DESK_TEST_PLAYWRIGHT) {
+    const {chromium}=await import(pathToFileURL(process.env.PHRASE_DESK_TEST_PLAYWRIGHT).href);
+    const browser=await chromium.launch({executablePath:chrome,headless:true});
+    try {
+      const page=await browser.newPage();
+      await page.setContent(html);
+      assert.equal(await page.locator('#result').textContent(),'PASS');
+    } finally {await browser.close();}
+    return;
+  }
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pd-blur-browser-'));
   try {
     const file=path.join(dir,'test.html');fs.writeFileSync(file,html);
-    const result=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--dump-dom','--user-data-dir='+path.join(dir,'profile'),'file://'+file],{encoding:'utf8',timeout:30000});
+    const result=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--dump-dom','--user-data-dir='+path.join(dir,'profile'),pathToFileURL(file).href],{encoding:'utf8',timeout:30000});
     assert.equal(result.status,0,result.stderr);
     assert.match(result.stdout,/<pre id="result">PASS<\/pre>/,result.stdout.match(/<pre id="result">.*?<\/pre>/)?.[0]||result.stderr);
   } finally {fs.rmSync(dir,{recursive:true,force:true});}

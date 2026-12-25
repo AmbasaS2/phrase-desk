@@ -1,4 +1,11 @@
 {
+  "phraseDesk.e95d4a00": "伺服器拒絕了請求。請查看伺服器記錄以瞭解詳情。",
+  "phraseDesk.8bbcc823": "請求的 JSON 格式無效。",
+  "phraseDesk.ee17cc90": "請求含有無效的 Unicode 字元。",
+  "phraseDesk.47e78a21": "已超出模型的上下文限制。",
+  "phraseDesk.a71dc47d": "請檢查連線設定檔的憑證與權限。",
+  "phraseDesk.2cea2355": "請求大小超出伺服器限制。",
+  "phraseDesk.5f308a82": "部分段落翻譯失敗，已保留原譯文。",
   "phraseDesk.9bd33daa": "切換已載入原文／譯文 · 長按打開快捷菜單",
   "phraseDesk.3991a559": "已有請求正在運行，請稍候。",
   "phraseDesk.31c7163e": "<option value=\"custom\">自定義語言</option>",
