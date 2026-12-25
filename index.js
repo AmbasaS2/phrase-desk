@@ -6538,7 +6538,7 @@ function compactCanonicalWire(plan = null, fullPrompt = '') {
   const prefix = fullPrompt.slice(0, -footer.length);
   // If any source/reference already contains compact-looking markers, retain
   // the ordinary collision-safe long protocol for this request.
-  const reserved = /\[[ \t]*(?:\/[ \t]*(?:u[ \t]*)?|u[ \t]*)\d+[ \t]*\]/gi;
+  const reserved = /[\[［][ \t]*(?:[\/／][ \t]*(?:[uｕ][ \t]*)?|[uｕ][ \t]*)[0-9０-９]+[ \t]*[\]］]/gi;
   if (String(plan.source || '').search(reserved) >= 0 || prefix.search(reserved) >= 0) return null;
   const forward = new Map(), reverse = new Map();
   const expected = [];
@@ -6566,19 +6566,22 @@ function compactCanonicalWire(plan = null, fullPrompt = '') {
   const prompt = prefix.slice(0, at) + replacement + prefix.slice(at + anchor.length) + '\n' + sourceText + '\n</source_text>';
   if (prompt.length >= fullPrompt.length) return null;
 
-  const normalizeWireToken = token => token.replace(/[ \t]/g, '').toLowerCase().replace(/^\[\/(\d+)\]$/, '[/u$1]');
+  const normalizeWireToken = token => token.normalize('NFKC').replace(/[ \t]/g, '').toLowerCase()
+    .replace(/^(\[\/?u?)0+(?=\d)/, '$1');
   const decode = value => {
     const raw = String(value || '');
-    const tokens = raw.match(reserved) || [];
+    // A bare numeric closing marker is ambiguous unless the entire sequence agrees.
+    // Keep explicit unit IDs for independent validation by the canonical parser.
+    const tokens = (raw.match(reserved) || []).map(normalizeWireToken);
+    const expand = token => token.replace(/^\[\/(\d+)\]$/, '[/u$1]');
     const exactSequence = tokens.length === expected.length
-      && tokens.every((token, index) => normalizeWireToken(token) === expected[index]);
-    // Case, spacing and a missing closing u are repairable only when all
-    // marker identities and positions agree with the request. Otherwise keep
-    // ambiguity for the existing salvage parser; never guess a unit ID.
-    // Unknown or malformed bracketed wire markers become an invalid canonical
-    // ID (0000 is never assigned); the existing fallback removes the artifact.
-    return raw.replace(reserved, token => reverse.get(exactSequence ? normalizeWireToken(token) : token)
-      ?? '[[' + (token.includes('/') ? '/' : '') + plan.family + '-0000]]');
+      && tokens.every((token, index) => expand(token) === expected[index]);
+    let index = 0;
+    return raw.replace(reserved, () => {
+      const token = tokens[index++];
+      return reverse.get(exactSequence ? expand(token) : token)
+        ?? '[[' + (token.includes('/') ? '/' : '') + plan.family + '-0000]]';
+    });
   };
   return { prompt, sourceText, decode };
 }

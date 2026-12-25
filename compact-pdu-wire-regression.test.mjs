@@ -105,3 +105,17 @@ test('case and spacing differences repair only an exact complete compact marker 
     assert.equal(partial.complete,false);
   }
 });
+
+test('explicit unit ids survive padding and fullwidth brackets without pairing adjacent text by position',()=>{
+    const {api,plan,wire}=fixture();
+    const raw='［Ｕ１］안녕하세요.［／Ｕ０１］\n\n[u2]좋은 아침입니다.[/u02]';
+    const parse=text=>api.parseCanonicalTranslationResult(wire.decode(text),plan,'profile');
+    assert.equal(parse(raw).complete,true);
+    const partial=parse(raw.replace('[/u02]','[/u03]'));
+    assert.equal(partial.complete,false);
+    assert.deepEqual([...partial.units.map(x=>x.id)],['0001']);
+    for(const text of [raw.replace('[/u02]',''),raw.replace('[u2]','[u1]'),raw.replace('[/u02]','[/u01]')]){
+        assert.equal(parse(text).complete,false);
+    }
+    assert.equal(fixture('Hello ［Ｕ１］.\n\nGood morning.').wire,null);
+});
