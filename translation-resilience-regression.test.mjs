@@ -378,6 +378,48 @@ test('incomplete split retranslation preserves a previous successful view and re
   assert.equal(calls,6);
 });
 
+test('a malformed identifier in a single reply cannot replace a complete translation',async()=>{
+    for (const is_user of [true,false]) {
+        const api=newApi();
+        const {msg,payload,plan}=splitFixture(api);
+        msg.is_user=is_user;
+        api.sandbox.splitCanonicalAIInput=()=>[{text:plan.promptSource,unitCount:3}];
+        let calls=0;
+        const complete=korean.slice(0,3).map((text,i)=>`[u${i+1}]${text}[/u${i+1}]`).join('\n');
+        api.context.ConnectionManagerRequestService={async sendRequest(){
+            return {content:++calls===1?complete:complete.replace('[/u2]','[/u99]')};
+        }};
+        assert.equal((await api.translateMessagePayload(payload,false,{silent:true})).status,'processed');
+        assert.ok(msg.extra.display_text.includes(korean[1]));
+        const before=plain(msg);
+        assert.equal((await api.translateMessagePayload(payload,true,{silent:true})).status,'failed');
+        assert.deepEqual(plain(msg),before);
+        assert.equal(calls,2);
+    }
+});
+
+test('a partial replacement must retain the previously verified pairs',async()=>{
+    const api=newApi();
+    const {msg,payload,plan}=splitFixture(api);
+    api.sandbox.splitCanonicalAIInput=()=>[{text:plan.promptSource,unitCount:3}];
+    const raw=korean.slice(0,3).map((text,i)=>`[u${i+1}]${text}[/u${i+1}]`).join('\n');
+    const replies=[
+        raw.replace('[/u2]','[/u98]').replace('[/u3]','[/u99]'),
+        raw.replace('[/u1]','[/u97]'),
+        raw.replace('[/u3]','[/u99]'),
+    ];
+    api.context.ConnectionManagerRequestService={async sendRequest(){return {content:replies.shift()};}};
+    const units=()=>api.canonicalForLanguage(msg.extra.phraseDesk.variants[api.hash(msg.mes)],api.translationCacheKey('full')).units;
+    await api.translateMessagePayload(payload,false,{silent:true});
+    assert.deepEqual(plain(units().map(unit=>unit.id)),['0001']);
+    const before=plain(msg);
+    assert.equal((await api.translateMessagePayload(payload,true,{silent:true})).status,'failed');
+    assert.deepEqual(plain(msg),before);
+    await api.translateMessagePayload(payload,true,{silent:true});
+    assert.deepEqual(plain(units().map(unit=>unit.id)),['0001','0002']);
+    assert.equal(replies.length,0);
+});
+
 test('late responses never attach to a different swipe, chat or cancelled request',async()=>{
   for(const change of ['swipe','chat','cancel']){
     const api=newApi();

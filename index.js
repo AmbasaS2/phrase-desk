@@ -3363,7 +3363,10 @@ function salvageCanonicalTranslationResult(received = '', plan = null, base = nu
   // markers.  Salvage is safe only while every such block is still present
   // byte-for-byte and in source order; otherwise even otherwise valid marker
   // pairs no longer prove the recovered units occupy the right skeleton.
-  if (!canonicalStripExpectedPduBlocks(response, source).ok) return base;
+  if (!canonicalStripExpectedPduBlocks(response, source).ok) {
+    logDebug({ type:'canonical-source-block-mismatch', sourceCount:items.length });
+    return base;
+  }
   const selectedFamilyFragment = canonicalFamilyResiduePattern(family, 'i');
   const tokens = canonicalResponseMarkerTokens(response, plan);
   const allById = new Map();
@@ -3524,6 +3527,19 @@ function salvageCanonicalTranslationResult(received = '', plan = null, base = nu
       quoteId:item.quoteId,
       info:!!item.info,
     }));
+  if (recovered.length < items.length) {
+    let missing = 0, duplicate = 0, invalid = 0;
+    for (const bucket of byId.values()) {
+      if (!bucket.open.length || !bucket.close.length) missing++;
+      else if (bucket.open.length > 1 || bucket.close.length > 1) duplicate++;
+      else if (bucket.open[0].start >= bucket.close[0].start) invalid++;
+    }
+    logDebug({ type:'canonical-alignment-check', markerCount:tokens.length, missingPairCount:missing,
+      duplicateCount:duplicate, reversedPairCount:invalid, pairCount:intervals.length,
+      structureRejectedCount:intervals.filter(unit => !unit.candidate).length,
+      orderRejectedCount:intervals.filter(unit => unit.invalid).length,
+      outsideRejectedCount:ordered.length - recovered.length, recovered:recovered.length });
+  }
   if (!recovered.length) return base;
   const fullyRecovered = recovered.length === items.length
     && recovered.every((unit, index) => String(unit.id) === String(items[index].id));
@@ -6538,7 +6554,7 @@ function compactCanonicalWire(plan = null, fullPrompt = '') {
   const prefix = fullPrompt.slice(0, -footer.length);
   // If any source/reference already contains compact-looking markers, retain
   // the ordinary collision-safe long protocol for this request.
-  const reserved = /[\[［][ \t]*(?:[\/／][ \t]*(?:[uｕ][ \t]*)?|[uｕ][ \t]*)[0-9０-９]+[ \t]*[\]］]/gi;
+  const reserved = /[\[［][ \t\r\n\u3000]*(?:[\/／][ \t\r\n\u3000]*(?:[uｕ][ \t\r\n\u3000]*)?|[uｕ][ \t\r\n\u3000]*)[0-9０-９]+[ \t\r\n\u3000]*[\]］]/gi;
   if (String(plan.source || '').search(reserved) >= 0 || prefix.search(reserved) >= 0) return null;
   const forward = new Map(), reverse = new Map();
   const expected = [];
@@ -6566,7 +6582,7 @@ function compactCanonicalWire(plan = null, fullPrompt = '') {
   const prompt = prefix.slice(0, at) + replacement + prefix.slice(at + anchor.length) + '\n' + sourceText + '\n</source_text>';
   if (prompt.length >= fullPrompt.length) return null;
 
-  const normalizeWireToken = token => token.normalize('NFKC').replace(/[ \t]/g, '').toLowerCase()
+  const normalizeWireToken = token => token.normalize('NFKC').replace(/[ \t\r\n]/g, '').toLowerCase()
     .replace(/^(\[\/?u?)0+(?=\d)/, '$1');
   const decode = value => {
     const raw = String(value || '');
@@ -6576,6 +6592,8 @@ function compactCanonicalWire(plan = null, fullPrompt = '') {
     const expand = token => token.replace(/^\[\/(\d+)\]$/, '[/u$1]');
     const exactSequence = tokens.length === expected.length
       && tokens.every((token, index) => expand(token) === expected[index]);
+    if (!exactSequence) logDebug({ type:'compact-identifier-mismatch', markerCount:tokens.length,
+      expectedCount:expected.length, unknownCount:tokens.filter(token => !reverse.has(expand(token))).length });
     let index = 0;
     return raw.replace(reserved, () => {
       const token = tokens[index++];
@@ -8909,6 +8927,23 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     }
     canonicalRecord = parseCanonicalTranslationResult(rawResult, canonicalPlan, requestTarget.engineKey);
     if (String(rawResult || '').trim()) {
+      if (!canonicalRecord.complete && canonicalPlan.supported && canonicalPlan.items.length) {
+        const previous = forceRetranslate && canonicalRecordForState(state, tKey);
+        const nextIds = previous?.partial ? new Set(canonicalRecord.units.map(unit => unit.id)) : null;
+        const keepPrevious = forceRetranslate && (previous?.complete
+          || (previous?.partial && (previous.recoveredUnits >= canonicalRecord.recoveredUnits
+            || previous.units.some(unit => !nextIds.has(unit.id))))
+          || (!previous && !!pickCachedMessageTranslation(state, tKey).text)
+          || !!state.manualDisplayEdits?.[tKey]);
+        logDebug({ type:'canonical-alignment-result', isUser:payload.msg?.is_user === true,
+          hasTranslation:!!canonicalRecord.plainKorean?.trim(), complete:false,
+          sourceCount:canonicalPlan.items.length, recovered:canonicalRecord.recoveredUnits,
+          missingCount:canonicalRecord.missingUnits, isPreviousKept:!!keepPrevious });
+        if (keepPrevious) {
+          if (!options.silent) toast(pdT('일부 구간의 번역에 실패해 기존 번역을 유지했습니다.'), 'warn');
+          return { status:'failed', reason:'partial' };
+        }
+      }
       if (!canonicalRecord.complete && !canonicalRecord.partial) {
         // If nothing can be aligned, keep the first response as one sanitized
         // translation payload. Full bilingual modes display it with the exact original.

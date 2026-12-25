@@ -119,3 +119,20 @@ test('explicit unit ids survive padding and fullwidth brackets without pairing a
     }
     assert.equal(fixture('Hello ［Ｕ１］.\n\nGood morning.').wire,null);
 });
+
+test('line-wrapped compact identifiers retain evidence without filling missing or reordered translations',()=>{
+  const {api,plan,wire}=fixture();
+  const decode=raw=>api.parseCanonicalTranslationResult(wire.decode(raw),plan,'profile');
+  const a='[u1]안녕하세요 💭.[/u1]',b='[u2]좋은 아침입니다.[/u2]';
+  const exact=decode(a+'\n\n'+b);
+  assert.equal(exact.complete,true);
+  for(const raw of [a+b,a+'\r\n'+b,a.replace('u1','u\n1')+b.replace('[/u2]','［／Ｕ　０２］'),a.replace('하세요','하\n세요')+b]){
+    const result=decode(raw);
+    assert.equal(result.complete,true);
+    assert.equal(result.units.length,2);
+  }
+  for(const raw of [b+a,a+a+b,a+'[u2][/u2]',a+'두 번째 문장',a.replace('[/u1]','')+b]){
+    assert.equal(decode(raw).complete,false);
+  }
+  assert.equal(fixture('Hello [u\n1].\n\nMorning.').wire,null);
+});
