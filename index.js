@@ -10272,10 +10272,10 @@ function placePhraseDeskPopover() {
   const horizontalMargin = isNotebook ? 12 : margin;
   const maxWidth = width - horizontalMargin * 2;
   const w = Math.max(0, Math.min(isNotebook ? 880 : 980, maxWidth));
-  const preferredHeight = isNotebook ? (w <= 580 ? height - margin * 2 : Math.min(690, Math.max(480, height * 0.82))) : 760;
+  const preferredHeight = isNotebook ? (w <= 580 ? Math.max(360, height * 0.8) : Math.min(690, Math.max(480, height * 0.82))) : 760;
   const h = Math.max(0, Math.min(preferredHeight, height - margin * (narrow ? 2 : 3)));
   const left = v.left + Math.max(horizontalMargin, Math.round((width - w) / 2));
-  const top = v.top + (narrow ? margin : Math.max(margin, Math.round((height - h) / 2)));
+  const top = v.top + (narrow && !isNotebook ? margin : Math.max(margin, Math.round((height - h) / 2)));
   pop.style.setProperty('position', 'fixed', 'important');
   pop.style.setProperty('left', `${left}px`, 'important');
   pop.style.setProperty('top', `${top}px`, 'important');
