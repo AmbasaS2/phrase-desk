@@ -2673,7 +2673,7 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   box-sizing: border-box;
   height: var(--pd-notebook-head-height);
   align-items: center !important;
-  gap: 12px;
+  gap: 4px !important;
   margin: 0 !important;
   padding: var(--pd-notebook-head-padding) 14px !important;
   border-bottom: 1px solid var(--pd-line);
@@ -2686,7 +2686,8 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   line-height: 1.2 !important;
   letter-spacing: -.035em !important;
 }
-.pd-notebook .pd-head-actions { align-items: center; gap: 3px !important; }
+.pd-notebook .pd-head-actions { flex: 1 0 auto; align-items: center; gap: 3px !important; }
+.pd-notebook .pd-head-actions #pd-notes-guide { order: -1; margin-inline-end: auto !important; }
 .pd-notebook .pd-head-actions button,
 .pd-notebook #pd-notebook-menu-button {
   display: inline-grid !important;
@@ -2940,12 +2941,19 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
 .pd-notebook #pd-notebook-pages button:disabled { opacity: .4; }
 .pd-notebook .pd-note {
   border-radius: 9px !important;
-  padding: 9px 11px !important;
-  margin-bottom: 6px !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  padding: 5px 11px !important;
+  margin-bottom: 5px !important;
   content-visibility: auto;
   contain-intrinsic-size: auto 130px;
 }
-.pd-notebook .pd-note .pd-top { align-items: flex-start !important; }
+.pd-notebook .pd-note > * { min-width: 0; max-width: 100%; }
+.pd-notebook .pd-note > :is(.pd-top, .pd-meaning, .pd-card-actions),
+.pd-notebook .pd-note-disclosures:has(> details[open]) { flex-basis: 100%; }
+.pd-notebook .pd-note .pd-top { align-items: center !important; }
 .pd-notebook .pd-note .pd-top b {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -2971,7 +2979,7 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   -webkit-text-stroke: 1px var(--pd-notebook-accent);
 }
 .pd-notebook .pd-note .pd-meaning {
-  margin: 1px 0 5px !important;
+  margin: 0 0 2px !important;
   color: var(--pd-ink) !important;
   line-height: 1.48 !important;
   overflow-wrap: anywhere;
@@ -3001,8 +3009,8 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 2px 14px;
-  margin-top: 4px;
+  gap: 2px 12px;
+  margin-inline-start: auto;
 }
 .pd-notebook .pd-note-disclosures > details[open] {
   flex-basis: 100%;
@@ -3042,8 +3050,8 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin: 5px 0 0 !important;
-  padding-top: 4px;
+  margin: 2px 0 0 !important;
+  padding-top: 2px;
   border-top: 1px solid var(--pd-line);
 }
 .pd-notebook .pd-card-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 2px; }
@@ -3092,7 +3100,7 @@ dialog.popup.pd-prompt-editor-popup .popup-controls {
   .pd-notebook #pd-note-status-filter { display: block; grid-column: 1; grid-row: 2; }
   .pd-notebook #pd-note-language-filter { grid-column: 2 / 4; grid-row: 2; }
   .pd-notebook #pd-list { padding: 7px 8px 10px !important; }
-  .pd-notebook .pd-note { padding: 8px 9px !important; }
+  .pd-notebook .pd-note { padding: 4px 9px !important; }
   .pd-notebook .pd-note .pd-top b { font-size: calc(var(--pd-user-font-size, 13px) + 1px) !important; }
   .pd-notebook .pd-card-tools button { padding: 2px 5px !important; }
 }
