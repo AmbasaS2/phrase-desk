@@ -1199,11 +1199,28 @@ function rootStoreForPayload(payload, create = false) {
   if (!root.variants || typeof root.variants !== 'object') root.variants = {};
   return root;
 }
-function variantForPayload(payload, create = false) {
+// Keep canonical offsets attached to the exact source they were built from.
+// Relax only exterior padding for lookup, never for edits to the body.
+function pdEquivalentSource(a,b) {
+  const clean = value => String(value ?? '').replace(/\r\n/g,'\n').replace(/^[ \t\n]+|[ \t\n]+$/g,'');
+  if (a === b) return !!a;
+  if ([a,b].some(v=>/^(?:[ \t]*\r?\n)*(?: {4}|\t)/.test(String(v)))) return false;
+  return !!clean(a) && clean(a) === clean(b);
+}
+function pdVariantKey(root,source) {
+  const key = hash(source);
+  if (root?.variants?.[key]) return key;
+  for (const [id,state] of Object.entries(root?.variants || {})) {
+    if (typeof state?.original === 'string' && state.originalHash === id &&
+        pdEquivalentSource(state.original,source) && hash(state.original) === id) return id;
+  }
+  return key;
+}
+function variantForPayload(payload, create = false, exactOnly = false) {
   const root = rootStoreForPayload(payload, create);
   if (!root) return { root:null, key:'', state:null, original:'' };
   const original = currentMessageOriginal(payload);
-  const key = messageCacheKey(payload);
+  const key = exactOnly ? messageCacheKey(payload) : pdVariantKey(root,original);
   const originalHash = hash(original || '');
   const legacyOriginal = phraseStoreOriginal(root);
   const legacyTranslations = phraseStoreTranslations(root);
@@ -2464,10 +2481,75 @@ function completeCanonicalEdgeFormatPair(value = '', item = null) {
   return body;
 }
 
+// Repair only markers identified by this unit, never move a guessed inner boundary.
+function pdEmptyUnit(body,item) {
+  if (!body.trim()) return true;
+  if (!item.formatTokens?.length) return false;
+  let text = body;
+  for (const e of item.formatTokens) text = text.replace(e.token,'');
+  return !text.trim();
+}
+function pdRepairUnitBody(body,item,index) {
+  const entries = item.formatTokens || [];
+  const prompt = item.promptText || item.sourceText;
+  let out = body;
+  const log = reason => logDebug({type:'unit-repaired-'+reason,idx:index+1,sourceLength:item.sourceText.length});
+  if (entries.length) {
+    const known = new Map(entries.map(e=>[e.token.match(/PD_FMT_[0-9a-z]+/i)?.[0].toUpperCase(),e.token]));
+    for (const token of canonicalInternalFormatTokens(body)) {
+      const expected = known.get(token.match(/PD_FMT_[0-9a-z]+/i)?.[0].toUpperCase());
+      if (expected && expected !== token && !prompt.includes(token)) out = out.replace(token,expected);
+    }
+    if (out !== body) log('token-shape');
+    const edge = completeCanonicalEdgeFormatPair(out,item);
+    if (edge !== out) { log('edge'); out = edge; }
+    const marks = canonicalInternalFormatTokens(out);
+    // One endpoint may be a literal delimiter, with the other still encoded.
+    if (entries.length===2 && marks.length===1 && !canonicalRawMarkdownDelimiterTokens(prompt).length) {
+      const raw = canonicalRawMarkdownDelimiterTokens(out);
+      const other = entries.find(e=>e.token!==marks[0]);
+      if (raw.length===1 && other?.raw===raw[0] && !out.includes('\\')) {
+        const candidate = out.replace(/(?:⟦PD_FMT_[0-9a-z]+⟧)|\*+|_+|~~/gi,t=>t===other.raw?other.token:t);
+        const ids = canonicalInternalFormatTokens(candidate);
+        if (ids.length===2 && ids.every((t,i)=>t===entries[i].token)) {
+          out=candidate;
+          log('mixed');
+        }
+      }
+    }
+    if (canonicalInternalFormatTokens(out).length === 0 && !canonicalRawMarkdownDelimiterTokens(prompt).length) {
+      const raw = canonicalRawMarkdownDelimiterTokens(out);
+      if (raw.length === entries.length && raw.every((t,i)=>t===entries[i].raw) && !out.includes('\\')) {
+        let n = 0;
+        out = out.replace(/\*+|_+|~~/g,()=>entries[n++].token);
+        log('literal');
+      } else if (entries.length===2 && entries[0].raw===entries[1].raw &&
+        prompt.startsWith(entries[0].token) && prompt.endsWith(entries[1].token) &&
+        !raw.length && out.trim()) {
+        out = entries[0].token + out.trim() + entries[1].token;
+        log('wrapper');
+      }
+    }
+  } else {
+    const expected = canonicalRawMarkdownDelimiterTokens(prompt);
+    const actual = canonicalRawMarkdownDelimiterTokens(out);
+    const d = expected[0];
+    if (expected.length===2 && d===expected[1] && prompt.startsWith(d) && prompt.endsWith(d) &&
+        out.trim() && (!actual.length || (actual.length===1 && actual[0]===d &&
+        (out.trim().startsWith(d)||out.trim().endsWith(d))))) {
+      const inner = out.trim();
+      out = (inner.startsWith(d)?'':d)+inner+(inner.endsWith(d)?'':d);
+      log('markdown');
+    }
+  }
+  if (entries.length && out !== body && !canonicalInternalFormatTokens(prompt).every(t=>out.includes(t))) return body;
+  return out;
+}
 function normalizeCanonicalEdgeFormatPairs(value = '', plan = null) {
   let out = String(value || '');
-  let cursor = 0;
+  let cursor = 0, index = -1;
   for (const item of Array.isArray(plan?.items) ? plan.items : []) {
+    index++;
     const open = String(item?.openMarker || '');
     const close = String(item?.closeMarker || '');
     const openAt = open ? out.indexOf(open, cursor) : -1;
@@ -2476,7 +2558,7 @@ function normalizeCanonicalEdgeFormatPairs(value = '', plan = null) {
     const closeAt = out.indexOf(close, bodyStart);
     if (closeAt < bodyStart) continue;
     const body = out.slice(bodyStart, closeAt);
-    const normalized = completeCanonicalEdgeFormatPair(body, item);
+    const normalized = pdRepairUnitBody(body,item,index);
     if (normalized !== body) {
       out = out.slice(0, bodyStart) + normalized + out.slice(closeAt);
       cursor = bodyStart + normalized.length + close.length;
@@ -3443,36 +3525,42 @@ function salvageCanonicalTranslationResult(received = '', plan = null, base = nu
   for (let index = 0; index < items.length; index++) {
     const item = items[index];
     const bucket = normalizedBucket(byId.get(String(item.id)), item);
-    if (!bucket || bucket.open.length !== 1 || bucket.close.length !== 1) continue;
+    if (!bucket || bucket.open.length !== 1 || bucket.close.length !== 1) {
+      logDebug({type:'unit-rejected-marker-count',idx:index+1,openCount:bucket?.open.length||0,closeCount:bucket?.close.length||0}); continue;
+    }
     const open = bucket.open[0];
     const close = bucket.close[0];
-    if (open.start >= close.start) continue;
-    if (!markerBoundaryMatchesSource(open, item) || !markerBoundaryMatchesSource(close, item)) continue;
+    if (open.start >= close.start) { logDebug({type:'unit-rejected-order',idx:index+1}); continue; }
+    if (!markerBoundaryMatchesSource(open, item) || !markerBoundaryMatchesSource(close, item)) {
+      logDebug({type:'unit-rejected-boundary',idx:index+1}); continue;
+    }
     intervals.push({ item, index, open, close, ignored:bucket.ignored, invalid:false, candidate:false, ko:'' });
   }
 
   for (const interval of intervals) {
     const { item, open, close } = interval;
-    if (unsafeUnits?.has(item.id)) continue;
+    const reject = why => logDebug({type:'unit-rejected-'+why,idx:interval.index+1,sourceLength:item.sourceText.length,
+      resultLength:close.start-open.end});
+    if (unsafeUnits?.has(item.id)) { reject('inline-code'); continue; }
     let body = response.slice(open.end, close.start);
     for (const token of interval.ignored.slice().sort((a, b) => b.start - a.start)) {
       body = body.slice(0, token.start - open.end) + body.slice(token.end - open.end);
     }
     const promptText = String(item.promptText || item.sourceText || '');
     const structuralBody = cleanCanonicalUnexpectedMarkdownDelimiters(completeCanonicalEdgeFormatPair(body, item), promptText);
-    if (!canonicalMarkdownDelimiterSequenceMatches(structuralBody, promptText)) continue;
+    if (!canonicalMarkdownDelimiterSequenceMatches(structuralBody, promptText)) { reject('markdown'); continue; }
     const tokenizedKo = cleanCanonicalInternalFormatTokens(structuralBody, promptText).trim();
     const ko = restoreCanonicalItemFormatTokens(tokenizedKo, item).trim();
-    if (!ko || selectedFamilyFragment.test(body)) continue;
+    if (!ko || pdEmptyUnit(structuralBody,item) || selectedFamilyFragment.test(body)) { reject(!ko || pdEmptyUnit(structuralBody,item)?'empty':'marker-fragment'); continue; }
     const expectedLiterals = canonicalLiteralPduMarkers(item.sourceText);
     const receivedLiterals = canonicalLiteralPduMarkers(structuralBody);
     if (expectedLiterals.length !== receivedLiterals.length
       || expectedLiterals.some((token, markerIndex) => token !== receivedLiterals[markerIndex])
-      || canonicalUnexpectedPduResidueCount(structuralBody, item.sourceText, family) > 0) continue;
+      || canonicalUnexpectedPduResidueCount(structuralBody, item.sourceText, family) > 0) { reject('literal-marker'); continue; }
     const expectedFormatTokens = canonicalInternalFormatTokens(promptText);
     const receivedFormatTokens = canonicalInternalFormatTokens(structuralBody);
     if (expectedFormatTokens.length !== receivedFormatTokens.length
-      || expectedFormatTokens.some((token, markerIndex) => token !== receivedFormatTokens[markerIndex])) continue;
+      || expectedFormatTokens.some((token, markerIndex) => token !== receivedFormatTokens[markerIndex])) { reject('format-token'); continue; }
     interval.candidate = true;
     interval.ko = ko;
   }
@@ -3515,6 +3603,9 @@ function salvageCanonicalTranslationResult(received = '', plan = null, base = nu
     index:interval.index, start:interval.open.start, end:interval.close.end, text:interval.ko,
   })));
   const recoveredCandidates = ordered.filter(candidate => !outsideUnsafe.has(candidate.item.id));
+  for (const u of intervals) {
+    if (u.invalid || outsideUnsafe.has(u.item.id)) logDebug({type:u.invalid?'unit-rejected-overlap':'unit-rejected-outside',idx:u.index+1});
+  }
   const recovered = recoveredCandidates.map(({ item, ko }) => ({
       id:item.id,
       start:item.start,
@@ -3564,6 +3655,33 @@ function salvageCanonicalTranslationResult(received = '', plan = null, base = nu
   // the safe unaligned first-response record instead.
   if (fullyRecovered && !canonicalRecordValid(aligned, source, aligned.engine)) return base;
   return aligned;
+}
+
+// Reuse only validated translations with identical unit coordinates. Never
+// replace a freshly accepted unit or splice arbitrary text into protected markup.
+function pdCombineUnits(next,previous,plan) {
+  if (!next?.partial || !previous?.units?.length || next.source !== previous.source ||
+      next.targetLanguage !== previous.targetLanguage || !canonicalRecordValid(previous,next.source)) return next;
+  const fresh = new Map(next.units.map(u=>[u.id,u]));
+  const old = new Map(previous.units.map(u=>[u.id,u]));
+  const units = [], reused = [];
+  plan.items.forEach((item,i)=>{
+    const prior = old.get(item.id);
+    if (fresh.has(item.id)) units.push(fresh.get(item.id));
+    else if (prior && prior.start===item.start && prior.end===item.end && prior.sourceText===item.sourceText) {
+      units.push({...prior}); reused.push(i+1);
+    }
+  });
+  if (!reused.length) return next;
+  const complete = units.length===plan.items.length;
+  const merged = {...next,units,complete,partial:!complete,recoveredUnits:units.length,
+    missingUnits:plan.items.length-units.length,missingGroups:canonicalMissingGroups(plan.items,units),
+    fallbackAnchors:[],fallbackKorean:''};
+  merged.plainKorean = renderCanonicalRange(merged,0,merged.source.length).trim();
+  if (!complete) merged.fallbackKorean = merged.plainKorean;
+  if (!canonicalRecordValid(merged,merged.source)) { logDebug({type:'unit-merge-invalid'}); return next; }
+  for (const idx of reused) logDebug({type:'unit-restored-previous',idx});
+  return merged;
 }
 
 function canonicalResponseWithDisplacedInlineCode(response, plan) {
@@ -3707,7 +3825,7 @@ function parseCanonicalTranslationResult(value = '', plan = null, engine = trans
       || expectedFormatTokens.some((token, markerIndex) => token !== receivedFormatTokens[markerIndex])) return salvage();
     const tokenizedKo = cleanCanonicalInternalFormatTokens(structuralBody, promptText).trim();
     const ko = restoreCanonicalItemFormatTokens(tokenizedKo, item).trim();
-    if (!ko) return salvage();
+    if (!ko || pdEmptyUnit(structuralBody,item)) return salvage();
     placements.push({ start:openAt, end:closeAt + item.closeMarker.length, text:ko });
     translatedUnits.push({
       id:item.id,
@@ -6179,7 +6297,7 @@ function synchronizeStoredCanonicalViews(preferredKey = translationCacheKey(sett
     if (oldDisplay && !pdOwnsDisplay(msg.extra)) continue;
     if (oldDisplay && !msg.extra.phraseDeskDisplayHash) msg.extra.phraseDeskDisplayHash = pdDisplayStamp(oldDisplay);
     const source = pdBestOriginalSource(msg, true);
-    const key = hash(source || '');
+    const key = pdVariantKey(root,source || '');
     const state = root?.variants?.[key] || null;
     if (root.activeKey !== key) { root.activeKey = key; changed = true; }
     let display = '';
@@ -6210,11 +6328,11 @@ function pdExactSwipeTranslationState(msg, source = '') {
   if (!msg?.extra || !norm(exactSource)) return { root:null, key:'', state:null };
   const root = msg.extra.phraseDesk;
   if (!root || typeof root !== 'object' || Array.isArray(root)) return { root:null, key:'', state:null };
-  const key = hash(exactSource);
+  const key = pdVariantKey(root,exactSource);
   const state = root?.variants?.[key];
   if (!state || typeof state !== 'object' || Array.isArray(state)) return { root, key, state:null };
   const storedSource = String(state.original || '').replace(/\r\n/g, '\n');
-  if (storedSource !== exactSource || String(state.originalHash || '') !== key) return { root, key, state:null };
+  if (!pdEquivalentSource(storedSource,exactSource) || hash(state.original) !== key || state.originalHash !== key) return {root,key,state:null};
   const currentKey = translationCacheKey(settings.chatMode || 'full');
   if (canonicalForLanguage(state, currentKey) && !canonicalRecordForState(state, currentKey)) {
     return { root, key, state:null };
@@ -6222,6 +6340,45 @@ function pdExactSwipeTranslationState(msg, source = '') {
   return { root, key, state };
 }
 
+// Save a detached copy of our own store before ST clears the live extra for generation.
+// Other extensions' metadata and the host's display field remain host-owned.
+function pdSnapshotSwipe(msg,idx) {
+  const slot = pdCurrentSwipeSlot(msg);
+  const root = msg?.extra?.phraseDesk;
+  const state = root?.variants?.[root.activeKey];
+  if (!slot.exists || !state || !pdEquivalentSource(slot.source,state.original)) return false;
+  try {
+    msg.swipe_info ??= [];
+    if (!Array.isArray(msg.swipe_info)) return false;
+    const info = msg.swipe_info[slot.index] ??= {send_date:msg.send_date,gen_started:msg.gen_started,gen_finished:msg.gen_finished};
+    info.extra ??= {};
+    if (info.extra === msg.extra) info.extra = {...msg.extra};
+    const existing = info.extra.phraseDesk?.variants?.[root.activeKey];
+    if ((existing?.revision || 0) > (state.revision || 0)) return false;
+    info.extra.phraseDesk = structuredClone(root);
+    logDebug({type:'swipe-snapshot',idx,swipeId:slot.index,sourceLength:slot.source.length,isShowing:!!state.showing});
+    return true;
+  } catch(error) {
+    logDebug({type:'swipe-snapshot-error',idx,swipeId:slot.index,error});
+    return false;
+  }
+}
+function pdRestoreSnapshot(msg,slot,idx) {
+  if (!slot.exists || !msg.swipe_info?.[slot.index]?.extra?.phraseDesk) return;
+  const backup = msg.swipe_info?.[slot.index]?.extra?.phraseDesk;
+  const live = msg.extra?.phraseDesk;
+  if (live === backup) return;
+  const key = pdVariantKey(backup,slot.source);
+  const saved = backup?.variants?.[key];
+  if (!saved || typeof saved.original !== "string" || !pdEquivalentSource(saved.original,slot.source) || saved.originalHash !== key || hash(saved.original) !== key) return;
+  const current = live?.variants?.[pdVariantKey(live,slot.source)];
+  if (current && (current.revision || 0) >= (saved.revision || 0)) return;
+  msg.extra ??= {};
+  const restored = structuredClone(backup);
+  if (live?.variants) restored.variants = {...restored.variants,...live.variants,[key]:restored.variants[key]};
+  msg.extra.phraseDesk = restored;
+  logDebug({type:'swipe-snapshot-restored',idx,swipeId:slot.index});
+}
 function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource = '') {
   if (!msg || !Number.isFinite(Number(idx)) || Number(idx) < 0) return false;
   const slot = pdCurrentSwipeSlot(msg);
@@ -6232,10 +6389,15 @@ function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource =
   const textEl = pdTextElementForRenderedMessage(mes);
   const payload = { mes, msg, idx:Number(idx), textEl, text:source, bodyText:source, source:noteSource(mes, msg) };
   const preferredKey = translationCacheKey(settings.chatMode || 'full');
+  pdRestoreSnapshot(msg,slot,idx);
   const exact = pdExactSwipeTranslationState(msg, source);
+  const detail = {idx,swipeId:slot.index,sourceLength:source.length,hasStore:!!exact.root,
+    hasVariant:!!exact.root?.variants?.[exact.key],isPaddingMatch:!!exact.state && exact.state.original !== source};
   const staleDisplay = String(msg?.extra?.display_text || '');
 
   if (!exact.state || !exact.state.showing) {
+    const miss = exact.state ? 'hidden' : !exact.root ? 'store-missing' : detail.hasVariant ? 'record-invalid' : 'source-mismatch';
+    logDebug({...detail,type:'swipe-'+miss});
     if (staleDisplay && pdClearDisplay(msg.extra)) {
       if (textEl?.length) textEl.html(renderMessageHtml(msg.extra.display_text || source, payload));
       persistChatCache('swipe-stale-display-clear');
@@ -6250,6 +6412,7 @@ function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource =
   const picked = pickCachedMessageTranslation(exact.state, mode);
   exact.state.activeMode = preferredKey;
   if (!picked.text) {
+    logDebug({...detail,type:'swipe-language-missing'});
     if (staleDisplay && !pdOwnsDisplay(msg.extra)) return false;
     if (staleDisplay) pdClearDisplay(msg.extra);
     if (textEl?.length) textEl.html(renderMessageHtml(msg.extra.display_text || source, payload));
@@ -6265,7 +6428,8 @@ function reapplyPhraseDeskTranslationForSwipedMessage(msg, idx, expectedSource =
   mirrorPhraseStoreVariant(exact.root, exact.state, exact.key);
   exact.root.activeMode = picked.key || mode;
   exact.root.showing = true;
-  if (staleDisplay && !pdOwnsDisplay(msg.extra)) return false;
+  if (staleDisplay && !pdOwnsDisplay(msg.extra)) { logDebug({...detail,type:'swipe-foreign-display'}); return false; }
+  logDebug({...detail,type:'swipe-restored',hasElement:!!textEl?.length});
   pdSetDisplay(msg.extra, display, settings.bilingualBracket);
   if (textEl?.length) {
     textEl.html(renderMessageHtml(display, payload));
@@ -6369,7 +6533,7 @@ function pdMountedProjectionNeedsRefresh(mes) {
   );
   // Unstamped legacy ownership can require reconstruction. Defer that work
   // to the separate projection frame, never the globe hydration frame.
-  return (modeChanged || oldProjection)
+  return (modeChanged || oldProjection || (!extra.display_text && !!record && !pdOriginalPreviews.has(Number(raw)) && !pdOriginalEditRestore))
     && (!extra.display_text || !extra.phraseDeskDisplayHash || pdDisplayStampMatches(extra));
 }
 
@@ -6381,9 +6545,9 @@ function pdReconcileMountedProjection(mes) {
   const root = extra?.phraseDesk;
   if (extra?.display_text && !pdOwnsDisplay(extra)) return false;
   const source = pdBestOriginalSource(msg);
-  const currentKey = hash(source);
+  const currentKey = pdVariantKey(root,source);
   const state = root?.variants?.[currentKey] || (!root?.variants ? root : null);
-  if (!source || !state?.showing || state.original !== source || (state.originalHash && state.originalHash !== currentKey)) return false;
+  if (!source || !state?.showing || !pdEquivalentSource(state.original,source) || (state.originalHash && state.originalHash !== currentKey)) return false;
   const textEl = pdTextElementForRenderedMessage(mes);
   if (!textEl?.length) return false;
   const key = translationCacheKey(settings.chatMode || 'full');
@@ -8685,6 +8849,7 @@ function commitMessageTranslation(payload, store) {
   refreshPayloadMessageReference(payload, expectedOriginal);
   if (payload.msg) {
     applyCommittedTranslationToMessage(payload.msg, cloned, expectedOriginal);
+    pdSnapshotSwipe(payload.msg,messageIndexForPayload(payload));
     persistChatCache('translation-commit');
   }
   scheduleCommittedTranslationStabilization(payload, cloned, expectedOriginal);
@@ -8747,7 +8912,11 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
   const kind = settings.chatMode || 'full';
   const tKey = translationCacheKey(kind);
   const btn = payload.mes ? $(payload.mes).find('.pd-message-translate-btn').first() : $();
-  const data = variantForPayload(payload, true);
+  const slot = pdCurrentSwipeSlot(payload.msg);
+  if (slot.exists) pdRestoreSnapshot(payload.msg,slot,payload.idx);
+  let data = variantForPayload(payload,true,forceRetranslate);
+  const padded = data.state && data.state.original !== data.original && pdEquivalentSource(data.state.original,data.original);
+  if (padded && !pickCachedMessageTranslation(data.state,tKey).text) data = variantForPayload(payload,true,true);
   const root = data.root;
   const state = data.state;
   const liveOriginal = data.original || currentMessageOriginal(payload);
@@ -8771,15 +8940,17 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     source:original,
     sourceHash:hash(original),
   };
-  if (state.original !== original) {
+  if (data.key === hash(original) && state.original !== original) {
     if (!Object.hasOwn(root, 'original') && root.pdOriginalVariant === data.key) {
       root.original = phraseStoreOriginal(root);
       delete root.pdOriginalVariant;
     }
     detachStoredCanonicalSources(state);
   }
-  state.original = original;
-  state.originalHash = hash(original || '');
+  if (data.key === hash(original)) {
+    state.original = original;
+    state.originalHash = data.key;
+  }
   state.translations = state.translations || {};
   state.canonical = cloneCanonicalRecord(state.canonical);
 
@@ -8837,6 +9008,8 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
     return { status:'processed', reason:'cached' };
   }
 
+  logDebug({type:forceRetranslate?'translation-forced':'translation-cache-miss',idx:requestTarget.idx,
+    swipeId:slot.index,sourceLength:original.length,hasCanonical:!!state.canonical,hasEdits:!!state.manualDisplayEdits});
   const runId = ++messageTranslationRunId;
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   messageTranslationController = controller;
@@ -8915,28 +9088,31 @@ async function translateMessagePayload(payload, forceRetranslate = false, option
       return { status:'skipped', reason:'stale-target' };
     }
     if (failedParts && settings.translationEngine !== 'google' && rawResult) {
-      if (forceRetranslate && pickCachedMessageTranslation(state, tKey).text) {
-        if (!options.silent) toast(pdT('일부 구간의 번역에 실패해 기존 번역을 유지했습니다.'), 'warn');
-        return { status:'failed', reason:'partial' };
-      }
+      logDebug({type:'translation-chunk-missing',idx:requestTarget.idx,swipeId:slot.index,failedParts});
       if (!options.silent) toast(pdT('긴 메시지의 일부 구간을 번역하지 못했습니다. 받은 번역 결과라도 유지할게요. 죄송합니다...'), 'warn');
     }
     const runaway = settings.translationEngine !== 'google' ? extremeUnbackedLetterRepeat(original, rawResult) : 0;
     if (runaway) {
       logDebug({ type:'translation-warning', warning:'runaway-repetition', repeatLength:runaway });
     }
+    logDebug({type:'translation-parse',idx:requestTarget.idx,swipeId:slot.index,unitCount:canonicalPlan.items.length});
     canonicalRecord = parseCanonicalTranslationResult(rawResult, canonicalPlan, requestTarget.engineKey);
     if (String(rawResult || '').trim()) {
       if (!canonicalRecord.complete && canonicalPlan.supported && canonicalPlan.items.length) {
         const previous = forceRetranslate && canonicalRecordForState(state, tKey);
-        const nextIds = previous?.partial ? new Set(canonicalRecord.units.map(unit => unit.id)) : null;
-        const keepPrevious = forceRetranslate && (previous?.complete
-          || (previous?.partial && (previous.recoveredUnits >= canonicalRecord.recoveredUnits
-            || previous.units.some(unit => !nextIds.has(unit.id))))
-          || (!previous && !!pickCachedMessageTranslation(state, tKey).text)
-          || !!state.manualDisplayEdits?.[tKey]);
+        const hasManual = !!state.manualDisplayEdits?.[tKey];
+        if (!hasManual && previous) canonicalRecord = pdCombineUnits(canonicalRecord,previous,canonicalPlan);
+        const nextIds = new Set(canonicalRecord.units.map(unit=>unit.id));
+        const missing = canonicalPlan.items.flatMap((item,i)=>nextIds.has(item.id)?[]:[i+1]);
+        const keepPrevious = forceRetranslate && (hasManual || (!canonicalRecord.complete && (
+          previous?.complete || previous?.units?.some(unit=>!nextIds.has(unit.id))
+          || (!previous?.units?.length && !!pickCachedMessageTranslation(state,tKey).text))));
+        if (missing.length) logDebug({type:'translation-unresolved',idx:requestTarget.idx,swipeId:slot.index,missingCount:missing.length,start:missing[0],end:missing.at(-1)});
+        if (keepPrevious) logDebug({type:hasManual?'translation-preserve-manual':'translation-preserve-coverage',idx:requestTarget.idx,swipeId:slot.index});
+        if (!keepPrevious && missing.length && canonicalRecord.partial && !options.silent)
+          toast((/^ko/i.test(getUiLocale())?'번역 위치를 확인하지 못한 구간':'Unaligned segments')+' (#'+missing.slice(0,8).join(', #')+')','warn');
         logDebug({ type:'canonical-alignment-result', isUser:payload.msg?.is_user === true,
-          hasTranslation:!!canonicalRecord.plainKorean?.trim(), complete:false,
+          idx:requestTarget.idx,swipeId:slot.index,hasTranslation:!!canonicalRecord.plainKorean?.trim(),complete:canonicalRecord.complete,
           sourceCount:canonicalPlan.items.length, recovered:canonicalRecord.recoveredUnits,
           missingCount:canonicalRecord.missingUnits, isPreviousKept:!!keepPrevious });
         if (keepPrevious) {
@@ -11906,13 +12082,23 @@ function handlePhraseDeskMessageSwiped(args = [], payload = null) {
   const mes = pdFindRenderedMessageByIndex(target.idx);
 
   if (!slot.hasSource) {
-    // ST already cloned the previous active extra into swipe_info[oldId].extra.
-    // Detach only the transient current extra so the pending slot cannot inherit
-    // the previous swipe's Phrase Desk cache. Never save or touch swipe_info here.
+    // Some hosts leave the last extra attached during overswipe. Only detach
+    // after preserving a unique, matching source. Never guess between duplicates.
+    const active = msg.extra?.phraseDesk;
+    const prev = active?.variants?.[active.activeKey];
+    if (prev && Array.isArray(msg.swipes)) {
+      const matches = msg.swipes.map((_,i)=>i).filter(i=>pdEquivalentSource(pdReadSwipeText(msg,String(i)),prev.original));
+      if (matches.length === 1) {
+        msg.swipe_info ??= [];
+        pdSnapshotSwipe({...msg,swipe_id:matches[0]},target.idx);
+      }
+      else logDebug({type:'swipe-snapshot-ambiguous',idx:target.idx,swipeId:slot.index,matched:matches.length});
+    }
+    msg.extra = {...msg.extra};
     const cleared = clearPhraseDeskCacheFromExtra(msg.extra);
     pdSyncReasoningDisplay(mes, msg, target.idx);
     if (mes) $(mes).find('.pd-message-translate-btn').removeClass('translated busy');
-    logDebug({ type:'swipe-pending-skip', idx:target.idx, swipeId:slot.id, cacheDetached:!!cleared });
+    logDebug({type:'swipe-pending-skip',idx:target.idx,swipeId:slot.index,isDetached:!!cleared});
     return true;
   }
 
@@ -11922,7 +12108,7 @@ function handlePhraseDeskMessageSwiped(args = [], payload = null) {
   const expectedSwipeId = slot.id;
   const expectedSource = String(slot.source || '').replace(/\r\n/g, '\n');
   const expectedHash = hash(expectedSource);
-  setTimeout(() => {
+  const restore = (retry = 0) => {
     try {
       const live = liveContext();
       const chat = Array.isArray(live?.chat) ? live.chat : (Array.isArray(ctx?.chat) ? ctx.chat : []);
@@ -11930,14 +12116,22 @@ function handlePhraseDeskMessageSwiped(args = [], payload = null) {
       const current = chat[target.idx];
       const currentSlot = pdCurrentSwipeSlot(current);
       const currentSource = String(currentSlot.source || '').replace(/\r\n/g, '\n');
-      if (!currentSlot.exists || currentSlot.id !== expectedSwipeId || hash(currentSource) !== expectedHash || currentSource !== expectedSource) return;
+      if (!currentSlot.exists || currentSlot.id !== expectedSwipeId) return;
+      if (hash(currentSource) !== expectedHash || currentSource !== expectedSource) {
+        if (!pdEquivalentSource(currentSource,expectedSource)) {
+          logDebug({type:'swipe-source-changed',idx:target.idx,swipeId:currentSlot.index}); return;
+        }
+      }
       const currentMes = pdFindRenderedMessageByIndex(target.idx);
       if (currentMes) ensureMessageTranslateButton(currentMes);
-      reapplyPhraseDeskTranslationForSwipedMessage(current, target.idx, expectedSource);
+      if (currentMes?.querySelector?.(PD_EDIT_FIELD_SELECTOR) || pdOriginalPreviews.has(target.idx)) return;
+      if (!currentMes && retry < 2) { setTimeout(()=>restore(retry+1),retry ? 160 : 50); return; }
+      reapplyPhraseDeskTranslationForSwipedMessage(current, target.idx, currentSource);
     } catch (e) {
       logDebug({ type:'swipe-restore-error', idx:target.idx, error:e?.message || String(e) });
     }
-  }, 40);
+  };
+  setTimeout(()=>restore(),40);
   return true;
 }
 function latestPayloadForRole(role) {
@@ -12073,6 +12267,18 @@ function clearPhraseDeskTranslationAfterMessageUpdate(payload, args = []) {
   if (!hadPhraseDeskTranslation) return false;
   const canonicalSource = canonicalMessageSourceAfterUpdate(msg);
   if (phraseDeskCacheMatchesSource(msg.extra, canonicalSource, hash)) return false;
+  const oldState = msg.extra.phraseDesk?.variants?.[msg.extra.phraseDesk?.activeKey];
+  if (pdEquivalentSource(oldState?.original,canonicalSource)) return false;
+  if (swipeSlot.exists) {
+    const snapshot = msg.swipe_info?.[swipeSlot.index]?.extra;
+    if (snapshot && snapshot !== msg.extra && snapshot.phraseDesk &&
+        !phraseDeskCacheMatchesSource(snapshot,canonicalSource,hash)) {
+      pdClearDisplay(snapshot);
+      pdClearOriginalBackup(snapshot);
+      delete snapshot.phraseDesk;
+    }
+  }
+  logDebug({type:'translation-edit-invalidate',idx,swipeId:swipeSlot.index,sourceLength:canonicalSource?.length||0});
   pdClearDisplay(msg.extra);
   const previousOriginal = msg.extra.phraseDeskOriginal;
   const root = msg.extra.phraseDesk;
